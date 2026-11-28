@@ -27,7 +27,7 @@ internal sealed class GetUserDetailsEndpoint : IEndpoint<UsersEndpoints>
             GetUserDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: user =>
-            TypedResults.Ok(value: GetUserDetailsMapper.ToResponse(user: user)));
+        return result.ToHttpResult(onSuccess: readModel =>
+            TypedResults.Ok(value: GetUserDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

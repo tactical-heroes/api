@@ -27,8 +27,8 @@ internal sealed class GetFactionDetailsEndpoint : IEndpoint<FactionsEndpoints>
             GetFactionDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: faction =>
+        return result.ToHttpResult(onSuccess: readModel =>
             TypedResults.Ok(
-                value: GetFactionDetailsMapper.ToResponse(faction: faction)));
+                value: GetFactionDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

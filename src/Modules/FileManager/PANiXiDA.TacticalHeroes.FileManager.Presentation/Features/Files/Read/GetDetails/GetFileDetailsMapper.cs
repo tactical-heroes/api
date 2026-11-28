@@ -10,5 +10,5 @@ internal static partial class GetFileDetailsMapper
     internal static partial GetFileDetailsQuery ToQuery(Guid id);
 
     [MapperIgnoreSource(nameof(FileDetailsReadModel.UserId))]
-    internal static partial GetFileDetailsResponse ToResponse(FileDetailsReadModel file);
+    internal static partial GetFileDetailsResponse ToResponse(FileDetailsReadModel readModel);
 }

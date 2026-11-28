@@ -10,5 +10,5 @@ internal static partial class GetUnitDetailsMapper
     internal static partial GetUnitDetailsQuery ToQuery(Guid id);
 
     internal static partial GetUnitDetailsResponse ToResponse(
-        UnitDetailsReadModel unit);
+        UnitDetailsReadModel readModel);
 }

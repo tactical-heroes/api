@@ -12,5 +12,5 @@ internal static partial class GetUserDetailsMapper
     internal static partial GetUserDetailsQuery ToQuery(Guid id);
 
     [MapperIgnoreSource(nameof(UserDetailsReadModel.IsBlocked))]
-    internal static partial GetUserDetailsResponse ToResponse(UserDetailsReadModel user);
+    internal static partial GetUserDetailsResponse ToResponse(UserDetailsReadModel readModel);
 }
