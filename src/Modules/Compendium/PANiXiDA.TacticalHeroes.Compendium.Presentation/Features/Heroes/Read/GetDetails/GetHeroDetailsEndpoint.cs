@@ -27,8 +27,8 @@ internal sealed class GetHeroDetailsEndpoint : IEndpoint<HeroesEndpoints>
             GetHeroDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: hero =>
+        return result.ToHttpResult(onSuccess: readModel =>
             TypedResults.Ok(
-                value: GetHeroDetailsMapper.ToResponse(hero: hero)));
+                value: GetHeroDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

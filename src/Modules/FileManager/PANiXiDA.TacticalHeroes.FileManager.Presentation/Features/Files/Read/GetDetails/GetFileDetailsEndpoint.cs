@@ -26,7 +26,7 @@ internal sealed class GetFileDetailsEndpoint : IEndpoint<FilesEndpoints>
             GetFileDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: file =>
-            TypedResults.Ok(value: GetFileDetailsMapper.ToResponse(file: file)));
+        return result.ToHttpResult(onSuccess: readModel =>
+            TypedResults.Ok(value: GetFileDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

@@ -10,5 +10,5 @@ internal static partial class GetFactionDetailsMapper
     internal static partial GetFactionDetailsQuery ToQuery(Guid id);
 
     internal static partial GetFactionDetailsResponse ToResponse(
-        FactionDetailsReadModel faction);
+        FactionDetailsReadModel readModel);
 }

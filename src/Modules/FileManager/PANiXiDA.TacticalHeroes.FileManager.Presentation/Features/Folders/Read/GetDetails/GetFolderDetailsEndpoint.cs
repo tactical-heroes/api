@@ -26,7 +26,7 @@ internal sealed class GetFolderDetailsEndpoint : IEndpoint<FoldersEndpoints>
             GetFolderDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: folder =>
-            TypedResults.Ok(value: GetFolderDetailsMapper.ToResponse(folder: folder)));
+        return result.ToHttpResult(onSuccess: readModel =>
+            TypedResults.Ok(value: GetFolderDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

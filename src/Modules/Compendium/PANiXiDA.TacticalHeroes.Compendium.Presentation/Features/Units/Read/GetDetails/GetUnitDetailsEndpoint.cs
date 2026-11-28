@@ -27,8 +27,8 @@ internal sealed class GetUnitDetailsEndpoint : IEndpoint<UnitsEndpoints>
             GetUnitDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: unit =>
+        return result.ToHttpResult(onSuccess: readModel =>
             TypedResults.Ok(
-                value: GetUnitDetailsMapper.ToResponse(unit: unit)));
+                value: GetUnitDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

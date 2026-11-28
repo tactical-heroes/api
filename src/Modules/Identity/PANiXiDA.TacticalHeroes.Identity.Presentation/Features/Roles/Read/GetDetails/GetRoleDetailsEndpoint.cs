@@ -27,7 +27,7 @@ internal sealed class GetRoleDetailsEndpoint : IEndpoint<RolesEndpoints>
             GetRoleDetailsMapper.ToQuery(id: id),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: role =>
-            TypedResults.Ok(value: GetRoleDetailsMapper.ToResponse(role: role)));
+        return result.ToHttpResult(onSuccess: readModel =>
+            TypedResults.Ok(value: GetRoleDetailsMapper.ToResponse(readModel: readModel)));
     }
 }

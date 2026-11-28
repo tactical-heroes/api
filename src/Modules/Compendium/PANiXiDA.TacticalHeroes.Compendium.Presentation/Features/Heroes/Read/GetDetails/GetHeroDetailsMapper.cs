@@ -10,5 +10,5 @@ internal static partial class GetHeroDetailsMapper
     internal static partial GetHeroDetailsQuery ToQuery(Guid id);
 
     internal static partial GetHeroDetailsResponse ToResponse(
-        HeroDetailsReadModel hero);
+        HeroDetailsReadModel readModel);
 }
