@@ -1,13 +1,10 @@
 using Microsoft.Extensions.Logging;
 
 using PANiXiDA.Core.Application.Storage;
-using PANiXiDA.Core.Application.Storage.Models;
 
-using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
@@ -18,7 +15,7 @@ public sealed class ReconcileFileUploadsHandler(
     IFileStorage fileStorage,
     IUnitOfWork unitOfWork,
     FileRelocationService relocationService,
-    FileStorageVersionService fileStorageVersionService,
+    FileUploadCompletionService fileUploadCompletionService,
     ILogger<ReconcileFileUploadsHandler> logger)
     : ICommandHandler<ReconcileFileUploadsCommand, Result>
 {
@@ -70,10 +67,10 @@ public sealed class ReconcileFileUploadsHandler(
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        FileMetadata? metadata;
+        Result result;
         try
         {
-            metadata = await fileStorage.GetMetadataAsync(file.StorageKey.Value, cancellationToken);
+            result = await fileUploadCompletionService.CompleteUploadAsync(file, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -85,9 +82,10 @@ public sealed class ReconcileFileUploadsHandler(
             return;
         }
 
-        if (metadata is not null
-            && await TryCompleteUploadAsync(file: file, metadata: metadata, cancellationToken: cancellationToken))
+        if (result.IsSuccess)
         {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
+            logger.LogInformation("Reconciled file {FileId}", file.Id.Value);
             return;
         }
 
@@ -107,17 +105,10 @@ public sealed class ReconcileFileUploadsHandler(
             return;
         }
 
-        FileMetadata? metadata;
+        Result result;
         try
         {
-            metadata = await fileStorageVersionService.FindAsync(
-                key: file.StorageKey,
-                canAccept: candidate => FileContentUpdatePolicy.CanAccept(
-                    metadata: candidate,
-                    activeVersion: file.VersionId,
-                    contentUpdateAttemptId: contentUpdateAttemptId),
-                excludedVersion: file.VersionId,
-                cancellationToken: cancellationToken);
+            result = await fileUploadCompletionService.CompleteContentUpdateAsync(file, cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -129,25 +120,13 @@ public sealed class ReconcileFileUploadsHandler(
             return;
         }
 
-        Result result;
-        if (metadata is not null)
+        if (result.IsSuccess)
         {
-            result = file.CompleteContentUpdate(
-                contentUpdateAttemptId: contentUpdateAttemptId,
-                contentType: FileContentType.Create(metadata.ContentType).Value,
-                size: FileSize.Create(metadata.Size).Value,
-                versionId: FileVersionId.Create(metadata.VersionId).Value);
-        }
-        else if (expireUnusable)
-        {
-            result = file.CancelContentUpdate(contentUpdateAttemptId);
-        }
-        else
-        {
+            await unitOfWork.SaveChangesAsync(cancellationToken);
             return;
         }
 
-        if (result.IsSuccess)
+        if (expireUnusable && file.CancelContentUpdate(contentUpdateAttemptId).IsSuccess)
         {
             filesRepository.Update(file);
             await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -170,34 +149,6 @@ public sealed class ReconcileFileUploadsHandler(
         filesRepository.Update(aggregateRoot: file);
         await unitOfWork.SaveChangesAsync(cancellationToken);
         logger.LogInformation("Expired upload {FileId}; will retry deletion until complete", file.Id.Value);
-    }
-
-    private async Task<bool> TryCompleteUploadAsync(
-        File file,
-        FileMetadata metadata,
-        CancellationToken cancellationToken)
-    {
-        var contentType = FileContentType.Create(metadata.ContentType);
-        var size = FileSize.Create(metadata.Size);
-        var versionId = FileVersionId.Create(metadata.VersionId);
-        if (contentType.IsFailure || size.IsFailure || versionId.IsFailure)
-        {
-            logger.LogWarning("Stored content for file {FileId} has invalid metadata", file.Id.Value);
-            return false;
-        }
-
-        var result = file.CompleteUpload(
-            contentType: contentType.Value,
-            size: size.Value,
-            versionId: versionId.Value);
-        if (result.IsSuccess)
-        {
-            filesRepository.Update(aggregateRoot: file);
-            await unitOfWork.SaveChangesAsync(cancellationToken);
-            logger.LogInformation("Reconciled file {FileId}", file.Id.Value);
-        }
-
-        return result.IsSuccess;
     }
 
     private async Task DeleteFileAsync(File file, CancellationToken cancellationToken)

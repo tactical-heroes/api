@@ -435,8 +435,10 @@ public sealed class CompleteFileUploadHandlerTests
     {
         return new CompleteFileUploadHandler(
             filesRepository: _files,
-            fileStorage: _storage,
             fileAccessPolicy: new FileAccessPolicy(_user),
-            fileStorageVersionService: new FileStorageVersionService(_storage));
+            fileUploadCompletionService: new FileUploadCompletionService(
+                filesRepository: _files,
+                fileStorage: _storage,
+                fileStorageVersionService: new FileStorageVersionService(_storage)));
     }
 }
