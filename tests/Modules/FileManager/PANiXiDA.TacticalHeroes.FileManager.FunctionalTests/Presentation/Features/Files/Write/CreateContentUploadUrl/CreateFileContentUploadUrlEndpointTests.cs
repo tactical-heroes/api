@@ -98,7 +98,7 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         metadata.Metadata[FileMetadataNames.OperationAttemptId].ShouldBe(pending.OperationAttemptId.Value.ToString());
     }
 
-    [Theory(DisplayName = "Content upload URL should retain the accepted version when an earlier attempt finishes late")]
+    [Theory(DisplayName = "Content URL should retain the accepted version when an earlier attempt finishes late")]
     [InlineData(false)]
     [InlineData(true)]
     public async Task HandleAsync_Should_RetainAcceptedVersion_When_AnEarlierAttemptFinishesLate(bool useWorker)
