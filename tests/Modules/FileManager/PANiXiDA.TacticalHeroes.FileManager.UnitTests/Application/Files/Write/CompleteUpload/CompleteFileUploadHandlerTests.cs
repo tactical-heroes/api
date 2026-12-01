@@ -79,7 +79,7 @@ public sealed class CompleteFileUploadHandlerTests
             FileSize.Create(4).Value,
             FileVersionId.Create("initial-version").Value);
         _files.GetByIdAsync(file.Id, ct).Returns(file);
-        _storage.GetMetadataAsync(file.StorageKey.Value, ct)
+        _storage.GetMetadataAsync(file.StorageKey.Value, file.VersionId!.Value, ct)
             .Returns(new FileMetadata("text/plain", 4, ReadOnlyDictionary<string, string>.Empty, "initial-version"));
 
         var result = await CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct);
@@ -87,6 +87,8 @@ public sealed class CompleteFileUploadHandlerTests
         result.IsSuccess.ShouldBeTrue();
         file.Status.ShouldBe(FileStatus.Ready);
         _files.DidNotReceiveWithAnyArgs().Update(default!);
+        await _storage.Received(1).GetMetadataAsync(file.StorageKey.Value, file.VersionId!.Value, ct);
+        await _storage.DidNotReceive().GetMetadataAsync(file.StorageKey.Value, ct);
     }
 
     [Theory(DisplayName = "Complete upload handler should hide the file when creation permission does not cover it")]
@@ -200,7 +202,7 @@ public sealed class CompleteFileUploadHandlerTests
             FileSize.Create(4).Value,
             FileVersionId.Create("initial").Value);
         _files.GetByIdAsync(file.Id, ct).Returns(file);
-        _storage.GetMetadataAsync(file.StorageKey.Value, ct)
+        _storage.GetMetadataAsync(file.StorageKey.Value, file.VersionId!.Value, ct)
             .Returns(new FileMetadata(contentType, size, ReadOnlyDictionary<string, string>.Empty, "initial-version"));
 
         var result = await CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct);

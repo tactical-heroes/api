@@ -98,8 +98,10 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         metadata.Metadata[FileMetadataNames.OperationAttemptId].ShouldBe(pending.OperationAttemptId.Value.ToString());
     }
 
-    [Fact(DisplayName = "Content upload URL should retain the accepted version when an earlier attempt finishes late")]
-    public async Task HandleAsync_Should_RetainAcceptedVersion_When_AnEarlierAttemptFinishesLate()
+    [Theory(DisplayName = "Content upload URL should retain the accepted version when an earlier attempt finishes late")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_Should_RetainAcceptedVersion_When_AnEarlierAttemptFinishesLate(bool useWorker)
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
@@ -124,14 +126,27 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         await UploadAsync(second, [5, 6]);
         await UploadAsync(first, [9, 9, 9]);
 
-        using var completed = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
+        if (useWorker)
+        {
+            await AgeAsync(file.Id.Value, expired: false);
+            await ReconcileAsync();
+        }
+        else
+        {
+            using var completed = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
+            completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        }
 
-        completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        using var retry = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
+
+        retry.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var accepted = await ReadAsync(file.Id.Value);
         accepted.Status.ShouldBe(FileStatus.Ready);
         accepted.Size!.Value.ShouldBe(2);
         await AssertDownloadAsync(id: file.Id.Value, actorId: actorId, type: "Personal", expected: [5, 6]);
         await UploadAsync(first, [7, 7, 7]);
+        using var repeated = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
+        repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ReadAsync(file.Id.Value)).VersionId.ShouldBe(accepted.VersionId);
         await AssertDownloadAsync(id: file.Id.Value, actorId: actorId, type: "Personal", expected: [5, 6]);
     }

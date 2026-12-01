@@ -47,7 +47,12 @@ public sealed class CompleteFileUploadHandler(
             return await CompleteContentUpdateAsync(file, cancellationToken);
         }
 
-        var metadata = await fileStorage.GetMetadataAsync(file.StorageKey.Value, cancellationToken);
+        var metadata = file.VersionId is { } acceptedVersion
+            ? await fileStorage.GetMetadataAsync(
+                key: file.StorageKey.Value,
+                versionId: acceptedVersion.Value,
+                cancellationToken: cancellationToken)
+            : await fileStorage.GetMetadataAsync(file.StorageKey.Value, cancellationToken);
         if (metadata is null)
         {
             return Result.Failure(Error.Conflict("File content has not been uploaded."));
