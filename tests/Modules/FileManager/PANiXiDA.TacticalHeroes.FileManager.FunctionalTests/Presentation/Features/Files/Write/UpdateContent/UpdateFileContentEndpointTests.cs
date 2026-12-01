@@ -538,6 +538,19 @@ public sealed class UpdateFileContentEndpointTests(
             CancellationToken cancellationToken)
             => inner.GetPresignedUploadUrlAsync(key, contentType, size, cancellationToken);
 
+        public Task<PresignedUploadUrl> GetPresignedUploadUrlAsync(
+            string key,
+            string contentType,
+            long size,
+            IReadOnlyDictionary<string, string> metadata,
+            CancellationToken cancellationToken)
+            => inner.GetPresignedUploadUrlAsync(
+                key: key,
+                contentType: contentType,
+                size: size,
+                metadata: metadata,
+                cancellationToken: cancellationToken);
+
         public Task<PresignedDownloadUrl> GetPresignedDownloadUrlAsync(
             string key,
             string fileName,

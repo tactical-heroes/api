@@ -4,9 +4,11 @@ using NSubstitute.ExceptionExtensions;
 
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.Core.Application.Storage;
+using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CompleteUpload;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
@@ -63,6 +65,8 @@ public sealed class CompleteFileUploadHandlerTests
     [Theory(DisplayName = "Complete upload handler should avoid updating metadata when upload is already complete")]
     [InlineData("Personal", "file-manager.personal-files.create.own")]
     [InlineData("Avatar", "file-manager.avatars.create")]
+    [InlineData("Personal", "file-manager.personal-files.update.own")]
+    [InlineData("Avatar", "file-manager.avatars.update")]
     public async Task HandleAsync_Should_AvoidUpdatingMetadata_When_UploadIsAlreadyComplete(
         string type,
         string permission)
@@ -246,6 +250,174 @@ public sealed class CompleteFileUploadHandlerTests
         _files.DidNotReceive().Update(file);
     }
 
+    [Theory(DisplayName = "Complete upload should accept replacement metadata when update scope is permitted")]
+    [InlineData("Personal", false, "file-manager.personal-files.update.own")]
+    [InlineData("Personal", true, "file-manager.personal-files.update.all")]
+    [InlineData("Avatar", false, "file-manager.avatars.update")]
+    public async Task HandleAsync_Should_AcceptReplacementMetadata_When_UpdateScopeIsPermitted(
+        string type, bool foreignOwner, string permission)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = CreateUpdatingFile(type, foreignOwner ? Guid.NewGuid() : _userId);
+        var attemptId = file.OperationAttemptId;
+        _files.GetByIdAsync(file.Id, ct).Returns(file);
+        _user.HasPermission(permission).Returns(true);
+        _storage.GetMetadataAsync(file.StorageKey.Value, ct).Returns(ReplacementMetadata(file));
+
+        var result = await CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        file.Status.ShouldBe(FileStatus.Ready);
+        file.OperationAttemptId.ShouldBeNull();
+        file.VersionId!.Value.ShouldBe("replacement");
+        file.ContentType!.Value.ShouldBe("application/octet-stream");
+        file.Size!.Value.ShouldBe(7);
+        attemptId.ShouldNotBeNull();
+        _files.Received(1).Update(file);
+    }
+
+    [Theory(DisplayName = "Complete upload should retain active content when the replacement is unusable")]
+    [InlineData("missing")]
+    [InlineData("operation")]
+    [InlineData("version")]
+    [InlineData("versionless")]
+    [InlineData("content-type")]
+    [InlineData("size")]
+    public async Task HandleAsync_Should_RetainActiveContent_When_TheReplacementIsUnusable(string condition)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = CreateUpdatingFile("Avatar", _userId);
+        var attemptId = file.OperationAttemptId;
+        _files.GetByIdAsync(file.Id, ct).Returns(file);
+        _user.HasPermission("file-manager.avatars.update").Returns(true);
+        FileMetadata? metadata = condition == "missing" ? null : ReplacementMetadata(file) with
+        {
+            VersionId = condition == "version" ? "initial" : condition == "versionless" ? null : "replacement",
+            ContentType = condition == "content-type" ? "text/*" : "application/octet-stream",
+            Size = condition == "size" ? 0 : 7,
+            Metadata = new Dictionary<string, string>
+            {
+                [FileMetadataNames.OperationAttemptId] = condition == "operation"
+                    ? Guid.NewGuid().ToString() : attemptId!.Value.ToString()
+            }
+        };
+        _storage.GetMetadataAsync(file.StorageKey.Value, ct).Returns(metadata);
+        _storage.GetVersionsAsync(file.StorageKey.Value, ct).Returns(VersionsAsync());
+
+        var result = await CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct);
+
+        result.ShouldHaveSingleError(ErrorType.Conflict, "File content update has not been uploaded.");
+        file.Status.ShouldBe(FileStatus.Updating);
+        file.OperationAttemptId.ShouldBe(attemptId);
+        file.VersionId!.Value.ShouldBe("initial");
+        file.ContentType!.Value.ShouldBe("text/plain");
+        file.Size!.Value.ShouldBe(4);
+        _files.DidNotReceive().Update(file);
+    }
+
+    [Fact(DisplayName = "Complete upload should find the matching version when another attempt is current in storage")]
+    public async Task HandleAsync_Should_FindMatchingVersion_When_AnotherAttemptIsCurrentInStorage()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = CreateUpdatingFile("Avatar", _userId);
+        _files.GetByIdAsync(file.Id, ct).Returns(file);
+        _user.HasPermission("file-manager.avatars.update").Returns(true);
+        _storage.GetMetadataAsync(file.StorageKey.Value, ct).Returns(ReplacementMetadata(file) with
+        {
+            VersionId = "unrelated",
+            Metadata = new Dictionary<string, string>
+            {
+                [FileMetadataNames.OperationAttemptId] = Guid.NewGuid().ToString()
+            }
+        });
+        _storage.GetVersionsAsync(file.StorageKey.Value, ct)
+            .Returns(VersionsAsync("initial", "unrelated", "replacement"));
+        _storage.GetMetadataAsync(file.StorageKey.Value, "replacement", ct).Returns(ReplacementMetadata(file));
+
+        var result = await CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        file.VersionId!.Value.ShouldBe("replacement");
+        file.Status.ShouldBe(FileStatus.Ready);
+        await _storage.DidNotReceive().GetMetadataAsync(file.StorageKey.Value, "initial", ct);
+        _files.Received(1).Update(file);
+    }
+
+    [Theory(DisplayName = "Complete upload should conceal an updating file when update permission does not cover it")]
+    [InlineData(false, "file-manager.personal-files.create.own")]
+    [InlineData(false, "file-manager.personal-files.read.all")]
+    [InlineData(true, "file-manager.personal-files.update.own")]
+    public async Task HandleAsync_Should_ConcealUpdatingFile_When_UpdatePermissionDoesNotCoverIt(
+        bool foreignOwner, string permission)
+    {
+        var file = CreateUpdatingFile("Personal", foreignOwner ? Guid.NewGuid() : _userId);
+        _files.GetByIdAsync(file.Id, Arg.Any<CancellationToken>()).Returns(file);
+        _user.HasPermission(permission).Returns(true);
+
+        var result = await CreateHandler().HandleAsync(
+            new CompleteFileUploadCommand(file.Id.Value), TestContext.Current.CancellationToken);
+
+        result.ShouldHaveSingleError(ErrorType.NotFound, "File was not found.");
+        file.Status.ShouldBe(FileStatus.Updating);
+        _storage.ReceivedCalls().ShouldBeEmpty();
+        _files.DidNotReceive().Update(file);
+    }
+
+    [Theory(DisplayName = "Complete upload should propagate storage failures when replacement lookup fails")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_Should_PropagateStorageFailures_When_ReplacementLookupFails(bool cancelled)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = CreateUpdatingFile("Avatar", _userId);
+        var attemptId = file.OperationAttemptId;
+        _files.GetByIdAsync(file.Id, ct).Returns(file);
+        _user.HasPermission("file-manager.avatars.update").Returns(true);
+        Exception failure = cancelled ? new OperationCanceledException(ct) : new IOException("Storage failed.");
+        _storage.GetMetadataAsync(file.StorageKey.Value, ct).ThrowsAsync(failure);
+
+        var thrown = await Record.ExceptionAsync(() =>
+            CreateHandler().HandleAsync(new CompleteFileUploadCommand(file.Id.Value), ct));
+
+        thrown.ShouldBeSameAs(failure);
+        file.VersionId!.Value.ShouldBe("initial");
+        file.Status.ShouldBe(FileStatus.Updating);
+        file.OperationAttemptId.ShouldBe(attemptId);
+        _files.DidNotReceive().Update(file);
+    }
+
+    private static File CreateUpdatingFile(string type, Guid ownerId)
+    {
+        var file = CreateFile(type, ownerId);
+        file.CompleteUpload(
+            contentType: FileContentType.Create("text/plain").Value,
+            size: FileSize.Create(4).Value,
+            versionId: FileVersionId.Create("initial").Value);
+        file.BeginContentUpdate();
+        return file;
+    }
+
+    private static FileMetadata ReplacementMetadata(File file)
+    {
+        return new FileMetadata(
+            ContentType: "application/octet-stream",
+            Size: 7,
+            Metadata: new Dictionary<string, string>
+            {
+                [FileMetadataNames.OperationAttemptId] = file.OperationAttemptId!.Value.ToString()
+            },
+            VersionId: "replacement");
+    }
+
+    private static async IAsyncEnumerable<FileVersion> VersionsAsync(params string[] versionIds)
+    {
+        await Task.CompletedTask;
+        foreach (var id in versionIds)
+        {
+            yield return new FileVersion(id, DateTimeOffset.UtcNow);
+        }
+    }
+
     private static File CreateFile(string type, Guid ownerId)
     {
         var fileType = FileType.FromName(type);
@@ -258,6 +430,10 @@ public sealed class CompleteFileUploadHandlerTests
 
     private CompleteFileUploadHandler CreateHandler()
     {
-        return new CompleteFileUploadHandler(_files, _storage, new FileAccessPolicy(_user));
+        return new CompleteFileUploadHandler(
+            filesRepository: _files,
+            fileStorage: _storage,
+            fileAccessPolicy: new FileAccessPolicy(_user),
+            fileStorageVersionService: new FileStorageVersionService(_storage));
     }
 }
