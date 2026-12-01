@@ -322,14 +322,15 @@ public sealed class CompleteFileUploadHandlerTests
         var file = CreateUpdatingFile("Avatar", _userId);
         _files.GetByIdAsync(file.Id, ct).Returns(file);
         _user.HasPermission("file-manager.avatars.update").Returns(true);
-        _storage.GetMetadataAsync(file.StorageKey.Value, ct).Returns(ReplacementMetadata(file) with
+        var current = ReplacementMetadata(file) with
         {
             VersionId = "unrelated",
             Metadata = new Dictionary<string, string>
             {
                 [FileMetadataNames.OperationAttemptId] = Guid.NewGuid().ToString()
             }
-        });
+        };
+        _storage.GetMetadataAsync(file.StorageKey.Value, ct).Returns(current);
         _storage.GetVersionsAsync(file.StorageKey.Value, ct)
             .Returns(VersionsAsync("initial", "unrelated", "replacement"));
         _storage.GetMetadataAsync(file.StorageKey.Value, "replacement", ct).Returns(ReplacementMetadata(file));

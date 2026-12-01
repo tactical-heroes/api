@@ -51,7 +51,8 @@ public sealed class CreateFileContentUploadUrlHandlerTests
             "application/octet-stream",
             7,
             Arg.Any<IReadOnlyDictionary<string, string>>(),
-            ct).Returns(call =>
+            ct)
+            .Returns(call =>
             {
                 file.Status.ShouldBe(FileStatus.Updating);
                 signedMetadata = call.Arg<IReadOnlyDictionary<string, string>>();
@@ -177,8 +178,12 @@ public sealed class CreateFileContentUploadUrlHandlerTests
         _user.HasPermission("file-manager.avatars.update").Returns(true);
         Exception failure = cancelled ? new OperationCanceledException(ct) : new IOException("Signing failed.");
         _storage.GetPresignedUploadUrlAsync(
-            Arg.Any<string>(), Arg.Any<string>(), Arg.Any<long>(),
-            Arg.Any<IReadOnlyDictionary<string, string>>(), ct).ThrowsAsync(failure);
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            Arg.Any<long>(),
+            Arg.Any<IReadOnlyDictionary<string, string>>(),
+            ct)
+            .ThrowsAsync(failure);
 
         var thrown = await Record.ExceptionAsync(() => CreateHandler().HandleAsync(
             new CreateFileContentUploadUrlCommand(file.Id.Value, "text/plain", 7), ct));

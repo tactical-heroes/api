@@ -103,10 +103,10 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        const string permission = "file-manager.personal-files.update.own";
+        const string Permission = "file-manager.personal-files.update.own";
         var file = await SaveAsync(type: "Personal", ownerId: actorId, condition: "ready");
         using var firstResponse = await ReserveAsync(
-            id: file.Id.Value, size: 3, actorId: actorId, permission: permission);
+            id: file.Id.Value, size: 3, actorId: actorId, permission: Permission);
         firstResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var first = await firstResponse.Content.ReadFromJsonAsync<CreateFileContentUploadUrlResponse>(ct);
         first.ShouldNotBeNull();
@@ -117,14 +117,14 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         cancelled.VersionId.ShouldBe(file.VersionId);
         cancelled.OperationAttemptId.ShouldBeNull();
         using var secondResponse = await ReserveAsync(
-            id: file.Id.Value, size: 2, actorId: actorId, permission: permission);
+            id: file.Id.Value, size: 2, actorId: actorId, permission: Permission);
         secondResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var second = await secondResponse.Content.ReadFromJsonAsync<CreateFileContentUploadUrlResponse>(ct);
         second.ShouldNotBeNull();
         await UploadAsync(second, [5, 6]);
         await UploadAsync(first, [9, 9, 9]);
 
-        using var completed = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: permission);
+        using var completed = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
 
         completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var accepted = await ReadAsync(file.Id.Value);
