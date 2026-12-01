@@ -11,10 +11,6 @@ internal static partial class CreateFileContentUploadUrlMapper
     internal static partial CreateFileContentUploadUrlCommand ToCommand(
         CreateFileContentUploadUrlRequest request, Guid id);
 
-    [MapProperty(nameof(@FileUploadUrl.Upload.Url), nameof(CreateFileContentUploadUrlResponse.Url))]
-    [MapProperty(nameof(@FileUploadUrl.Upload.ExpiresAt), nameof(CreateFileContentUploadUrlResponse.ExpiresAt))]
-    [MapProperty(
-        nameof(@FileUploadUrl.Upload.RequiredHeaders),
-        nameof(CreateFileContentUploadUrlResponse.RequiredHeaders))]
+    [MapNestedProperties(nameof(FileUploadUrl.Upload))]
     internal static partial CreateFileContentUploadUrlResponse ToResponse(FileUploadUrl upload);
 }
