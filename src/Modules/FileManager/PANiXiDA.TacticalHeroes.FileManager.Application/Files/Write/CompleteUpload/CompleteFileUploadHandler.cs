@@ -1,17 +1,17 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-using PANiXiDA.Core.Application.Storage;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CompleteUpload;
 
 public sealed class CompleteFileUploadHandler(
     IFilesRepository filesRepository,
-    IFileStorage fileStorage,
-    FileAccessPolicy fileAccessPolicy)
+    FileAccessPolicy fileAccessPolicy,
+    FileUploadCompletionService fileUploadCompletionService)
     : ICommandHandler<CompleteFileUploadCommand, Result>, IRequireAuthorization
 {
     public async Task<Result> HandleAsync(CompleteFileUploadCommand command, CancellationToken cancellationToken)
@@ -23,35 +23,25 @@ public sealed class CompleteFileUploadHandler(
         }
 
         var file = await filesRepository.GetByIdAsync(id.Value, cancellationToken);
-        if (file is null || !fileAccessPolicy.CanCreate(file))
+        if (file is null)
         {
             return Result.Failure(Error.NotFound("File was not found."));
         }
 
-        var metadata = await fileStorage.GetMetadataAsync(file.StorageKey.Value, cancellationToken);
-        if (metadata is null)
+        var canComplete = file.Status == FileStatus.Updating
+            ? fileAccessPolicy.CanUpdate(file)
+            : fileAccessPolicy.CanCreate(file)
+                || (file.Status == FileStatus.Ready && fileAccessPolicy.CanUpdate(file));
+        if (!canComplete)
         {
-            return Result.Failure(Error.Conflict("File content has not been uploaded."));
+            return Result.Failure(Error.NotFound("File was not found."));
         }
 
-        var contentType = FileContentType.Create(metadata.ContentType);
-        var size = FileSize.Create(metadata.Size);
-        var versionId = FileVersionId.Create(metadata.VersionId);
-        if (contentType.IsFailure || size.IsFailure || versionId.IsFailure)
+        if (file.Status == FileStatus.Updating)
         {
-            return Result.Failure(Error.Conflict("Uploaded file metadata is invalid."));
+            return await fileUploadCompletionService.CompleteContentUpdateAsync(file, cancellationToken);
         }
 
-        var previousStatus = file.Status;
-        var result = file.CompleteUpload(
-            contentType: contentType.Value,
-            size: size.Value,
-            versionId: versionId.Value);
-        if (result.IsSuccess && previousStatus != file.Status)
-        {
-            filesRepository.Update(file);
-        }
-
-        return result;
+        return await fileUploadCompletionService.CompleteUploadAsync(file, cancellationToken);
     }
 }

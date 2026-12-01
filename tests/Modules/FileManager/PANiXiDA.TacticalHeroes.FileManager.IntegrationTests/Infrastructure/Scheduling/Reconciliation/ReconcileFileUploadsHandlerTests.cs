@@ -454,7 +454,10 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
                 Substitute.For<IScheduler>(),
                 services.GetRequiredService<FileRelocationOptions>(),
                 NullLogger<FileRelocationService>.Instance),
-            fileStorageVersionService: fileStorageVersionService,
+            fileUploadCompletionService: new FileUploadCompletionService(
+                filesRepository: filesRepository,
+                fileStorage: services.GetRequiredService<IFileStorage>(),
+                fileStorageVersionService: fileStorageVersionService),
             logger: NullLogger<ReconcileFileUploadsHandler>.Instance);
     }
 

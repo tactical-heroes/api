@@ -771,7 +771,10 @@ public sealed class ReconcileFileUploadsHandlerTests
                 Substitute.For<IScheduler>(),
                 new FileRelocationOptions(),
                 relocationLogger ?? NullLogger<FileRelocationService>.Instance),
-            fileStorageVersionService: fileStorageVersionService,
+            fileUploadCompletionService: new FileUploadCompletionService(
+                filesRepository: _files,
+                fileStorage: _fileStorage,
+                fileStorageVersionService: fileStorageVersionService),
             logger: NullLogger<ReconcileFileUploadsHandler>.Instance);
     }
 }
