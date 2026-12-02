@@ -1,3 +1,5 @@
+using System.Net.Mime;
+
 using Microsoft.AspNetCore.Http;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.Download;
@@ -11,7 +13,7 @@ internal sealed class DownloadFileEndpoint : IEndpoint<FilesEndpoints>
     public void Map(EndpointMapBuilder builder)
     {
         builder.MapGet(builder.Route, HandleAsync)
-            .Produces(statusCode: StatusCodes.Status200OK, contentType: "application/octet-stream")
+            .Produces(statusCode: StatusCodes.Status200OK, contentType: MediaTypeNames.Application.Octet)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound)
