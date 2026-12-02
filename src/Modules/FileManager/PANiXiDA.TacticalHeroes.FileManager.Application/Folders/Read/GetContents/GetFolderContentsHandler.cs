@@ -15,7 +15,7 @@ public sealed class GetFolderContentsHandler(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        var folder = await foldersReadRepository.GetDetailsByIdAsync(query.Id, cancellationToken);
+        var folder = await foldersReadRepository.GetContentsContextAsync(query.Id, cancellationToken);
         if (folder is null
             || !folderAccessPolicy.CanRead(new FoldersFilter(
                 AllowedFileType: folder.AllowedFileType,

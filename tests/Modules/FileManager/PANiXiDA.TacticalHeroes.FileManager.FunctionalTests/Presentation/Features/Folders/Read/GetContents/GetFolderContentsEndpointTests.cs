@@ -62,8 +62,6 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var contents = await ReadContentsAsync(response, ct);
         contents.Folder.Id.ShouldBe(folder.Id.Value);
         contents.Folder.Name.ShouldBe("Project");
-        contents.Folder.AllowedFileType.ShouldBe("Personal");
-        contents.Folder.UserId.ShouldBe(ownerId);
         contents.Folder.ParentId.ShouldBe(parent.Id.Value);
         contents.Folder.ParentName.ShouldBe("Documents");
         var page = contents.Contents;

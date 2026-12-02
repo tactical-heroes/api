@@ -1,5 +1,4 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 
 using Riok.Mapperly.Abstractions;
 
@@ -31,7 +30,8 @@ internal static partial class GetFolderContentsMapper
         return new GetFolderContentsResponse(ToFolderContext(readModel.Folder), contents);
     }
 
-    private static partial FolderContextResponse ToFolderContext(FolderDetailsReadModel folder);
+    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
+    private static partial FolderContextResponse ToFolderContext(FolderContextReadModel folder);
 
     [MapperRequiredMapping(RequiredMappingStrategy.Target)]
     private static partial FolderEntryResponse ToFolderEntry(FolderContentItemReadModel item);

@@ -1,10 +1,16 @@
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
-
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
 public sealed record GetFolderContentsReadModel(
-    FolderDetailsReadModel Folder,
+    FolderContextReadModel Folder,
     PaginationResult<FolderContentItemReadModel> Contents) : IReadModel;
+
+public sealed record FolderContextReadModel(
+    Guid Id,
+    string Name,
+    Guid? ParentId,
+    string? ParentName,
+    string AllowedFileType,
+    Guid? UserId) : IReadModel;
 
 public sealed record FolderContentItemReadModel : IReadModel
 {

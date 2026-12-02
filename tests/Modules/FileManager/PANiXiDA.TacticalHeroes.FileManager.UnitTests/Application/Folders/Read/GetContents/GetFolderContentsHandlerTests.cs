@@ -4,7 +4,6 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read.GetContents;
 
@@ -24,7 +23,7 @@ public sealed class GetFolderContentsHandlerTests
         var sorting = SortingParameters.Ascending(nameof(FolderContentItemReadModel.Name));
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         var repository = Substitute.For<IFoldersReadRepository>();
-        repository.GetDetailsByIdAsync(folder.Id, ct).Returns(folder);
+        repository.GetContentsContextAsync(folder.Id, ct).Returns(folder);
         repository.GetContentsPageAsync(
             folder.Id,
             folder.AllowedFileType,
@@ -57,7 +56,7 @@ public sealed class GetFolderContentsHandlerTests
         var repository = Substitute.For<IFoldersReadRepository>();
         if (scenario != "missing")
         {
-            repository.GetDetailsByIdAsync(folder.Id, ct).Returns(folder);
+            repository.GetContentsContextAsync(folder.Id, ct).Returns(folder);
         }
         var handler = CreateHandler(repository, userId, permission);
         var query = new GetFolderContentsQuery(folder.Id, new PaginationParameters(), SortingParameters.None);
@@ -74,15 +73,15 @@ public sealed class GetFolderContentsHandlerTests
             ct);
     }
 
-    private static FolderDetailsReadModel CreateFolder(string type, Guid ownerId)
+    private static FolderContextReadModel CreateFolder(string type, Guid ownerId)
     {
-        return new FolderDetailsReadModel(
+        return new FolderContextReadModel(
             Id: Guid.NewGuid(),
             Name: "Documents",
-            AllowedFileType: type,
-            UserId: type == "Personal" ? ownerId : null,
             ParentId: null,
-            ParentName: null);
+            ParentName: null,
+            AllowedFileType: type,
+            UserId: type == "Personal" ? ownerId : null);
     }
 
     private static GetFolderContentsHandler CreateHandler(

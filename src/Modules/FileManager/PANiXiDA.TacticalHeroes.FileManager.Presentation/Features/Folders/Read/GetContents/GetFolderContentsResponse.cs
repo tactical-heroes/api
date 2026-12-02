@@ -7,8 +7,6 @@ public sealed record GetFolderContentsResponse(
 public sealed record FolderContextResponse(
     Guid Id,
     string Name,
-    string AllowedFileType,
-    Guid? UserId,
     Guid? ParentId,
     string? ParentName);
 
