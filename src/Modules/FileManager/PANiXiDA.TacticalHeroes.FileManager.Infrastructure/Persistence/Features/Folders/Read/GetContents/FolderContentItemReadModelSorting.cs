@@ -7,4 +7,10 @@ internal sealed partial class FolderContentItemReadModelSorting : IReadModelSort
     public static SortingParameters DefaultSorting { get; } = SortingParameters.Of(
         new SortField(nameof(FolderContentItemReadModel.Name)),
         new SortField(nameof(FolderContentItemReadModel.Id), SortDirection.Desc));
+
+    internal static SortingParameters WithFoldersFirst(SortingParameters sortingParameters)
+    {
+        var foldersFirst = SortingParameters.Descending(nameof(FolderContentItemReadModel.IsFolder));
+        return foldersFirst.WithDefault(sortingParameters);
+    }
 }
