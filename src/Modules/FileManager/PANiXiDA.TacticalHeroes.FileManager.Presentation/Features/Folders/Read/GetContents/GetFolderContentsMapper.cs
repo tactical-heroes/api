@@ -30,7 +30,6 @@ internal static partial class GetFolderContentsMapper
         return new GetFolderContentsResponse(ToFolderContext(readModel.Folder), contents);
     }
 
-    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
     private static partial FolderContextResponse ToFolderContext(FolderContextReadModel folder);
 
     [MapperRequiredMapping(RequiredMappingStrategy.Target)]

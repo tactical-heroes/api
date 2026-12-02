@@ -18,26 +18,26 @@ public sealed class GetFolderContentsHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
-        var folder = CreateFolder(type, own ? userId : Guid.NewGuid());
+        var scope = CreateFolderScope(type, own ? userId : Guid.NewGuid());
         var pagination = new PaginationParameters(2, 5);
         var sorting = SortingParameters.Ascending(nameof(FolderContentItemReadModel.Name));
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         var repository = Substitute.For<IFoldersReadRepository>();
-        repository.GetContentsContextAsync(folder.Id, ct).Returns(folder);
+        repository.GetContentsScopeAsync(scope.Folder.Id, ct).Returns(scope);
         repository.GetContentsPageAsync(
-            folder.Id,
-            folder.AllowedFileType,
-            folder.UserId,
+            scope.Folder.Id,
+            scope.AllowedFileType,
+            scope.UserId,
             pagination,
             sorting,
             ct)
             .Returns(expected);
         var handler = CreateHandler(repository, userId, permission);
 
-        var result = await handler.HandleAsync(new GetFolderContentsQuery(folder.Id, pagination, sorting), ct);
+        var result = await handler.HandleAsync(new GetFolderContentsQuery(scope.Folder.Id, pagination, sorting), ct);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Folder.ShouldBeSameAs(folder);
+        result.Value.Folder.ShouldBeSameAs(scope.Folder);
         result.Value.Contents.ShouldBeSameAs(expected);
     }
 
@@ -50,16 +50,16 @@ public sealed class GetFolderContentsHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
-        var folder = CreateFolder(
+        var scope = CreateFolderScope(
             scenario == "avatar" ? "Avatar" : "Personal",
             scenario == "foreign" ? Guid.NewGuid() : userId);
         var repository = Substitute.For<IFoldersReadRepository>();
         if (scenario != "missing")
         {
-            repository.GetContentsContextAsync(folder.Id, ct).Returns(folder);
+            repository.GetContentsScopeAsync(scope.Folder.Id, ct).Returns(scope);
         }
         var handler = CreateHandler(repository, userId, permission);
-        var query = new GetFolderContentsQuery(folder.Id, new PaginationParameters(), SortingParameters.None);
+        var query = new GetFolderContentsQuery(scope.Folder.Id, new PaginationParameters(), SortingParameters.None);
 
         var result = await handler.HandleAsync(query, ct);
 
@@ -73,13 +73,16 @@ public sealed class GetFolderContentsHandlerTests
             ct);
     }
 
-    private static FolderContextReadModel CreateFolder(string type, Guid ownerId)
+    private static FolderScopeReadModel CreateFolderScope(string type, Guid ownerId)
     {
-        return new FolderContextReadModel(
+        var folder = new FolderContextReadModel(
             Id: Guid.NewGuid(),
             Name: "Documents",
             ParentId: null,
-            ParentName: null,
+            ParentName: null);
+
+        return new FolderScopeReadModel(
+            Folder: folder,
             AllowedFileType: type,
             UserId: type == "Personal" ? ownerId : null);
     }

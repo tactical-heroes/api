@@ -4,13 +4,16 @@ public sealed record GetFolderContentsReadModel(
     FolderContextReadModel Folder,
     PaginationResult<FolderContentItemReadModel> Contents) : IReadModel;
 
+public sealed record FolderScopeReadModel(
+    FolderContextReadModel Folder,
+    string AllowedFileType,
+    Guid? UserId) : IReadModel;
+
 public sealed record FolderContextReadModel(
     Guid Id,
     string Name,
     Guid? ParentId,
-    string? ParentName,
-    string AllowedFileType,
-    Guid? UserId) : IReadModel;
+    string? ParentName) : IReadModel;
 
 public sealed record FolderContentItemReadModel : IReadModel
 {
