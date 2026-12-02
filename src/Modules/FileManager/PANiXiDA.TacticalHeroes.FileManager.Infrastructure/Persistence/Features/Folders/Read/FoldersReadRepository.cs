@@ -43,7 +43,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 cancellationToken: cancellationToken);
     }
 
-    public async Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
+    public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
         Guid id,
         string allowedFileType,
         Guid? userId,
@@ -53,28 +53,15 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
     {
         var parent = Query.Where(folder =>
             folder.Id == id && folder.AllowedFileType == allowedFileType && folder.UserId == userId);
-        var folders = parent.SelectMany(folder => folder.Children)
-            .Where(child => child.AllowedFileType == allowedFileType && child.UserId == userId);
-        var files = parent.SelectMany(folder => folder.Files)
-            .Where(file => file.Type == allowedFileType && file.UserId == userId);
-        var contents = FolderContentItemReadModelMapper.ProjectTo(folders)
-            .Concat(FolderContentItemReadModelMapper.ProjectTo(files));
-        var totalCount = await contents.LongCountAsync(cancellationToken);
-        if (totalCount == 0)
-        {
-            return PaginationResult<FolderContentItemReadModel>.Empty(
-                paginationParameters.PageNumber,
-                paginationParameters.PageSize);
-        }
 
-        var sorted = FolderContentItemReadModelSorting.ApplySorting(contents, sortingParameters);
-        var items = await ApplyPagination(sorted, paginationParameters).ToListAsync(cancellationToken);
-
-        return PaginationResult<FolderContentItemReadModel>.Create(
-            items: items,
-            pageNumber: paginationParameters.PageNumber,
-            pageSize: paginationParameters.PageSize,
-            totalCount: totalCount);
+        return GetPagedResultAsync<
+            FolderContentItemReadModel,
+            FolderContentItemReadModelMapper,
+            FolderContentItemReadModelSorting>(
+                query: parent,
+                paginationParameters: paginationParameters,
+                sortingParameters: sortingParameters,
+                cancellationToken: cancellationToken);
     }
 
     public Task<FolderDetailsReadModel?> GetDetailsByIdAsync(Guid id, CancellationToken cancellationToken)
