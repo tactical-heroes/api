@@ -5,6 +5,7 @@ using PANiXiDA.Core.Application.Storage.Models;
 using PANiXiDA.TacticalHeroes.Common.Authentication.Permissions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDownloadUrl;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -44,11 +45,7 @@ public sealed class GetFileDownloadUrlHandlerTests
             "text/plain",
             cancellationToken)
             .Returns(signed);
-        var handler = new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, storage, currentUser);
 
         var result = await handler.HandleAsync(new GetFileDownloadUrlQuery(file.Id.Value), cancellationToken);
 
@@ -72,11 +69,7 @@ public sealed class GetFileDownloadUrlHandlerTests
         var currentUser = CreateCurrentUser(null);
         var repository = Substitute.For<IFilesRepository>();
         var storage = Substitute.For<IFileStorage>();
-        var handler = new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, storage, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFileDownloadUrlQuery(Guid.NewGuid()),
@@ -92,11 +85,7 @@ public sealed class GetFileDownloadUrlHandlerTests
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var storage = Substitute.For<IFileStorage>();
-        var handler = new GetFileDownloadUrlHandler(
-            Substitute.For<IFilesRepository>(),
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(Substitute.For<IFilesRepository>(), storage, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFileDownloadUrlQuery(Guid.NewGuid()),
@@ -121,11 +110,7 @@ public sealed class GetFileDownloadUrlHandlerTests
         var repository = Substitute.For<IFilesRepository>();
         repository.GetByIdAsync(file.Id, cancellationToken).Returns(file);
         var storage = Substitute.For<IFileStorage>();
-        var handler = new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, storage, currentUser);
 
         var result = await handler.HandleAsync(new GetFileDownloadUrlQuery(file.Id.Value), cancellationToken);
 
@@ -151,11 +136,7 @@ public sealed class GetFileDownloadUrlHandlerTests
         var repository = Substitute.For<IFilesRepository>();
         repository.GetByIdAsync(file.Id, cancellationToken).Returns(file);
         var storage = Substitute.For<IFileStorage>();
-        var handler = new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, storage, currentUser);
 
         var result = await handler.HandleAsync(new GetFileDownloadUrlQuery(file.Id.Value), cancellationToken);
 
@@ -169,11 +150,7 @@ public sealed class GetFileDownloadUrlHandlerTests
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var repository = Substitute.For<IFilesRepository>();
         var storage = Substitute.For<IFileStorage>();
-        var handler = new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            currentUser,
-            new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, storage, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFileDownloadUrlQuery(Guid.Empty),
@@ -208,11 +185,7 @@ public sealed class GetFileDownloadUrlHandlerTests
             ct)
             .Returns(new PresignedDownloadUrl("https://storage.example/version", DateTimeOffset.UtcNow));
 
-        var result = await new GetFileDownloadUrlHandler(
-            repository,
-            storage,
-            user,
-            new FileAccessPolicy(user))
+        var result = await CreateHandler(repository, storage, user)
             .HandleAsync(new GetFileDownloadUrlQuery(file.Id.Value), ct);
 
         result.IsSuccess.ShouldBeTrue();
@@ -223,6 +196,18 @@ public sealed class GetFileDownloadUrlHandlerTests
             file.Name.Value,
             "text/plain",
             ct);
+    }
+
+    private static GetFileDownloadUrlHandler CreateHandler(
+        IFilesRepository repository,
+        IFileStorage storage,
+        ICurrentUser currentUser)
+    {
+        return new GetFileDownloadUrlHandler(new FileDownloadService(
+            filesRepository: repository,
+            fileStorage: storage,
+            currentUser: currentUser,
+            fileAccessPolicy: new FileAccessPolicy(currentUser)));
     }
 
     private static ICurrentUser CreateCurrentUser(Guid? userId)
