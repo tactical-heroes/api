@@ -306,6 +306,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     Проверка `ApplicationReadModels_Should_ResideInUseCasesOrCommonReadModels_When_Declared`
     требует, чтобы `IReadModel` лежала в папке сценария или в
     `<Feature>/Common/ReadModels` с соответствующим namespace.
+    Связанные рид-модели могут быть объявлены в одном файле.
 
 49. `ApplicationUseCaseTypes_Should_HaveExpectedRoleSuffixes_When_Declared` —
     `ICommand` оканчивается на `Command`, `IQuery` — на `Query`,
