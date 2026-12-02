@@ -74,7 +74,6 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         page.Items.Select(item => item.IsFolder).ShouldBe([true, true, false]);
         var fileEntry = page.Items[2];
         fileEntry.Type.ShouldBe("Personal");
-        fileEntry.Status.ShouldBe("Ready");
         fileEntry.ContentType.ShouldBe("text/plain");
         fileEntry.Size.ShouldBe(3);
         nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);

@@ -10,13 +10,10 @@ public sealed record FolderContextReadModel(
     Guid? ParentId,
     string? ParentName) : IReadModel;
 
-public sealed record FolderContentItemReadModel : IReadModel
-{
-    public Guid Id { get; init; }
-    public required string Name { get; init; }
-    public bool IsFolder { get; init; }
-    public required string Type { get; init; }
-    public string? Status { get; init; }
-    public string? ContentType { get; init; }
-    public long? Size { get; init; }
-}
+public sealed record FolderContentItemReadModel(
+    Guid Id,
+    string Name,
+    bool IsFolder,
+    string Type,
+    string? ContentType,
+    long? Size) : IReadModel;

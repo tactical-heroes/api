@@ -15,7 +15,7 @@ public sealed class GetFolderContentsQueryValidatorTests
             Id: scenario == "id" ? Guid.Empty : Guid.NewGuid(),
             PaginationParameters: new PaginationParameters(PageNumber: scenario == "page" ? 0 : 1),
             SortingParameters: SortingParameters.Ascending(
-                scenario == "sorting" ? "StorageKey" : nameof(FolderContentItemReadModel.Name)));
+                scenario == "sorting" ? "Status" : nameof(FolderContentItemReadModel.Name)));
 
         var result = new GetFolderContentsQueryValidator().Validate(query);
 
