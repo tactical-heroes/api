@@ -6,7 +6,6 @@ using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.TacticalHeroes.Common.Authentication.Permissions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.Download;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -82,10 +81,10 @@ public sealed class DownloadFileHandlerTests
         user.UserId.Returns(ownerId);
         user.HasPermission(Permissions.FileManager.PersonalFiles.ReadOwn.Code).Returns(true);
 
-        return new DownloadFileHandler(new FileDownloadService(
+        return new DownloadFileHandler(
             filesRepository: repository,
             fileStorage: storage,
             currentUser: user,
-            fileAccessPolicy: new FileAccessPolicy(user)));
+            fileAccessPolicy: new FileAccessPolicy(user));
     }
 }

@@ -21,7 +21,6 @@ public static class ServiceCollectionExtensions
     {
         serviceCollection.AddScoped<FileAccessPolicy>();
         serviceCollection.AddScoped<FileCreationService>();
-        serviceCollection.AddScoped<FileDownloadService>();
         serviceCollection.AddScoped<FileRelocationService>();
         serviceCollection.AddScoped<FileStorageVersionService>();
         serviceCollection.AddScoped<FileUploadCompletionService>();
