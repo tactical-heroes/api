@@ -42,7 +42,8 @@ public sealed class PaginationConventionTests
         var queries = GetQueries().ToArray();
         var violations = queries.SelectMany(query => query.GetInterfaces()
             .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IQuery<>))
-            .Where(contract => HasPaginationParameters(query) != IsPaginationResult(contract.GetGenericArguments()[0]))
+            .Where(contract => HasPaginationParameters(query)
+                != IsPaginationResult(contract.GetGenericArguments()[0], allowReadModelEnvelope: true))
             .Select(contract => $"{query.FullName}: PaginationParameters and {contract} must agree on pagination."))
             .ToArray();
 
@@ -62,10 +63,10 @@ public sealed class PaginationConventionTests
             .ToArray();
         var violations = handlers.Where(handler =>
             HasPaginationParameters(handler.Contract.GetGenericArguments()[0])
-            != IsPaginationResult(handler.Contract.GetGenericArguments()[1]))
+            != IsPaginationResult(handler.Contract.GetGenericArguments()[1], allowReadModelEnvelope: true))
             .Select(
                 handler =>
-                    $"{handler.Type.FullName}: query PaginationParameters and handler PaginationResult<T> must occur together.")
+                    $"{handler.Type.FullName}: PaginationParameters and a paginated result must occur together.")
             .ToArray();
 
         Assert.NotEmpty(handlers);
@@ -175,17 +176,33 @@ public sealed class PaginationConventionTests
         return type.GetProperties().Any(property => property.PropertyType == typeof(PaginationParameters));
     }
 
-    private static bool IsPaginationResult(Type type)
+    private static bool IsPaginationResult(Type type, bool allowReadModelEnvelope = false)
     {
         if (!type.IsGenericType)
         {
-            return false;
+            return allowReadModelEnvelope && GetReadModelPage(type) is not null;
         }
 
         var definition = type.GetGenericTypeDefinition();
         return definition == typeof(PaginationResult<>)
             || ((definition == typeof(Task<>) || definition == typeof(ValueTask<>) || definition == typeof(Result<>))
-                && IsPaginationResult(type.GetGenericArguments()[0]));
+                && IsPaginationResult(type.GetGenericArguments()[0], allowReadModelEnvelope));
+    }
+
+    private static Type? GetReadModelPage(Type type)
+    {
+        if (!typeof(IReadModel).IsAssignableFrom(type))
+        {
+            return null;
+        }
+
+        var pages = type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Select(property => property.PropertyType)
+            .Where(propertyType => propertyType.IsGenericType
+                && propertyType.GetGenericTypeDefinition() == typeof(PaginationResult<>))
+            .ToArray();
+
+        return pages.Length == 1 ? pages[0] : null;
     }
 
     private static IEnumerable<string> GetChildValidatorViolations(Type query, Type parameterType)
@@ -242,6 +259,11 @@ public sealed class PaginationConventionTests
 
     private static IEnumerable<Type> GetReadModels(Type type)
     {
+        if (GetReadModelPage(type) is { } page)
+        {
+            return GetReadModels(page);
+        }
+
         return typeof(IReadModel).IsAssignableFrom(type)
             ? [type]
             : type.GetGenericArguments().SelectMany(GetReadModels);

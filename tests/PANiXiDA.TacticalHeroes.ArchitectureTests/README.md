@@ -786,7 +786,8 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 142. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
-     ReadModel определяется по результату Query; sorting-validator должен
+     ReadModel определяется по результату Query. Для обёртки с одним свойством
+     `PaginationResult<T>` берётся тип элемента страницы. Sorting-validator должен
      наследовать `SortingParametersValidator`. Проверяется фактическое подключение
      дочерних validators, а не только наличие их классов.
 
@@ -842,19 +843,21 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 149. `Queries_Should_PairPaginationParametersAndResults_When_Declared` —
      Query содержит свойство `PaginationParameters` тогда и только тогда,
-     когда результат её `IQuery<TResult>` — `PaginationResult<T>`, в том числе
-     внутри `Result`. Связь с `SortingParameters` проверяется правилом 135.
+     когда результат её `IQuery<TResult>` содержит `PaginationResult<T>` напрямую
+     или как единственное свойство страницы в `IReadModel`. Обёртка `Result`
+     раскрывается. Связь с `SortingParameters` проверяется правилом 135.
 
 150. `QueryHandlers_Should_PairQueryPaginationParametersAndResults_When_Declared`
      — у `IQueryHandler<TQuery, TResult>` наличие `PaginationParameters`
-     во входной Query должно соответствовать `PaginationResult<T>` в результате
-     handler, с раскрытием технических обёрток.
+     во входной Query должно соответствовать странице в результате handler
+     по тем же правилам, с раскрытием технических обёрток.
 
 151. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
-     `EndpointMapBuilder`, должно совпадать с декларацией
-     `Produces<PaginationResult<TResponse>>` и передачей
-     `PaginationResult<TResponse>` в `TypedResults.Ok` внутри обработчика.
+     `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
+     ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
+     Страница может быть `PaginationResult<TResponse>` или DTO с полями
+     пагинации и коллекцией элементов. Страница также может быть свойством ответа.
      Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
      endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
 

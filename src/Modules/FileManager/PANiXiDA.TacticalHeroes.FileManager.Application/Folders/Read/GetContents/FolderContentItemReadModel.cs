@@ -4,7 +4,7 @@ public sealed record FolderContentItemReadModel : IReadModel
 {
     public Guid Id { get; init; }
     public required string Name { get; init; }
-    public required string Kind { get; init; }
+    public bool IsFolder { get; init; }
     public required string Type { get; init; }
     public string? Status { get; init; }
     public string? ContentType { get; init; }

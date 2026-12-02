@@ -38,7 +38,8 @@ public sealed class GetFolderContentsHandlerTests
         var result = await handler.HandleAsync(new GetFolderContentsQuery(folder.Id, pagination, sorting), ct);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBeSameAs(expected);
+        result.Value.Folder.ShouldBeSameAs(folder);
+        result.Value.Contents.ShouldBeSameAs(expected);
     }
 
     [Theory(DisplayName = "Folder contents should hide the folder when the folder is unavailable")]

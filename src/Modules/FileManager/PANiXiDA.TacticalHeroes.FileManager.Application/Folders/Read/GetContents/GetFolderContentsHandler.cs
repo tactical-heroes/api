@@ -9,9 +9,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetConten
 public sealed class GetFolderContentsHandler(
     IFoldersReadRepository foldersReadRepository,
     FolderAccessPolicy folderAccessPolicy)
-    : IQueryHandler<GetFolderContentsQuery, Result<PaginationResult<FolderContentItemReadModel>>>, IRequireAuthorization
+    : IQueryHandler<GetFolderContentsQuery, Result<GetFolderContentsReadModel>>, IRequireAuthorization
 {
-    public async Task<Result<PaginationResult<FolderContentItemReadModel>>> HandleAsync(
+    public async Task<Result<GetFolderContentsReadModel>> HandleAsync(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
@@ -21,8 +21,7 @@ public sealed class GetFolderContentsHandler(
                 AllowedFileType: folder.AllowedFileType,
                 UserId: folder.UserId)))
         {
-            return Result.Failure<PaginationResult<FolderContentItemReadModel>>(
-                Error.NotFound("Folder was not found."));
+            return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
         }
 
         var page = await foldersReadRepository.GetContentsPageAsync(
@@ -33,6 +32,6 @@ public sealed class GetFolderContentsHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(page);
+        return Result.Success(new GetFolderContentsReadModel(folder, page));
     }
 }

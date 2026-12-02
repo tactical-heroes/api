@@ -1,6 +1,8 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+using PANiXiDA.Core.Application.Querying.Pagination;
+
 using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
@@ -13,7 +15,7 @@ public sealed class EndpointPaginationConventionTests
         var endpoints = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetEndpointsAsync);
         var violations = endpoints.Where(endpoint => endpoint.HasParameters != endpoint.DeclaresPagination
             || endpoint.HasParameters != endpoint.ReturnsPagination)
-            .Select(endpoint => $"{endpoint.Name}: PaginationParameters, Produces<PaginationResult<T>>, "
+            .Select(endpoint => $"{endpoint.Name}: PaginationParameters, the paginated Produces response, "
                 + "and the paginated success response must occur together.")
             .ToArray();
 
@@ -62,7 +64,7 @@ public sealed class EndpointPaginationConventionTests
                 .OfType<InvocationExpressionSyntax>()
                 .Select(call => semanticModel.GetSymbolInfo(call).Symbol)
                 .OfType<IMethodSymbol>()
-                .Any(method => method.Name == "Produces" && method.TypeArguments.Any(IsPaginationResult));
+                .Any(method => method.Name == "Produces" && method.TypeArguments.Any(IsPaginatedResponse));
             var returnsPagination = false;
             foreach (var reference in handler.DeclaringSyntaxReferences)
             {
@@ -75,7 +77,7 @@ public sealed class EndpointPaginationConventionTests
                     .Any(method =>
                         method.ContainingType.ToDisplayString() == "Microsoft.AspNetCore.Http.TypedResults"
                             && method.Name == "Ok"
-                            && method.TypeArguments.Any(IsPaginationResult));
+                            && method.TypeArguments.Any(IsPaginatedResponse));
             }
 
             endpoints.Add(new EndpointPagination(
@@ -88,10 +90,42 @@ public sealed class EndpointPaginationConventionTests
         return [.. endpoints];
     }
 
-    private static bool IsPaginationResult(ITypeSymbol type)
+    private static bool IsPaginatedResponse(ITypeSymbol type)
     {
-        return type is INamedTypeSymbol { MetadataName: "PaginationResult`1" } named
-            && named.ContainingNamespace.ToDisplayString() == "PANiXiDA.Core.Application.Querying.Pagination";
+        return IsPage(type)
+            || type.GetMembers().OfType<IPropertySymbol>()
+                .Any(property => IsPublicInstanceProperty(property) && IsPage(property.Type));
+    }
+
+    private static bool IsPage(ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol { MetadataName: "PaginationResult`1" } named
+            && named.ContainingNamespace.ToDisplayString() == "PANiXiDA.Core.Application.Querying.Pagination")
+        {
+            return true;
+        }
+
+        return HasPageProperty(type, nameof(PaginationResult<object>.PageNumber), SpecialType.System_Int32)
+            && HasPageProperty(type, nameof(PaginationResult<object>.PageSize), SpecialType.System_Int32)
+            && HasPageProperty(type, nameof(PaginationResult<object>.TotalCount), SpecialType.System_Int64)
+            && HasPageProperty(type, nameof(PaginationResult<object>.TotalPages), SpecialType.System_Int64)
+            && HasPageProperty(type, nameof(PaginationResult<object>.HasPreviousPage), SpecialType.System_Boolean)
+            && HasPageProperty(type, nameof(PaginationResult<object>.HasNextPage), SpecialType.System_Boolean)
+            && type.GetMembers().OfType<IPropertySymbol>().Any(property =>
+                IsPublicInstanceProperty(property)
+                && property.Type is INamedTypeSymbol { MetadataName: "IReadOnlyList`1" } collection
+                && collection.ContainingNamespace.ToDisplayString() == "System.Collections.Generic");
+    }
+
+    private static bool HasPageProperty(ITypeSymbol type, string name, SpecialType propertyType)
+    {
+        return type.GetMembers(name).OfType<IPropertySymbol>().Any(property =>
+            IsPublicInstanceProperty(property) && property.Type.SpecialType == propertyType);
+    }
+
+    private static bool IsPublicInstanceProperty(IPropertySymbol property)
+    {
+        return !property.IsStatic && property.GetMethod?.DeclaredAccessibility == Accessibility.Public;
     }
 
     private sealed record EndpointPagination(

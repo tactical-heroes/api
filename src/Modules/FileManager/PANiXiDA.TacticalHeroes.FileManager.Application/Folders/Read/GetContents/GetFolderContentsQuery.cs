@@ -4,4 +4,4 @@ public sealed record GetFolderContentsQuery(
     Guid Id,
     PaginationParameters PaginationParameters,
     SortingParameters SortingParameters)
-    : IQuery<Result<PaginationResult<FolderContentItemReadModel>>>;
+    : IQuery<Result<GetFolderContentsReadModel>>;

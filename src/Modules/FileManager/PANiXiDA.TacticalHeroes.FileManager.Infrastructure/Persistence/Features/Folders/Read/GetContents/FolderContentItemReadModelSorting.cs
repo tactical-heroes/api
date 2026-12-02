@@ -6,6 +6,5 @@ internal sealed partial class FolderContentItemReadModelSorting : IReadModelSort
 {
     public static SortingParameters DefaultSorting { get; } = SortingParameters.Of(
         new SortField(nameof(FolderContentItemReadModel.Name)),
-        new SortField(nameof(FolderContentItemReadModel.Kind)),
         new SortField(nameof(FolderContentItemReadModel.Id), SortDirection.Desc));
 }

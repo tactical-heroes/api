@@ -18,16 +18,17 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
     private const string ReadAll = "file-manager.personal-files.read.all";
     private const string ReadAvatars = "file-manager.avatars.read";
 
-    [Fact(DisplayName = "Folder contents should return one mixed page when both folders and files are present")]
-    public async Task HandleAsync_Should_ReturnOneMixedPage_When_BothFoldersAndFilesArePresent()
+    [Fact(DisplayName = "Folder contents should sort folders first when both folders and files are present")]
+    public async Task HandleAsync_Should_SortFoldersFirst_When_BothFoldersAndFilesArePresent()
     {
         var ct = TestContext.Current.CancellationToken;
         var ownerId = Guid.NewGuid();
-        var folder = CreateFolder(FileType.Personal, ownerId);
+        var parent = CreateFolder(FileType.Personal, ownerId);
+        var folder = parent.CreateChild(FolderName.Create("Project").Value);
         var first = folder.CreateChild(FolderName.Create("Alpha").Value);
         var last = folder.CreateChild(FolderName.Create("Gamma").Value);
         var file = File.Create(
-            name: FileName.Create("Beta.txt").Value,
+            name: FileName.Create("Zulu.txt").Value,
             type: FileType.Personal,
             userId: folder.UserId).Value;
         file.MoveTo(folder).IsSuccess.ShouldBeTrue();
@@ -36,30 +37,54 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             size: FileSize.Create(3).Value,
             versionId: FileVersionId.Create("accepted").Value);
         completed.IsSuccess.ShouldBeTrue();
+        var otherFile = File.Create(
+            name: FileName.Create("Beta.txt").Value,
+            type: FileType.Personal,
+            userId: folder.UserId).Value;
+        otherFile.MoveTo(folder).IsSuccess.ShouldBeTrue();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
-        db.AddRange(folder, first, last, file);
+        db.AddRange(parent, folder, first, last, file, otherFile);
         await db.SaveChangesAsync(ct);
 
         using var response = await SendAsync(
             id: folder.Id.Value,
             userId: ownerId,
             permission: ReadOwn,
-            query: "?pageSize=2");
+            query: "?pageSize=3&fields=Name:desc");
+        using var nextResponse = await SendAsync(
+            id: folder.Id.Value,
+            userId: ownerId,
+            permission: ReadOwn,
+            query: "?pageNumber=2&pageSize=3&fields=Name:desc");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await ReadPageAsync(response, ct);
-        page.TotalCount.ShouldBe(3);
+        var contents = await ReadContentsAsync(response, ct);
+        contents.Folder.Id.ShouldBe(folder.Id.Value);
+        contents.Folder.Name.ShouldBe("Project");
+        contents.Folder.AllowedFileType.ShouldBe("Personal");
+        contents.Folder.UserId.ShouldBe(ownerId);
+        contents.Folder.ParentId.ShouldBe(parent.Id.Value);
+        contents.Folder.ParentName.ShouldBe("Documents");
+        var page = contents.Contents;
+        page.TotalCount.ShouldBe(4);
+        page.TotalPages.ShouldBe(2);
         page.PageNumber.ShouldBe(1);
-        page.PageSize.ShouldBe(2);
+        page.PageSize.ShouldBe(3);
         page.HasNextPage.ShouldBeTrue();
-        page.Items.Select(item => item.Id).ShouldBe([first.Id.Value, file.Id.Value]);
-        page.Items.Select(item => item.Kind).ShouldBe(["Folder", "File"]);
-        page.Items[0].Status.ShouldBeNull();
-        page.Items[1].Type.ShouldBe("Personal");
-        page.Items[1].Status.ShouldBe("Ready");
-        page.Items[1].ContentType.ShouldBe("text/plain");
-        page.Items[1].Size.ShouldBe(3);
+        page.Folders.Select(item => item.Id).ShouldBe([last.Id.Value, first.Id.Value]);
+        var fileEntry = page.Files.ShouldHaveSingleItem();
+        fileEntry.Id.ShouldBe(file.Id.Value);
+        fileEntry.Status.ShouldBe("Ready");
+        fileEntry.ContentType.ShouldBe("text/plain");
+        fileEntry.Size.ShouldBe(3);
+        nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var nextContents = await ReadContentsAsync(nextResponse, ct);
+        var nextPage = nextContents.Contents;
+        nextPage.HasPreviousPage.ShouldBeTrue();
+        nextPage.HasNextPage.ShouldBeFalse();
+        nextPage.Folders.ShouldBeEmpty();
+        nextPage.Files.ShouldHaveSingleItem().Id.ShouldBe(otherFile.Id.Value);
     }
 
     [Theory(DisplayName = "Folder contents should apply the read policy when type or ownership varies")]
@@ -87,9 +112,13 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         response.StatusCode.ShouldBe(expected);
         if (expected == HttpStatusCode.OK)
         {
-            var page = await ReadPageAsync(response, ct);
-            page.TotalCount.ShouldBe(0);
-            page.Items.ShouldBeEmpty();
+            var contents = await ReadContentsAsync(response, ct);
+            contents.Folder.Id.ShouldBe(folder.Id.Value);
+            contents.Folder.ParentId.ShouldBeNull();
+            contents.Folder.ParentName.ShouldBeNull();
+            contents.Contents.TotalCount.ShouldBe(0);
+            contents.Contents.Folders.ShouldBeEmpty();
+            contents.Contents.Files.ShouldBeEmpty();
         }
     }
 
@@ -119,14 +148,14 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             userId: type == FileType.Personal ? UserId.Create(ownerId).Value : null).Value;
     }
 
-    private static async Task<PaginationResult<FolderContentItemResponse>> ReadPageAsync(
+    private static async Task<GetFolderContentsResponse> ReadContentsAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderContentItemResponse>>(
+        var contents = await response.Content.ReadFromJsonAsync<GetFolderContentsResponse>(
             TestJsonSerializerOptions.Web, cancellationToken);
-        page.ShouldNotBeNull();
-        return page;
+        contents.ShouldNotBeNull();
+        return contents;
     }
 
     private async Task<HttpResponseMessage> SendAsync(Guid id, Guid? userId, string permission, string query = "")

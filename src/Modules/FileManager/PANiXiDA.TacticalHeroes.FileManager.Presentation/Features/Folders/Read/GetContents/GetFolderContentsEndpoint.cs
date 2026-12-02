@@ -11,7 +11,7 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
     public void Map(EndpointMapBuilder builder)
     {
         builder.MapGet(builder.Route, HandleAsync)
-            .Produces<PaginationResult<FolderContentItemResponse>>(StatusCodes.Status200OK)
+            .Produces<GetFolderContentsResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
             .ProducesProblem(StatusCodes.Status404NotFound);
@@ -31,6 +31,6 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
                 sortingParameters: sortingParameters),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: page => TypedResults.Ok(GetFolderContentsMapper.ToResponse(page)));
+        return result.ToHttpResult(onSuccess: model => TypedResults.Ok(GetFolderContentsMapper.ToResponse(model)));
     }
 }

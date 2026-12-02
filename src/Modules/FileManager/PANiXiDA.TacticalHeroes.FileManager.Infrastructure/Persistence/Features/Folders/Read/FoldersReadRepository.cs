@@ -54,13 +54,14 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         var parent = Query.Where(folder =>
             folder.Id == id && folder.AllowedFileType == allowedFileType && folder.UserId == userId);
 
+        var foldersFirst = SortingParameters.Descending(nameof(FolderContentItemReadModel.IsFolder));
         return GetPagedResultAsync<
             FolderContentItemReadModel,
             FolderContentItemReadModelMapper,
             FolderContentItemReadModelSorting>(
                 query: parent,
                 paginationParameters: paginationParameters,
-                sortingParameters: sortingParameters,
+                sortingParameters: foldersFirst.WithDefault(sortingParameters),
                 cancellationToken: cancellationToken);
     }
 

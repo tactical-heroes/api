@@ -643,8 +643,8 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         page.TotalCount.ShouldBe(2);
         page.PageNumber.ShouldBe(2);
         var item = page.Items.ShouldHaveSingleItem();
-        item.Id.ShouldBe(child.Id.Value);
-        item.Kind.ShouldBe("Folder");
+        item.Id.ShouldBe(file.Id.Value);
+        item.IsFolder.ShouldBeFalse();
         item.ContentType.ShouldBeNull();
         denied.TotalCount.ShouldBe(0);
         denied.Items.ShouldBeEmpty();

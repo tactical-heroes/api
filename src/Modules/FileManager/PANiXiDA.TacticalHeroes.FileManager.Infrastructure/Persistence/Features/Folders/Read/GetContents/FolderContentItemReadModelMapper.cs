@@ -15,7 +15,7 @@ internal sealed class FolderContentItemReadModelMapper
             {
                 Id = folder.Id,
                 Name = folder.Name,
-                Kind = "Folder",
+                IsFolder = true,
                 Type = folder.AllowedFileType,
                 Status = null,
                 ContentType = null,
@@ -28,7 +28,7 @@ internal sealed class FolderContentItemReadModelMapper
             {
                 Id = file.Id,
                 Name = file.Name,
-                Kind = "File",
+                IsFolder = false,
                 Type = file.Type,
                 Status = file.Status,
                 ContentType = file.ContentType,
