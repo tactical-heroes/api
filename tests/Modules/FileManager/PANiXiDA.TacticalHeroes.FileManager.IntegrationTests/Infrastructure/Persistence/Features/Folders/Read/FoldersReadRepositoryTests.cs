@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -599,6 +600,54 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var exists = await repository.HasContentsAsync(kind == "missing" ? Guid.NewGuid() : folder.Id.Value, ct);
 
         exists.ShouldBe(expected);
+    }
+
+    [Fact(DisplayName = "Folder contents page should sort and count both kinds when folder has mixed entries")]
+    public async Task GetContentsPageAsync_Should_SortAndCountBothKinds_When_FolderHasMixedEntries()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var folder = CreateFolder();
+        var child = folder.CreateChild(FolderName.Create("Alpha").Value);
+        var nested = child.CreateChild(FolderName.Create("Nested").Value);
+        var other = CreateFolder();
+        var outside = other.CreateChild(FolderName.Create("Outside").Value);
+        var deleted = folder.CreateChild(FolderName.Create("Deleted").Value);
+        var file = File.Create(FileName.Create("Zulu").Value, FileType.Avatar, userId: null).Value;
+        file.MoveTo(folder).IsSuccess.ShouldBeTrue();
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+            db.AddRange(folder, child, nested, other, outside, deleted, file);
+            await db.SaveChangesAsync(ct);
+            db.Remove(deleted);
+            await db.SaveChangesAsync(ct);
+        }
+        await using var readScope = Fixture.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+
+        var page = await repository.GetContentsPageAsync(
+            id: folder.Id.Value,
+            allowedFileType: "Avatar",
+            userId: null,
+            paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
+            sortingParameters: SortingParameters.Descending(nameof(FolderContentItemReadModel.Name)),
+            cancellationToken: ct);
+        var denied = await repository.GetContentsPageAsync(
+            id: folder.Id.Value,
+            allowedFileType: "Personal",
+            userId: Guid.NewGuid(),
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        page.TotalCount.ShouldBe(2);
+        page.PageNumber.ShouldBe(2);
+        var item = page.Items.ShouldHaveSingleItem();
+        item.Id.ShouldBe(child.Id.Value);
+        item.Kind.ShouldBe("Folder");
+        item.ContentType.ShouldBeNull();
+        denied.TotalCount.ShouldBe(0);
+        denied.Items.ShouldBeEmpty();
     }
 
     private static Folder CreateFolder()

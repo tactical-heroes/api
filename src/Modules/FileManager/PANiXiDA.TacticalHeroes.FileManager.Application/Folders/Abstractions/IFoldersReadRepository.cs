@@ -1,4 +1,5 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 
@@ -8,6 +9,14 @@ public interface IFoldersReadRepository : IReadRepository<Guid>
 {
     Task<PaginationResult<FolderListItemReadModel>> GetPageAsync(
         FoldersFilter filter,
+        PaginationParameters paginationParameters,
+        SortingParameters sortingParameters,
+        CancellationToken cancellationToken);
+
+    Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
+        Guid id,
+        string allowedFileType,
+        Guid? userId,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
         CancellationToken cancellationToken);
