@@ -1,8 +1,5 @@
 using FluentValidation;
 
-using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
-
 using PANiXiDA.Core.Application.Messaging.EventBus.Handlers;
 using PANiXiDA.Core.Application.Messaging.Mediator.Contracts;
 using PANiXiDA.Core.Application.Messaging.Mediator.Handlers;
@@ -223,26 +220,12 @@ public sealed class ApplicationVerticalSliceConventionTests
         var isCommonModel = segments is [_, "Common", "ReadModels", ..];
         var isUseCaseModel = segments is [_, "Read" or "Write" or "Recurring" or "Deferred", _, ..];
 
-        var expectedFile = GetExpectedSourceFilePath(repositoryRoot, target.Module, type);
-        var directory = Path.GetDirectoryName(expectedFile)!;
         if ((!isCommonModel && !isUseCaseModel)
-            || !ContainsReadModelDeclaration(directory, type))
+            || !File.Exists(GetExpectedSourceFilePath(repositoryRoot, target.Module, type)))
         {
-            yield return $"{type.FullName} must be declared in a use case folder "
+            yield return $"{type.FullName} must have a matching source file in a use case folder "
                 + "or under <Feature>/Common/ReadModels.";
         }
-    }
-
-    private static bool ContainsReadModelDeclaration(string directory, Type type)
-    {
-        var typeName = type.Name.Split('`')[0];
-        return Directory.Exists(directory)
-            && Directory.EnumerateFiles(directory, "*.cs")
-                .Select(path => CSharpSyntaxTree.ParseText(File.ReadAllText(path)).GetRoot())
-                .SelectMany(root => root.DescendantNodes().OfType<RecordDeclarationSyntax>())
-                .Any(declaration => declaration.Identifier.ValueText == typeName
-                    && declaration.Parent is BaseNamespaceDeclarationSyntax scope
-                    && scope.Name.ToString() == type.Namespace);
     }
 
     private static string[] GetSupportTypeFolders(Type type)
