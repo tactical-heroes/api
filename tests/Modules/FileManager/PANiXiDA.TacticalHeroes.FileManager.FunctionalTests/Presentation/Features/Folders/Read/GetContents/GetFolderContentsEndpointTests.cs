@@ -70,9 +70,10 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         page.PageNumber.ShouldBe(1);
         page.PageSize.ShouldBe(3);
         page.HasNextPage.ShouldBeTrue();
-        page.Folders.Select(item => item.Id).ShouldBe([last.Id.Value, first.Id.Value]);
-        var fileEntry = page.Files.ShouldHaveSingleItem();
-        fileEntry.Id.ShouldBe(file.Id.Value);
+        page.Items.Select(item => item.Id).ShouldBe([last.Id.Value, first.Id.Value, file.Id.Value]);
+        page.Items.Select(item => item.IsFolder).ShouldBe([true, true, false]);
+        var fileEntry = page.Items[2];
+        fileEntry.Type.ShouldBe("Personal");
         fileEntry.Status.ShouldBe("Ready");
         fileEntry.ContentType.ShouldBe("text/plain");
         fileEntry.Size.ShouldBe(3);
@@ -81,8 +82,9 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var nextPage = nextContents.Contents;
         nextPage.HasPreviousPage.ShouldBeTrue();
         nextPage.HasNextPage.ShouldBeFalse();
-        nextPage.Folders.ShouldBeEmpty();
-        nextPage.Files.ShouldHaveSingleItem().Id.ShouldBe(otherFile.Id.Value);
+        var nextFileEntry = nextPage.Items.ShouldHaveSingleItem();
+        nextFileEntry.Id.ShouldBe(otherFile.Id.Value);
+        nextFileEntry.IsFolder.ShouldBeFalse();
     }
 
     [Theory(DisplayName = "Folder contents should apply the read policy when type or ownership varies")]
@@ -115,8 +117,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             contents.Folder.ParentId.ShouldBeNull();
             contents.Folder.ParentName.ShouldBeNull();
             contents.Contents.TotalCount.ShouldBe(0);
-            contents.Contents.Folders.ShouldBeEmpty();
-            contents.Contents.Files.ShouldBeEmpty();
+            contents.Contents.Items.ShouldBeEmpty();
         }
     }
 

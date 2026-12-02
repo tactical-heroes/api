@@ -2,7 +2,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read
 
 public sealed record GetFolderContentsResponse(
     FolderContextResponse Folder,
-    FolderContentsPageResponse Contents);
+    PaginationResult<FolderContentItemResponse> Contents);
 
 public sealed record FolderContextResponse(
     Guid Id,
@@ -10,21 +10,11 @@ public sealed record FolderContextResponse(
     Guid? ParentId,
     string? ParentName);
 
-public sealed record FolderContentsPageResponse(
-    IReadOnlyList<FolderEntryResponse> Folders,
-    IReadOnlyList<FileEntryResponse> Files,
-    int PageNumber,
-    int PageSize,
-    long TotalCount,
-    long TotalPages,
-    bool HasPreviousPage,
-    bool HasNextPage);
-
-public sealed record FolderEntryResponse(Guid Id, string Name);
-
-public sealed record FileEntryResponse(
+public sealed record FolderContentItemResponse(
     Guid Id,
     string Name,
+    bool IsFolder,
+    string Type,
     string? Status,
     string? ContentType,
     long? Size);

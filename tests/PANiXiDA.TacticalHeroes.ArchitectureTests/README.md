@@ -857,8 +857,8 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
-     Страница может быть `PaginationResult<TResponse>` или DTO с полями
-     пагинации и коллекцией элементов. Страница также может быть свойством ответа.
+     `PaginationResult<TResponse>` может быть самим ответом или единственным
+     публичным свойством страницы внутри ответа.
      Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
      endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
 
