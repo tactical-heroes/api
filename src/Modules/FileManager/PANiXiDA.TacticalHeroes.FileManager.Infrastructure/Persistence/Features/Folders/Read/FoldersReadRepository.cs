@@ -43,11 +43,6 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 cancellationToken: cancellationToken);
     }
 
-    public Task<FolderScopeReadModel?> GetContentsScopeAsync(Guid id, CancellationToken cancellationToken)
-    {
-        return GetByIdAsync<FolderScopeReadModel, FolderScopeReadModelMapper>(id, cancellationToken);
-    }
-
     public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
         Guid id,
         string allowedFileType,

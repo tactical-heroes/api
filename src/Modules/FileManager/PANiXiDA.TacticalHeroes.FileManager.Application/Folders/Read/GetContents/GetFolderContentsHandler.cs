@@ -15,23 +15,29 @@ public sealed class GetFolderContentsHandler(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        var scope = await foldersReadRepository.GetContentsScopeAsync(query.Id, cancellationToken);
-        if (scope is null
+        var details = await foldersReadRepository.GetDetailsByIdAsync(query.Id, cancellationToken);
+        if (details is null
             || !folderAccessPolicy.CanRead(new FoldersFilter(
-                AllowedFileType: scope.AllowedFileType,
-                UserId: scope.UserId)))
+                AllowedFileType: details.AllowedFileType,
+                UserId: details.UserId)))
         {
             return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
         }
 
         var page = await foldersReadRepository.GetContentsPageAsync(
-            id: scope.Folder.Id,
-            allowedFileType: scope.AllowedFileType,
-            userId: scope.UserId,
+            id: details.Id,
+            allowedFileType: details.AllowedFileType,
+            userId: details.UserId,
             paginationParameters: query.PaginationParameters,
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFolderContentsReadModel(scope.Folder, page));
+        var folder = new FolderContextReadModel(
+            Id: details.Id,
+            Name: details.Name,
+            ParentId: details.ParentId,
+            ParentName: details.ParentName);
+
+        return Result.Success(new GetFolderContentsReadModel(folder, page));
     }
 }

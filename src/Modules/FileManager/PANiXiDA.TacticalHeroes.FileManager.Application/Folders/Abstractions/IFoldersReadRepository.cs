@@ -13,8 +13,6 @@ public interface IFoldersReadRepository : IReadRepository<Guid>
         SortingParameters sortingParameters,
         CancellationToken cancellationToken);
 
-    Task<FolderScopeReadModel?> GetContentsScopeAsync(Guid id, CancellationToken cancellationToken);
-
     Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
         Guid id,
         string allowedFileType,
