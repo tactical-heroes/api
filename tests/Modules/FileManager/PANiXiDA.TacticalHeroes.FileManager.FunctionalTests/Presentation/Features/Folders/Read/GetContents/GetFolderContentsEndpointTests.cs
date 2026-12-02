@@ -31,10 +31,11 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             type: FileType.Personal,
             userId: folder.UserId).Value;
         file.MoveTo(folder).IsSuccess.ShouldBeTrue();
-        file.CompleteUpload(
+        var completed = file.CompleteUpload(
             contentType: FileContentType.Create("text/plain").Value,
             size: FileSize.Create(3).Value,
-            versionId: FileVersionId.Create("accepted").Value).IsSuccess.ShouldBeTrue();
+            versionId: FileVersionId.Create("accepted").Value);
+        completed.IsSuccess.ShouldBeTrue();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         db.AddRange(folder, first, last, file);
