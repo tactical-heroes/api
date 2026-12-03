@@ -17,5 +17,17 @@ public sealed class GetUsersQueryValidator : AbstractValidator<GetUsersQuery>
         RuleFor(query => query.SortingParameters)
             .NotNull()
             .SetValidator(new UserListItemReadModelSortingValidator());
+
+        RuleForEach(query => query.SortingParameters.Fields)
+            .ChildRules(field =>
+            {
+                field.RuleFor(criterion => criterion.Field)
+                    .Must(name => !string.Equals(
+                        name,
+                        nameof(UserListItemReadModel.StatusDisplayName),
+                        StringComparison.OrdinalIgnoreCase))
+                    .WithMessage("Use 'status' to sort users by status.");
+            })
+            .When(query => query.SortingParameters?.Fields is not null);
     }
 }
