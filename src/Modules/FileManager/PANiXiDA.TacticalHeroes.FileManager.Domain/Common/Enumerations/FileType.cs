@@ -6,13 +6,16 @@ public sealed partial class FileType : Enumeration<FileType>
 {
     public const int MaxLength = 32;
 
-    public static readonly FileType Personal = new(1, nameof(Personal));
-    public static readonly FileType Avatar = new(2, nameof(Avatar));
+    public static readonly FileType Personal = new(id: 1, name: nameof(Personal), displayName: "Личный");
+    public static readonly FileType Avatar = new(id: 2, name: nameof(Avatar), displayName: "Аватар");
 
-    private FileType(int id, string name)
+    private FileType(int id, string name, string displayName)
         : base(id, name)
     {
+        DisplayName = displayName;
     }
+
+    public string DisplayName { get; }
 
     public static Result<FileType> Create(string value)
     {

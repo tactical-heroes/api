@@ -3,12 +3,14 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetList;
 
@@ -38,6 +40,27 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 query: query,
                 paginationParameters: paginationParameters,
                 sortingParameters: sortingParameters,
+                cancellationToken: cancellationToken);
+    }
+
+    public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
+        Guid id,
+        string allowedFileType,
+        Guid? userId,
+        PaginationParameters paginationParameters,
+        SortingParameters sortingParameters,
+        CancellationToken cancellationToken)
+    {
+        var parent = Query.Where(folder =>
+            folder.Id == id && folder.AllowedFileType == allowedFileType && folder.UserId == userId);
+
+        return GetPagedResultAsync<
+            FolderContentItemReadModel,
+            FolderContentItemReadModelMapper,
+            FolderContentItemReadModelSorting>(
+                query: parent,
+                paginationParameters: paginationParameters,
+                sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
                 cancellationToken: cancellationToken);
     }
 

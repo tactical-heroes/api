@@ -13,7 +13,7 @@ public sealed class EndpointPaginationConventionTests
         var endpoints = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetEndpointsAsync);
         var violations = endpoints.Where(endpoint => endpoint.HasParameters != endpoint.DeclaresPagination
             || endpoint.HasParameters != endpoint.ReturnsPagination)
-            .Select(endpoint => $"{endpoint.Name}: PaginationParameters, Produces<PaginationResult<T>>, "
+            .Select(endpoint => $"{endpoint.Name}: PaginationParameters, the paginated Produces response, "
                 + "and the paginated success response must occur together.")
             .ToArray();
 
@@ -62,7 +62,7 @@ public sealed class EndpointPaginationConventionTests
                 .OfType<InvocationExpressionSyntax>()
                 .Select(call => semanticModel.GetSymbolInfo(call).Symbol)
                 .OfType<IMethodSymbol>()
-                .Any(method => method.Name == "Produces" && method.TypeArguments.Any(IsPaginationResult));
+                .Any(method => method.Name == "Produces" && method.TypeArguments.Any(IsPaginatedResponse));
             var returnsPagination = false;
             foreach (var reference in handler.DeclaringSyntaxReferences)
             {
@@ -75,7 +75,7 @@ public sealed class EndpointPaginationConventionTests
                     .Any(method =>
                         method.ContainingType.ToDisplayString() == "Microsoft.AspNetCore.Http.TypedResults"
                             && method.Name == "Ok"
-                            && method.TypeArguments.Any(IsPaginationResult));
+                            && method.TypeArguments.Any(IsPaginatedResponse));
             }
 
             endpoints.Add(new EndpointPagination(
@@ -86,6 +86,15 @@ public sealed class EndpointPaginationConventionTests
         }
 
         return [.. endpoints];
+    }
+
+    private static bool IsPaginatedResponse(ITypeSymbol type)
+    {
+        return IsPaginationResult(type)
+            || type.GetMembers().OfType<IPropertySymbol>().Count(property =>
+                !property.IsStatic
+                    && property.GetMethod?.DeclaredAccessibility == Accessibility.Public
+                    && IsPaginationResult(property.Type)) == 1;
     }
 
     private static bool IsPaginationResult(ITypeSymbol type)
