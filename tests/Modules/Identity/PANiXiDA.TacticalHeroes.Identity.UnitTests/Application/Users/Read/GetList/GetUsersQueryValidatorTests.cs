@@ -24,7 +24,7 @@ public sealed class GetUsersQueryValidatorTests
     public void Validate_Should_AcceptSorting_When_FieldIsStatus()
     {
         var validator = new GetUsersQueryValidator();
-        var sorting = SortingParameters.Of(new SortField("status", SortDirection.Desc));
+        var sorting = SortingParameters.Of(new SortField("status"));
 
         var result = validator.Validate(new GetUsersQuery(new UsersFilter(), new PaginationParameters(1, 20), sorting));
 
