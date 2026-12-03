@@ -9,6 +9,8 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read
 [Mapper(IncludedConstructors = MemberVisibility.All)]
 internal static partial class GetRootFolderContentsMapper
 {
+    [MapPropertyFromSource(nameof(GetRootFolderContentsQuery.PaginationParameters))]
+    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
     internal static partial GetRootFolderContentsQuery ToQuery(
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
