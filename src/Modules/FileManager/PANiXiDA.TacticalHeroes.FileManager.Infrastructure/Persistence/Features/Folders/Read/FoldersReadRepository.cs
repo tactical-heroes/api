@@ -74,14 +74,16 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
     {
         var personal = FileType.Personal.Name;
         var avatar = FileType.Avatar.Name;
-        var folders = Query.Where(folder => folder.ParentId == null
-            && ((filter.IncludePersonal && folder.AllowedFileType == personal
-                    && (filter.UserId == null || folder.UserId == filter.UserId))
-                || (filter.IncludeAvatars && folder.AllowedFileType == avatar)));
-        var files = _files.Where(file => file.FolderId == null
-            && ((filter.IncludePersonal && file.Type == personal
-                    && (filter.UserId == null || file.UserId == filter.UserId))
-                || (filter.IncludeAvatars && file.Type == avatar)));
+        var ownerId = filter.UserId;
+        var folders = Query.Where(folder => folder.ParentId == null)
+            .Where(folder =>
+                (filter.IncludePersonal && folder.AllowedFileType == personal
+                    && (ownerId == null || folder.UserId == ownerId))
+                    || (filter.IncludeAvatars && folder.AllowedFileType == avatar));
+        var files = _files.Where(file => file.FolderId == null)
+            .Where(file =>
+                (filter.IncludePersonal && file.Type == personal && (ownerId == null || file.UserId == ownerId))
+                    || (filter.IncludeAvatars && file.Type == avatar));
 
         var query = FolderContentItemReadModelMapper.ProjectTo(folders, files);
         var sorted = FolderContentItemReadModelSorting.ApplySorting(

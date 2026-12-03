@@ -26,10 +26,9 @@ public sealed class GetRootFolderContentsHandler(
                 Error.Unauthorized("A user account is required."));
         }
 
-        var allPersonal = folderAccessPolicy.CanRead(new FoldersFilter(AllowedFileType: FileType.Personal.Name));
-        var personal = allPersonal || folderAccessPolicy.CanRead(new FoldersFilter(
-            AllowedFileType: FileType.Personal.Name,
-            UserId: userId));
+        var personalFilter = new FoldersFilter(AllowedFileType: FileType.Personal.Name);
+        var allPersonal = folderAccessPolicy.CanRead(personalFilter);
+        var personal = allPersonal || folderAccessPolicy.CanRead(personalFilter with { UserId = userId });
         var avatars = folderAccessPolicy.CanRead(new FoldersFilter(AllowedFileType: FileType.Avatar.Name));
         if (!personal && !avatars)
         {

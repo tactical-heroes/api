@@ -42,15 +42,16 @@ public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fix
         var nestedFolder = ownFolder.CreateChild(FolderName.Create("ZZZ").Value);
         var nestedFile = CreateFile("ZZZ.txt", FileType.Personal, user);
         nestedFile.MoveTo(ownFolder).IsSuccess.ShouldBeTrue();
-        var expected = new (bool Include, Guid Id, Guid? UserId, bool IsFolder)[]
-        {
+        (bool Include, Guid Id, Guid? UserId, bool IsFolder)[] entries =
+        [
             (includeOwn, ownFolder.Id.Value, user.Value, true),
             (includeOther, otherFolder.Id.Value, otherUser.Value, true),
             (includeAvatars, avatarFolder.Id.Value, null, true),
             (includeOwn, ownFile.Id.Value, user.Value, false),
             (includeOther, otherFile.Id.Value, otherUser.Value, false),
             (includeAvatars, avatarFile.Id.Value, null, false)
-        }.Where(item => item.Include).ToArray();
+        ];
+        var expected = entries.Where(item => item.Include).ToArray();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         db.AddRange(ownFolder, otherFolder, avatarFolder, ownFile, otherFile, avatarFile, nestedFolder, nestedFile);
