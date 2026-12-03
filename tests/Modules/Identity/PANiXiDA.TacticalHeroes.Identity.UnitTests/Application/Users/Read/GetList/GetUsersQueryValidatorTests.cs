@@ -5,6 +5,32 @@ namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Read.GetL
 
 public sealed class GetUsersQueryValidatorTests
 {
+    [Theory(DisplayName = "Validate should reject sorting when field is status display name")]
+    [InlineData("StatusDisplayName")]
+    [InlineData("statusDisplayName")]
+    public void Validate_Should_RejectSorting_When_FieldIsStatusDisplayName(string field)
+    {
+        var validator = new GetUsersQueryValidator();
+        var sorting = SortingParameters.Of(new SortField("email"), new SortField(field));
+
+        var result = validator.Validate(new GetUsersQuery(new UsersFilter(), new PaginationParameters(1, 20), sorting));
+
+        var error = result.Errors.ShouldHaveSingleItem();
+        error.PropertyName.ShouldBe("SortingParameters.Fields[1].Field");
+        error.ErrorMessage.ShouldBe("Use 'status' to sort users by status.");
+    }
+
+    [Fact(DisplayName = "Validate should accept sorting when field is status")]
+    public void Validate_Should_AcceptSorting_When_FieldIsStatus()
+    {
+        var validator = new GetUsersQueryValidator();
+        var sorting = SortingParameters.Of(new SortField("status"));
+
+        var result = validator.Validate(new GetUsersQuery(new UsersFilter(), new PaginationParameters(1, 20), sorting));
+
+        result.IsValid.ShouldBeTrue();
+    }
+
     [Fact(DisplayName = "User list validator should return a valid result when email filter is partial")]
     public void Validate_Should_ReturnValidResult_When_EmailFilterIsPartial()
     {
