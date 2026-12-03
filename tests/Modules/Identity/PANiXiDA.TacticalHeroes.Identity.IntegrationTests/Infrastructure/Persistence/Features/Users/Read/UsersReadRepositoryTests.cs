@@ -1,12 +1,18 @@
 using System.Security.Claims;
 
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
+using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
+using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.GetList;
 using PANiXiDA.TacticalHeroes.Identity.IntegrationTests.Users;
+
+using SortDirection = PANiXiDA.Core.Application.Querying.Sorting.SortDirection;
 
 namespace PANiXiDA.TacticalHeroes.Identity.IntegrationTests.Infrastructure.Persistence.Features.Users.Read;
 
@@ -68,6 +74,40 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
 
         page.TotalCount.ShouldBe(1);
         page.Items.ShouldHaveSingleItem().Id.ShouldBe(firstUserId);
+    }
+
+    [Theory(DisplayName = "GetPageAsync should apply enumeration sorting before pagination when sorted by status")]
+    [InlineData(SortDirection.Asc, "b-active@example.com", "z-active@example.com")]
+    [InlineData(SortDirection.Desc, "a-blocked@example.com", "b-active@example.com")]
+    public async Task GetPageAsync_Should_ApplyEnumerationSorting_When_SortedByStatus(
+        SortDirection direction,
+        string firstEmail,
+        string secondEmail)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddUserAsync(
+            "z-active@example.com", "last-active", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync(
+            "b-active@example.com", "first-active", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync(
+            "a-blocked@example.com", "blocked-hero", true, [], UserStatus.Blocked.Name, cancellationToken);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
+        var dbContext = scope.ServiceProvider.GetRequiredService<IdentityReadDbContext>();
+        var filter = new UsersFilter();
+        var sorting = SortingParameters.Of(new SortField("status", direction));
+        var projection = UserListItemReadModelMapper.ProjectTo(dbContext.Set<UserReadDbModel>());
+
+        var firstPage = await repository.GetPageAsync(
+            filter, new PaginationParameters(1, 1), sorting, cancellationToken);
+        var secondPage = await repository.GetPageAsync(
+            filter, new PaginationParameters(2, 1), sorting, cancellationToken);
+        var sql = UserListItemReadModelSorting.ApplySorting(projection, sorting).ToQueryString();
+
+        firstPage.TotalCount.ShouldBe(3);
+        firstPage.Items.ShouldHaveSingleItem().Email.ShouldBe(firstEmail);
+        secondPage.Items.ShouldHaveSingleItem().Email.ShouldBe(secondEmail);
+        sql.ShouldContain("ORDER BY CASE");
     }
 
     [Fact(DisplayName = "ExistsByIdAsync should return true for an existing user when user exists")]
