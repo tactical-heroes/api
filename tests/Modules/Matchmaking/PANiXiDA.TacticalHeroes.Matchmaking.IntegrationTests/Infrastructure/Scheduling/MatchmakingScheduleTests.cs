@@ -31,9 +31,24 @@ public sealed class MatchmakingScheduleTests
         (expirationSchedule is not null).ShouldBe(expirationEnabled);
     }
 
+    [Fact(DisplayName = "Scheduling should register both schedules when cron runs every second")]
+    public async Task AddMatchmakingSchedules_Should_RegisterBothSchedules_When_CronRunsEverySecond()
+    {
+        const string EverySecond = "* * * * * *";
+        await using var options = new WolverineOptions();
+        var configuration = CreateConfiguration(
+            enabled: true, cron: EverySecond, expirationEnabled: true, expirationCron: EverySecond);
+        var schedules = new WolverineScheduleConfiguration(options, configuration);
+
+        schedules.AddMatchmakingSchedules();
+
+        options.Schedules.FindByName("matchmaking-process").ShouldNotBeNull();
+        options.Schedules.FindByName("matchmaking-expire-searches").ShouldNotBeNull();
+    }
+
     [Theory(DisplayName = "Scheduling should reject the schedule when enabled cron is unsupported")]
     [InlineData("invalid")]
-    [InlineData("* * * * * *")]
+    [InlineData("60 * * * * *")]
     public async Task AddMatchmakingSchedules_Should_RejectSchedule_When_EnabledCronIsUnsupported(string cron)
     {
         await using var options = new WolverineOptions();
@@ -46,7 +61,7 @@ public sealed class MatchmakingScheduleTests
 
     [Theory(DisplayName = "Scheduling should reject expiration schedule when enabled cron is unsupported")]
     [InlineData("invalid")]
-    [InlineData("* * * * * *")]
+    [InlineData("60 * * * * *")]
     public async Task AddMatchmakingSchedules_Should_RejectExpirationSchedule_When_EnabledCronIsUnsupported(string cron)
     {
         await using var options = new WolverineOptions();
