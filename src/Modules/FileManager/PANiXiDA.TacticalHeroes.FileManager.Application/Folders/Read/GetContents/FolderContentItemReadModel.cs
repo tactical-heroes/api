@@ -1,5 +1,3 @@
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
 public sealed record FolderContentItemReadModel(
@@ -7,8 +5,6 @@ public sealed record FolderContentItemReadModel(
     string Name,
     bool IsFolder,
     string Type,
+    string TypeDisplayName,
     string? ContentType,
-    long? Size) : IReadModel
-{
-    public string TypeDisplayName => FileType.FromName(name: Type).DisplayName;
-}
+    long? Size) : IReadModel;
