@@ -93,8 +93,8 @@ public sealed class EndpointPaginationConventionTests
         return IsPaginationResult(type)
             || type.GetMembers().OfType<IPropertySymbol>().Count(property =>
                 !property.IsStatic
-                && property.GetMethod?.DeclaredAccessibility == Accessibility.Public
-                && IsPaginationResult(property.Type)) == 1;
+                    && property.GetMethod?.DeclaredAccessibility == Accessibility.Public
+                    && IsPaginationResult(property.Type)) == 1;
     }
 
     private static bool IsPaginationResult(ITypeSymbol type)
