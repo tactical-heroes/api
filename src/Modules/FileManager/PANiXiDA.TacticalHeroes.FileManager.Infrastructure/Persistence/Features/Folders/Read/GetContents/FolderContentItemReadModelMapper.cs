@@ -12,27 +12,29 @@ internal sealed class FolderContentItemReadModelMapper
         var folders = query
             .SelectMany(parent => parent.Children.Where(child =>
                 child.AllowedFileType == parent.AllowedFileType && child.UserId == parent.UserId))
-            .Select(folder => new
-            {
-                folder.Id,
-                folder.Name,
-                IsFolder = true,
-                Type = folder.AllowedFileType,
-                ContentType = (string?)null,
-                Size = (long?)null
-            });
+            .Select(
+                folder => new
+                {
+                    folder.Id,
+                    folder.Name,
+                    IsFolder = true,
+                    Type = folder.AllowedFileType,
+                    ContentType = (string?)null,
+                    Size = (long?)null
+                });
         var files = query
             .SelectMany(parent => parent.Files.Where(file =>
                 file.Type == parent.AllowedFileType && file.UserId == parent.UserId))
-            .Select(file => new
-            {
-                file.Id,
-                file.Name,
-                IsFolder = false,
-                file.Type,
-                file.ContentType,
-                file.Size
-            });
+            .Select(
+                file => new
+                {
+                    file.Id,
+                    file.Name,
+                    IsFolder = false,
+                    file.Type,
+                    file.ContentType,
+                    file.Size
+                });
 
         return folders.Concat(files)
             .Select(item => new FolderContentItemReadModel(
