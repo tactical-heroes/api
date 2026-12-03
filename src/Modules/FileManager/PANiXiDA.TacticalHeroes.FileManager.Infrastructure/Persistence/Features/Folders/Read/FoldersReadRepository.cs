@@ -75,14 +75,14 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         var personal = FileType.Personal.Name;
         var avatar = FileType.Avatar.Name;
         var ownerId = filter.UserId;
+        var includePersonal = filter.IncludePersonal;
         var folders = Query.Where(folder => folder.ParentId == null)
             .Where(folder =>
-                (filter.IncludePersonal && folder.AllowedFileType == personal
-                    && (ownerId == null || folder.UserId == ownerId))
+                (includePersonal && folder.AllowedFileType == personal && (ownerId == null || folder.UserId == ownerId))
                     || (filter.IncludeAvatars && folder.AllowedFileType == avatar));
         var files = _files.Where(file => file.FolderId == null)
             .Where(file =>
-                (filter.IncludePersonal && file.Type == personal && (ownerId == null || file.UserId == ownerId))
+                (includePersonal && file.Type == personal && (ownerId == null || file.UserId == ownerId))
                     || (filter.IncludeAvatars && file.Type == avatar));
 
         var query = FolderContentItemReadModelMapper.ProjectTo(folders, files);
