@@ -4,6 +4,21 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read
 
 public sealed class GetFolderContentsQueryValidatorTests
 {
+    [Theory(DisplayName = "Validate should reject sorting when field is the type display name")]
+    [InlineData("TypeDisplayName")]
+    [InlineData("typeDisplayName")]
+    public void Validate_Should_RejectSorting_When_FieldIsTheTypeDisplayName(string field)
+    {
+        var sorting = SortingParameters.Of(new SortField("type"), new SortField(field));
+        var query = new GetFolderContentsQuery(Guid.NewGuid(), new PaginationParameters(1, 20), sorting);
+
+        var result = new GetFolderContentsQueryValidator().Validate(query);
+
+        var error = result.Errors.ShouldHaveSingleItem();
+        error.PropertyName.ShouldBe("SortingParameters.Fields[1].Field");
+        error.ErrorMessage.ShouldBe("Use 'type' to sort folder contents by type.");
+    }
+
     [Theory(DisplayName = "Folder contents validator should validate the request when input varies")]
     [InlineData("valid")]
     [InlineData("id")]

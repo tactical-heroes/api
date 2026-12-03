@@ -51,12 +51,12 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             id: folder.Id.Value,
             userId: ownerId,
             permission: ReadOwn,
-            query: "?pageSize=3&fields=Name:desc");
+            query: "?pageSize=3&fields=Type:asc&fields=Name:desc");
         using var nextResponse = await SendAsync(
             id: folder.Id.Value,
             userId: ownerId,
             permission: ReadOwn,
-            query: "?pageNumber=2&pageSize=3&fields=Name:desc");
+            query: "?pageNumber=2&pageSize=3&fields=Type:asc&fields=Name:desc");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var contents = await ReadContentsAsync(response, ct);
@@ -72,6 +72,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         page.HasNextPage.ShouldBeTrue();
         page.Items.Select(item => item.Id).ShouldBe([last.Id.Value, first.Id.Value, file.Id.Value]);
         page.Items.Select(item => item.IsFolder).ShouldBe([true, true, false]);
+        page.Items.Select(item => item.TypeDisplayName).ShouldBe(["Личный", "Личный", "Личный"]);
         var fileEntry = page.Items[2];
         fileEntry.Type.ShouldBe("Personal");
         fileEntry.ContentType.ShouldBe("text/plain");

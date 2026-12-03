@@ -5,5 +5,6 @@ public sealed record FolderContentItemResponse(
     string Name,
     bool IsFolder,
     string Type,
+    string TypeDisplayName,
     string? ContentType,
     long? Size);
