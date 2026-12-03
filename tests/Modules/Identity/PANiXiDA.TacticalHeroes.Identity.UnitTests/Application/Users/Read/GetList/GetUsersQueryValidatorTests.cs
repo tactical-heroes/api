@@ -5,7 +5,7 @@ namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Read.GetL
 
 public sealed class GetUsersQueryValidatorTests
 {
-    [Theory(DisplayName = "Validate should reject sorting by the status display name regardless of casing")]
+    [Theory(DisplayName = "Validate should reject sorting when field is status display name")]
     [InlineData("StatusDisplayName")]
     [InlineData("statusDisplayName")]
     public void Validate_Should_RejectSorting_When_FieldIsStatusDisplayName(string field)
@@ -20,7 +20,7 @@ public sealed class GetUsersQueryValidatorTests
         error.ErrorMessage.ShouldBe("Use 'status' to sort users by status.");
     }
 
-    [Fact(DisplayName = "Validate should accept sorting by status")]
+    [Fact(DisplayName = "Validate should accept sorting when field is status")]
     public void Validate_Should_AcceptSorting_When_FieldIsStatus()
     {
         var validator = new GetUsersQueryValidator();
