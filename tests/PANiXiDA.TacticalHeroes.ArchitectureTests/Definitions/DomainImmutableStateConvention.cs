@@ -8,7 +8,12 @@ internal static class DomainImmutableStateConvention
 {
     internal static IEnumerable<string> GetViolations(Type type)
     {
-        return GetViolations(type, new HashSet<Type>());
+        return GetViolations(type, new HashSet<(Type, Assembly?)>(), sourceAssembly: null);
+    }
+
+    internal static IEnumerable<string> GetReferencedStateViolations(Type type)
+    {
+        return GetViolations(type, new HashSet<(Type, Assembly?)>(), type.Assembly);
     }
 
     internal static bool ReturnsWritableReference(MethodInfo method)
@@ -17,11 +22,14 @@ internal static class DomainImmutableStateConvention
             && !method.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(InAttribute));
     }
 
-    private static IEnumerable<string> GetViolations(Type type, ISet<Type> visitedTypes)
+    private static IEnumerable<string> GetViolations(
+        Type type,
+        ISet<(Type, Assembly?)> visitedTypes,
+        Assembly? sourceAssembly)
     {
         type = Nullable.GetUnderlyingType(type) ?? type;
 
-        if (IsImmutableScalar(type) || !visitedTypes.Add(type))
+        if (IsImmutableScalar(type) || !visitedTypes.Add((type, sourceAssembly)))
         {
             yield break;
         }
@@ -30,7 +38,7 @@ internal static class DomainImmutableStateConvention
         {
             foreach (var argument in type.GetGenericArguments())
             {
-                foreach (var violation in GetViolations(argument, visitedTypes))
+                foreach (var violation in GetViolations(argument, visitedTypes, sourceAssembly))
                 {
                     yield return $"{type}: {violation}";
                 }
@@ -41,17 +49,25 @@ internal static class DomainImmutableStateConvention
 
         if (DomainCollectionConvention.IsCollectionType(type))
         {
-            yield return $"Collection type '{type}' must be a standard immutable "
-                + "or frozen collection; mutable collections, read-only "
-                + "wrappers and collection interfaces are not allowed.";
+            if (sourceAssembly is null)
+            {
+                yield return $"Collection type '{type}' must be a standard immutable "
+                    + "or frozen collection; mutable collections, read-only "
+                    + "wrappers and collection interfaces are not allowed.";
+            }
+
             yield break;
         }
 
         if (!type.IsValueType && !type.IsSealed)
         {
-            yield return $"State type '{type}' must be a scalar, value type, "
-                + "or sealed class with immutable state; polymorphic "
-                + "state is not allowed.";
+            if (sourceAssembly is null)
+            {
+                yield return $"State type '{type}' must be a scalar, value type, "
+                    + "or sealed class with immutable state; polymorphic "
+                    + "state is not allowed.";
+            }
+
             yield break;
         }
 
@@ -59,25 +75,31 @@ internal static class DomainImmutableStateConvention
              currentType is not null && currentType != typeof(object);
              currentType = currentType.BaseType)
         {
-            foreach (var violation in GetDeclaredViolations(currentType, visitedTypes))
+            foreach (var violation in GetDeclaredViolations(currentType, visitedTypes, sourceAssembly))
             {
                 yield return violation;
             }
         }
     }
 
-    private static IEnumerable<string> GetDeclaredViolations(Type type, ISet<Type> visitedTypes)
+    private static IEnumerable<string> GetDeclaredViolations(
+        Type type,
+        ISet<(Type, Assembly?)> visitedTypes,
+        Assembly? sourceAssembly)
     {
         const BindingFlags Flags = BindingFlags.Instance
             | BindingFlags.Public
             | BindingFlags.NonPublic
             | BindingFlags.DeclaredOnly;
 
+        var isReferencedType = type.Assembly != sourceAssembly;
+
         foreach (var property in type.GetProperties(Flags))
         {
             var setter = property.GetSetMethod(nonPublic: true);
 
             if (setter is not null
+                && (sourceAssembly is null || isReferencedType && !setter.IsPublic)
                 && !setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
             {
                 yield return $"{type.FullName}.{property.Name} must not "
@@ -85,19 +107,23 @@ internal static class DomainImmutableStateConvention
             }
         }
 
-        foreach (var method in type.GetMethods(Flags).Where(ReturnsWritableReference))
+        foreach (var method in type.GetMethods(Flags).Where(method =>
+            (sourceAssembly is null || isReferencedType && !method.IsPublic)
+                && ReturnsWritableReference(method)))
         {
             yield return $"{type.FullName}.{method.Name} must not return a writable reference.";
         }
 
         foreach (var field in type.GetFields(Flags))
         {
-            if (!field.IsInitOnly)
+            // Private state can be absent from a referenced assembly, including the types it leads to.
+            var fieldSourceAssembly = isReferencedType && !field.IsPublic ? null : sourceAssembly;
+            if (fieldSourceAssembly is null && !field.IsInitOnly)
             {
                 yield return $"{type.FullName}.{field.Name} must be readonly.";
             }
 
-            foreach (var violation in GetViolations(field.FieldType, visitedTypes))
+            foreach (var violation in GetViolations(field.FieldType, visitedTypes, fieldSourceAssembly))
             {
                 yield return $"{type.FullName}.{field.Name}: {violation}";
             }

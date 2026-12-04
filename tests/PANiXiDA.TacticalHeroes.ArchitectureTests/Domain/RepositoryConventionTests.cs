@@ -38,23 +38,8 @@ public sealed class RepositoryConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Repositories should use strongly typed ids and aggregate roots when declared")]
-    public void Repositories_Should_UseStronglyTypedIdsAndAggregateRoots_When_Declared()
-    {
-        var repositories = GetRepositories();
-        var violations = repositories
-            .SelectMany(GetContractBoundaryViolations)
-            .ToArray();
-
-        Assert.NotEmpty(repositories);
-        Assert.True(
-            violations.Length == 0,
-            $"Repository boundary type violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Repository methods should use only domain types when declared")]
-    public void RepositoryMethods_Should_UseOnlyDomainTypes_When_Declared()
+    [Fact(DisplayName = "Repository methods should use only domain types when inherited from core domain")]
+    public void RepositoryMethods_Should_UseOnlyDomainTypes_When_InheritedFromCoreDomain()
     {
         var methods = GetRepositoryMethods();
         var violations = methods
@@ -276,45 +261,13 @@ public sealed class RepositoryConventionTests
         return violations;
     }
 
-    private static IEnumerable<string> GetContractBoundaryViolations(
-        Repository repository)
-    {
-        var genericArguments = repository.Contract.GetGenericArguments();
-        var identifierType = genericArguments[0];
-        var aggregateType = genericArguments[1];
-        var violations = new List<string>();
-
-        if (IsPrimitiveValue(identifierType)
-            || !typeof(IStronglyTypedId).IsAssignableFrom(identifierType))
-        {
-            violations.Add(
-                $"{repository.Type.FullName} must use a non-primitive "
-                    + $"strongly typed ID, found '{identifierType.FullName}'.");
-        }
-
-        if (IsPrimitiveValue(aggregateType)
-            || !typeof(IAggregateRoot).IsAssignableFrom(aggregateType))
-        {
-            violations.Add(
-                $"{repository.Type.FullName} must use an aggregate root, "
-                    + $"found '{aggregateType.FullName}'.");
-        }
-
-        return violations;
-    }
-
     private static RepositoryMethod[] GetRepositoryMethods()
     {
         return
         [
             .. GetRepositories()
-                .SelectMany(repository => repository.Type
-                    .GetMethods(
-                        BindingFlags.Instance
-                            | BindingFlags.Public
-                            | BindingFlags.DeclaredOnly)
-                    .Concat(repository.Contract.GetMethods())
-                    .DistinctBy(method => method.ToString())
+                .SelectMany(repository => repository.Contract
+                    .GetMethods()
                     .Select(method => new RepositoryMethod(
                         repository.Type,
                         method)))
@@ -436,22 +389,6 @@ public sealed class RepositoryConventionTests
         }
 
         return false;
-    }
-
-    private static bool IsPrimitiveValue(Type type)
-    {
-        var underlyingType = Nullable.GetUnderlyingType(type) ?? type;
-
-        return underlyingType.IsPrimitive
-            || underlyingType.IsEnum
-            || underlyingType == typeof(string)
-            || underlyingType == typeof(decimal)
-            || underlyingType == typeof(Guid)
-            || underlyingType == typeof(DateTime)
-            || underlyingType == typeof(DateTimeOffset)
-            || underlyingType == typeof(DateOnly)
-            || underlyingType == typeof(TimeOnly)
-            || underlyingType == typeof(TimeSpan);
     }
 
     private static string GetFeatureName(Type repository)

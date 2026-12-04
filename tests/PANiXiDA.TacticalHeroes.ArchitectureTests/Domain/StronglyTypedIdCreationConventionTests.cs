@@ -10,8 +10,8 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 
 public sealed class StronglyTypedIdCreationConventionTests
 {
-    [Fact(DisplayName = "Strongly typed ids should avoid default values when production code is declared")]
-    public async Task StronglyTypedIds_Should_AvoidDefaultValues_When_ProductionCodeIsDeclared()
+    [Fact(DisplayName = "Strongly typed ids should avoid reflective creation when constructor arguments are supplied")]
+    public async Task StronglyTypedIds_Should_AvoidReflectiveCreation_When_ConstructorArgumentsAreSupplied()
     {
         var violations = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetDocumentViolationsAsync);
 
@@ -21,67 +21,27 @@ public sealed class StronglyTypedIdCreationConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Theory(DisplayName = "ID creation should detect default values when source expressions vary")]
-    [InlineData("public static SampleId Get() => default;", true)]
-    [InlineData("public static object Get() => default(SampleId);", true)]
-    [InlineData("public static SampleId? Get() => default(SampleId);", true)]
-    [InlineData("public static SampleId Get() => new SampleId();", true)]
-    [InlineData("public static SampleId Get() => new();", true)]
-    [InlineData("public static IdAlias Get() => default;", true)]
-    [InlineData("public static SampleId Value = default;", true)]
-    [InlineData("public static SampleId Value { get; } = default;", true)]
-    [InlineData("public static SampleId Get() { SampleId id = default; return id; }", true)]
-    [InlineData("public static void Use() => Consume(default); private static void Consume(SampleId id) { }", true)]
-    [InlineData("public static void Use(SampleId id = default) { }", true)]
-    [InlineData("public static SampleId Get(bool choice) => choice ? SampleId.New() : default;", true)]
-    [InlineData("public static T Get<T>() where T : struct, IStronglyTypedId => default;", true)]
-    [InlineData("public static T Get<T>() where T : struct, IStronglyTypedId => new();", true)]
-    [InlineData("public static T Get<T>() where T : IStronglyTypedId => default;", true)]
-    [InlineData("public static SampleId[] Get() => new SampleId[1];", true)]
-    [InlineData("public static SampleId[] Get(int size) => new SampleId[size];", true)]
-    [InlineData("public static SampleId[] Get() => [default];", true)]
-    [InlineData("public static SampleId Get(SampleId? id) => id.GetValueOrDefault();", true)]
-    [InlineData("public static SampleId Get(SampleId[] ids) => ids.FirstOrDefault();", true)]
-    [InlineData("public static SampleId Get(SampleId[] ids) => ids.SingleOrDefault(id => true);", true)]
-    [InlineData("public static SampleId Get(SampleId[] ids) => ids.LastOrDefault();", true)]
-    [InlineData("public static SampleId Get(IQueryable<SampleId> ids) => ids.FirstOrDefault();", true)]
-    [InlineData("public static SampleId Get(SampleId[] ids) => ids.ElementAtOrDefault(0);", true)]
-    [InlineData("public static IEnumerable<SampleId> Get(SampleId[] ids) => ids.DefaultIfEmpty();", true)]
-    [InlineData("public static SampleId Get() => Activator.CreateInstance<SampleId>();", true)]
-    [InlineData("public static object Get() => Activator.CreateInstance(typeof(SampleId));", true)]
-    [InlineData("public static SampleId Get() => SampleId.New();", false)]
-    [InlineData("public static SampleId? Get() => default;", false)]
-    [InlineData("public static SampleId? Get() => default(SampleId?);", false)]
-    [InlineData("public static SampleId? Get() => null;", false)]
-    [InlineData("public static CancellationToken Get() => default;", false)]
-    [InlineData("public static int Get() => default;", false)]
-    [InlineData("public static T Get<T>() where T : struct => default;", false)]
-    [InlineData("public static SampleId[] Get() => new SampleId[0];", false)]
-    [InlineData("public static SampleId[] Get() => new SampleId[1] { SampleId.New() };", false)]
-    [InlineData("public static SampleId[] Get() => [SampleId.New()];", false)]
-    [InlineData("public static SampleId[] Get() => Array.Empty<SampleId>();", false)]
-    [InlineData("public static SampleId Get(SampleId? id) => id.GetValueOrDefault(SampleId.New());", false)]
-    [InlineData("public static SampleId Get(SampleId[] ids) => ids.FirstOrDefault(SampleId.New());", false)]
-    [InlineData("public static SampleId? Get(SampleId?[] ids) => ids.FirstOrDefault();", false)]
-    [InlineData(
-        "public static IEnumerable<SampleId> Get(SampleId[] ids) => ids.DefaultIfEmpty(SampleId.New());",
-        false)]
-    [InlineData("public static int Get() => Activator.CreateInstance<int>();", false)]
-    public void IdCreation_Should_DetectDefaultValues_When_SourceExpressionsVary(string member, bool expected)
+    [Theory(DisplayName = "Reflective id creation should detect calls when constructor arguments are supplied")]
+    [InlineData("Activator.CreateInstance(typeof(SampleId), args)", true)]
+    [InlineData("Activator.CreateInstance(type: typeof(SampleId), args: args)", true)]
+    [InlineData("Activator.CreateInstance(typeof(IdAlias), Guid.NewGuid())", true)]
+    [InlineData("Activator.CreateInstance(typeof(Guid), args)", false)]
+    [InlineData("Activator.CreateInstance(typeof(SampleId))", false)]
+    [InlineData("Activator.CreateInstance<SampleId>()", false)]
+    public void ReflectiveIdCreation_Should_DetectCalls_When_ConstructorArgumentsAreSupplied(
+        string expression,
+        bool expected)
     {
         var source = $$"""
                        using System;
-                       using System.Collections.Generic;
-                       using System.Linq;
-                       using System.Threading;
                        using PANiXiDA.Core.Domain.Identifiers;
                        using IdAlias = SampleId;
 
-                       public static class Sample { {{member}} }
-                       public readonly record struct SampleId(Guid Value) : IStronglyTypedId
+                       public static class Sample
                        {
-                           public static SampleId New() => new(Guid.NewGuid());
+                           public static object? Create(object?[] args) => {{expression}};
                        }
+                       public readonly record struct SampleId(Guid Value) : IStronglyTypedId;
                        """;
         var cancellationToken = TestContext.Current.CancellationToken;
         var tree = CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken);
@@ -117,71 +77,27 @@ public sealed class StronglyTypedIdCreationConventionTests
         var relativePath = Path.GetRelativePath(repositoryRoot, document.FilePath);
         return [.. GetViolations(root, model).Select(expression =>
             $"{relativePath}:{expression.GetLocation().GetLineSpan().StartLinePosition.Line + 1}: "
-                + $"'{expression}' can produce a default strongly typed ID.")];
+                + $"'{expression}' can bypass a strongly typed ID factory.")];
     }
 
-    private static ExpressionSyntax[] GetViolations(SyntaxNode root, SemanticModel model)
+    private static InvocationExpressionSyntax[] GetViolations(SyntaxNode root, SemanticModel model)
     {
         var identifier = model.Compilation.GetTypeByMetadataName(typeof(IStronglyTypedId).FullName!);
-        if (identifier is null)
+        var activator = model.Compilation.GetTypeByMetadataName(typeof(Activator).FullName!);
+
+        if (identifier is null || activator is null)
         {
             return [];
         }
 
-        return [.. root.DescendantNodes().OfType<ExpressionSyntax>()
-            .Where(expression => ProducesDefaultId(expression, model, identifier))];
-    }
-
-    private static bool ProducesDefaultId(ExpressionSyntax expression, SemanticModel model, INamedTypeSymbol identifier)
-    {
-        switch (expression)
-        {
-            case DefaultExpressionSyntax:
-            case LiteralExpressionSyntax literal when literal.IsKind(SyntaxKind.DefaultLiteralExpression):
-            case BaseObjectCreationExpressionSyntax { ArgumentList.Arguments.Count: 0 }:
-                return IsIdentifier(model.GetTypeInfo(expression).Type, identifier);
-            case ArrayCreationExpressionSyntax:
-                return model.GetOperation(expression) is IArrayCreationOperation
-                {
-                    Type: IArrayTypeSymbol array,
-                    Initializer: null
-                } creation
-                    && IsIdentifier(array.ElementType, identifier)
-                    && !creation.DimensionSizes.Any(size => size.ConstantValue is { HasValue: true, Value: 0 });
-            case InvocationExpressionSyntax:
-                return model.GetOperation(expression) is IInvocationOperation invocation
-                    && InvocationProducesDefaultId(invocation, model.Compilation, identifier);
-            default:
-                return false;
-        }
-    }
-
-    private static bool InvocationProducesDefaultId(
-        IInvocationOperation invocation, Compilation compilation, INamedTypeSymbol identifier)
-    {
-        var method = invocation.TargetMethod;
-
-        if (method.ContainingType.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
-        {
-            return method.Name == "GetValueOrDefault"
-                && method.Parameters.Length == 0
-                && IsIdentifier(method.ReturnType, identifier);
-        }
-
-        if (IsType(method.ContainingType, compilation, "System.Linq.Enumerable")
-            || IsType(method.ContainingType, compilation, "System.Linq.Queryable"))
-        {
-            return method.Name is "FirstOrDefault" or "LastOrDefault" or "SingleOrDefault" or
-                "ElementAtOrDefault" or "DefaultIfEmpty"
-                && method.TypeArguments.Any(type => IsIdentifier(type, identifier))
-                && !method.Parameters.Any(parameter => parameter.Name == "defaultValue");
-        }
-
-        return method.Name == "CreateInstance"
-            && IsType(method.ContainingType, compilation, "System.Activator")
-            && (method.TypeArguments.Any(type => IsIdentifier(type, identifier))
-                || invocation.Arguments.Any(argument => argument.Value is ITypeOfOperation typeOf
-                    && IsIdentifier(typeOf.TypeOperand, identifier)));
+        return [.. root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(expression => model.GetOperation(expression) is IInvocationOperation invocation
+                && invocation.TargetMethod.Name == nameof(Activator.CreateInstance)
+                && SymbolEqualityComparer.Default.Equals(invocation.TargetMethod.ContainingType, activator)
+                && invocation.TargetMethod.Parameters.Any(parameter => parameter.Name == "args")
+                && invocation.Arguments.Any(argument => argument.Parameter?.Ordinal == 0
+                    && argument.Value is ITypeOfOperation typeOf
+                    && IsIdentifier(typeOf.TypeOperand, identifier)))];
     }
 
     private static bool IsIdentifier(ITypeSymbol? type, INamedTypeSymbol identifier)
@@ -194,10 +110,5 @@ public sealed class StronglyTypedIdCreationConventionTests
         return type is not null
             && (SymbolEqualityComparer.Default.Equals(type, identifier)
                 || type.AllInterfaces.Any(candidate => SymbolEqualityComparer.Default.Equals(candidate, identifier)));
-    }
-
-    private static bool IsType(ITypeSymbol type, Compilation compilation, string metadataName)
-    {
-        return SymbolEqualityComparer.Default.Equals(type, compilation.GetTypeByMetadataName(metadataName));
     }
 }

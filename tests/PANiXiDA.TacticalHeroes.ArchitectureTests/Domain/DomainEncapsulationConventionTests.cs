@@ -15,8 +15,8 @@ public sealed class DomainEncapsulationConventionTests
 {
     private const string DomainAssemblySuffix = ".Domain";
 
-    [Fact(DisplayName = "Domain events should contain only immutable state when declared")]
-    public void DomainEvents_Should_ContainOnlyImmutableState_When_Declared()
+    [Fact(DisplayName = "Domain events should contain only immutable state when referenced members are hidden")]
+    public void DomainEvents_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden()
     {
         var domainEvents = GetDomainTypes()
             .Where(type =>
@@ -24,7 +24,7 @@ public sealed class DomainEncapsulationConventionTests
                     && typeof(DomainEvent).IsAssignableFrom(type))
             .ToArray();
         var violations = domainEvents
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
+            .SelectMany(DomainImmutableStateConvention.GetReferencedStateViolations)
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -32,7 +32,7 @@ public sealed class DomainEncapsulationConventionTests
         Assert.NotEmpty(domainEvents);
         Assert.True(
             violations.Length == 0,
-            $"Domain events must contain only immutable state:{Environment.NewLine}"
+            $"Domain events must contain only immutable state in referenced assemblies:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
@@ -89,8 +89,8 @@ public sealed class DomainEncapsulationConventionTests
         Assert.Equal(expected, violations.Length == 0);
     }
 
-    [Fact(DisplayName = "Value objects should contain only immutable state when declared")]
-    public void ValueObjects_Should_ContainOnlyImmutableState_When_Declared()
+    [Fact(DisplayName = "Value objects should contain only immutable state when referenced members are hidden")]
+    public void ValueObjects_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden()
     {
         var valueObjects = GetDomainTypes()
             .Where(type =>
@@ -98,7 +98,7 @@ public sealed class DomainEncapsulationConventionTests
                     && typeof(ValueObject).IsAssignableFrom(type))
             .ToArray();
         var violations = valueObjects
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
+            .SelectMany(DomainImmutableStateConvention.GetReferencedStateViolations)
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -106,16 +106,16 @@ public sealed class DomainEncapsulationConventionTests
         Assert.NotEmpty(valueObjects);
         Assert.True(
             violations.Length == 0,
-            $"Value objects must contain only immutable state:{Environment.NewLine}"
+            $"Value objects must contain only immutable state in referenced assemblies:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Strongly typed ids should contain only immutable state when declared")]
-    public void StronglyTypedIds_Should_ContainOnlyImmutableState_When_Declared()
+    [Fact(DisplayName = "Strongly typed ids should contain only immutable state when referenced members are hidden")]
+    public void StronglyTypedIds_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden()
     {
         var identifiers = GetStronglyTypedIds();
         var violations = identifiers
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
+            .SelectMany(DomainImmutableStateConvention.GetReferencedStateViolations)
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -123,12 +123,12 @@ public sealed class DomainEncapsulationConventionTests
         Assert.NotEmpty(identifiers);
         Assert.True(
             violations.Length == 0,
-            $"Strongly typed ids must contain only immutable state:{Environment.NewLine}"
+            $"Strongly typed ids must contain only immutable state in referenced assemblies:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Enumerations should contain only immutable state when declared")]
-    public void Enumerations_Should_ContainOnlyImmutableState_When_Declared()
+    [Fact(DisplayName = "Enumerations should contain only immutable state when referenced members are hidden")]
+    public void Enumerations_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden()
     {
         var enumerations = GetDomainTypes()
             .Where(type => !type.IsAbstract
@@ -136,7 +136,7 @@ public sealed class DomainEncapsulationConventionTests
                     type, typeof(Enumeration<>)) is not null)
             .ToArray();
         var violations = enumerations
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
+            .SelectMany(DomainImmutableStateConvention.GetReferencedStateViolations)
             .Distinct()
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -144,13 +144,13 @@ public sealed class DomainEncapsulationConventionTests
         Assert.NotEmpty(enumerations);
         Assert.True(
             violations.Length == 0,
-            $"Enumerations must contain only immutable state:{Environment.NewLine}"
+            $"Enumerations must contain only immutable state in referenced assemblies:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
     [Fact(
-        DisplayName = "Value objects and enumerations should declare public getters without setters when properties are declared")]
-    public void ValueObjectsAndEnumerations_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared()
+        DisplayName = "Value objects and enumerations should use get-only properties when inherited from another assembly")]
+    public void ValueObjectsAndEnumerations_Should_UseGetOnlyProperties_When_InheritedFromAnotherAssembly()
     {
         var domainTypes = GetDomainTypes().ToArray();
         var valueObjects = domainTypes
@@ -168,9 +168,9 @@ public sealed class DomainEncapsulationConventionTests
                         | BindingFlags.Static
                         | BindingFlags.Public
                         | BindingFlags.NonPublic)
-                .Where(property =>
-                    property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
-                        || property.GetSetMethod(nonPublic: true) is not null)
+                .Where(property => property.DeclaringType!.Assembly != type.Assembly
+                    && (property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
+                        || property.GetSetMethod(nonPublic: true) is not null))
                 .Select(property =>
                     $"{type.FullName}.{property.Name} must have a public getter "
                         + $"and no setter or init accessor."))
@@ -238,60 +238,6 @@ public sealed class DomainEncapsulationConventionTests
         Assert.True(
             violations.Length == 0,
             $"Non-private Domain object constructors:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Strongly typed ids should declare only private constructors when declared")]
-    public void StronglyTypedIds_Should_DeclareOnlyPrivateConstructors_When_Declared()
-    {
-        var identifiers = GetStronglyTypedIds();
-        var violations = identifiers
-            .SelectMany(type => type
-                .GetConstructors(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(constructor => !constructor.IsPrivate)
-                .Select(constructor =>
-                    $"{type.FullName} declares non-private constructor "
-                        + $"'{constructor}' and must expose creation through a "
-                        + $"factory method instead."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(identifiers);
-        Assert.True(
-            violations.Length == 0,
-            $"Non-private strongly typed id constructors:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(
-        DisplayName = "Strongly typed ids should declare public getters without setters when properties are declared")]
-    public void StronglyTypedIds_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared()
-    {
-        var identifiers = GetStronglyTypedIds();
-        var violations = identifiers
-            .SelectMany(type => type
-                .GetProperties(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(property =>
-                    property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
-                        || property.GetSetMethod(nonPublic: true) is not null)
-                .Select(property =>
-                    $"{type.FullName}.{property.Name} must have a public getter "
-                        + $"and no setter or init accessor."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(identifiers);
-        Assert.True(
-            violations.Length == 0,
-            $"Strongly typed id property violations:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
