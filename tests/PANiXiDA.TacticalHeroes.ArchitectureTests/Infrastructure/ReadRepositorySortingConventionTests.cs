@@ -242,6 +242,11 @@ public sealed class ReadRepositorySortingConventionTests
 
                 return ((call.TargetMethod.Name == "ApplySorting"
                     && IsSortingFor(call.TargetMethod.ContainingType, model))
+                    || (call.TargetMethod.Name == "ApplyPagination" && IsEfRepository(call.TargetMethod.ContainingType))
+                    || (call.TargetMethod.Name == "Create"
+                        && call.TargetMethod.ContainingType is { MetadataName: "PaginationResult`1" } page
+                        && page.ContainingNamespace.ToDisplayString()
+                            == "PANiXiDA.Core.Application.Querying.Pagination")
                     || (call.TargetMethod.IsExtensionMethod
                         && call.TargetMethod.Name is
                             "ToListAsync" or "ToArrayAsync" or "ToList" or "ToArray" or "Where" or "Take" or "Skip" or

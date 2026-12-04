@@ -1,4 +1,4 @@
-namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetContents;
+namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Common.Responses;
 
 public sealed record FolderContextResponse(
     Guid Id,
