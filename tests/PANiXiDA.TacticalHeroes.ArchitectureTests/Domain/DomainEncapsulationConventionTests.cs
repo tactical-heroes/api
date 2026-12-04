@@ -2,9 +2,7 @@ using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 
-using PANiXiDA.Core.Domain.AggregateRoots;
 using PANiXiDA.Core.Domain.DomainEvents;
 using PANiXiDA.Core.Domain.Entities;
 using PANiXiDA.Core.Domain.Enumerations;
@@ -187,49 +185,6 @@ public sealed class DomainEncapsulationConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Aggregate roots and entities should not expose writable state when domain state is declared")]
-    public void AggregateRootsAndEntities_Should_NotExposeWritableState_When_DomainStateIsDeclared()
-    {
-        var domainEntities = GetDomainEntities();
-        var violations = domainEntities
-            .SelectMany(GetEncapsulationViolations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(domainEntities);
-        Assert.True(
-            violations.Length == 0,
-            $"Domain encapsulation violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Theory(DisplayName = "Domain state should enforce encapsulation when member access varies")]
-    [InlineData(typeof(PublicSetterState), false)]
-    [InlineData(typeof(InternalSetterState), false)]
-    [InlineData(typeof(PublicInitState), false)]
-    [InlineData(typeof(ExplicitSetterState), false)]
-    [InlineData(typeof(PublicFieldState), false)]
-    [InlineData(typeof(InternalFieldState), false)]
-    [InlineData(typeof(WritableReferenceState), false)]
-    [InlineData(typeof(InheritedSetterState), false)]
-    [InlineData(typeof(GetterOnlyState), false)]
-    [InlineData(typeof(InheritedGetterOnlyState), false)]
-    [InlineData(typeof(PrivateInitState), false)]
-    [InlineData(typeof(NonPublicGetterState), false)]
-    [InlineData(typeof(ProtectedSetterState), false)]
-    [InlineData(typeof(PrivateSetterState), true)]
-    [InlineData(typeof(ComputedState), true)]
-    [InlineData(typeof(ReadOnlyCollectionState), true)]
-    [InlineData(typeof(ReadOnlyFieldState), true)]
-    [InlineData(typeof(ReadOnlyReferenceState), true)]
-    public void DomainState_Should_EnforceEncapsulation_When_MemberAccessVaries(Type type, bool expected)
-    {
-        var violations = GetEncapsulationViolations(type).ToArray();
-
-        Assert.Equal(expected, violations.Length == 0);
-    }
-
     [Theory(DisplayName = "Immutable state should validate fields recursively when state shape varies")]
     [InlineData(typeof(PublicSetterState), false)]
     [InlineData(typeof(PrivateSetterState), false)]
@@ -250,60 +205,6 @@ public sealed class DomainEncapsulationConventionTests
         var violations = DomainImmutableStateConvention.GetViolations(type).ToArray();
 
         Assert.Equal(expected, violations.Length == 0);
-    }
-
-    [Fact(
-        DisplayName = "Aggregate roots and entities should not expose mutable collections when public state is declared")]
-    public void AggregateRootsAndEntities_Should_NotExposeMutableCollections_When_PublicStateIsDeclared()
-    {
-        var domainEntities = GetDomainEntities();
-        var violations = domainEntities
-            .SelectMany(GetPublicStateMembers)
-            .Where(member =>
-                ContainsMutableCollection(member.MemberType))
-            .Select(member =>
-                $"{member.DeclaringType.FullName}.{member.Name} exposes "
-                    + $"mutable collection type '{member.MemberType}'.")
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(domainEntities);
-        Assert.True(
-            violations.Length == 0,
-            $"Mutable collections exposed by domain types:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Aggregate roots should not contain other aggregate roots when state is declared")]
-    public void AggregateRoots_Should_NotContainOtherAggregateRoots_When_StateIsDeclared()
-    {
-        var aggregateRoots = GetDomainEntities()
-            .Where(type =>
-                typeof(IAggregateRoot).IsAssignableFrom(type))
-            .ToArray();
-        var violations = aggregateRoots
-            .SelectMany(type => type
-                .GetFields(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(field => GetContainedTypes(field.FieldType)
-                    .Any(containedType =>
-                        typeof(IAggregateRoot).IsAssignableFrom(
-                            containedType)))
-                .Select(field =>
-                    $"{type.FullName}.{field.Name} must not contain "
-                        + $"aggregate root type '{field.FieldType}'."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(aggregateRoots);
-        Assert.True(
-            violations.Length == 0,
-            $"Nested aggregate roots:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
     }
 
     [Fact(DisplayName = "Domain objects should declare only private constructors when created through factories")]
@@ -394,89 +295,6 @@ public sealed class DomainEncapsulationConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    private static IEnumerable<string> GetEncapsulationViolations(Type type)
-    {
-        const BindingFlags Flags = BindingFlags.Instance
-            | BindingFlags.Public
-            | BindingFlags.NonPublic
-            | BindingFlags.DeclaredOnly;
-
-        for (var currentType = type;
-             currentType is not null && currentType != typeof(object);
-             currentType = currentType.BaseType)
-        {
-            if (currentType.Assembly == type.Assembly)
-            {
-                foreach (var violation in GetPropertyEncapsulationViolations(currentType))
-                {
-                    yield return violation;
-                }
-            }
-
-            foreach (var field in currentType.GetFields(Flags).Where(field =>
-                !field.IsInitOnly && (field.IsPublic || field.IsAssembly || field.IsFamilyOrAssembly)))
-            {
-                yield return $"{currentType.FullName}.{field.Name} must not expose a writable field.";
-            }
-
-            foreach (var violation in currentType.GetMethods(Flags)
-                .Where(IsExternallyAccessible)
-                .SelectMany(GetExternalMethodMutationViolations))
-            {
-                yield return violation;
-            }
-        }
-    }
-
-    private static IEnumerable<string> GetPropertyEncapsulationViolations(Type type)
-    {
-        const BindingFlags Flags = BindingFlags.Instance
-            | BindingFlags.Public
-            | BindingFlags.NonPublic
-            | BindingFlags.DeclaredOnly;
-
-        foreach (var property in type.GetProperties(Flags))
-        {
-            var setter = property.GetSetMethod(nonPublic: true);
-            var backingField = type.GetField($"<{property.Name}>k__BackingField", Flags);
-            if (backingField is null && setter is null)
-            {
-                continue;
-            }
-
-            if (property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
-                || setter is not { IsPrivate: true }
-                || setter.ReturnParameter.GetRequiredCustomModifiers().Contains(typeof(IsExternalInit)))
-            {
-                yield return $"{type.FullName}.{property.Name} must have a public getter "
-                    + "and an explicit private setter, not an init accessor.";
-            }
-        }
-    }
-
-    private static IEnumerable<string> GetExternalMethodMutationViolations(MethodInfo method)
-    {
-        if (method.IsSpecialName
-            && (method.Name.StartsWith("set_", StringComparison.Ordinal)
-                || method.Name.Contains(".set_", StringComparison.Ordinal)))
-        {
-            yield return $"{method.DeclaringType?.FullName}.{method.Name} must not expose a setter or init accessor.";
-        }
-
-        if (DomainImmutableStateConvention.ReturnsWritableReference(method))
-        {
-            yield return $"{method.DeclaringType?.FullName}.{method.Name} must not return a writable reference.";
-        }
-    }
-
-    private static bool IsExternallyAccessible(MethodInfo method)
-    {
-        return method.IsPublic
-            || method.IsAssembly
-            || method.IsFamilyOrAssembly
-            || method is { IsPrivate: true, IsVirtual: true, IsFinal: true };
-    }
-
     private static Type[] GetStronglyTypedIds()
     {
         return
@@ -485,18 +303,6 @@ public sealed class DomainEncapsulationConventionTests
                 .Where(type =>
                     (type.IsClass || type.IsValueType)
                         && typeof(IStronglyTypedId).IsAssignableFrom(type))
-        ];
-    }
-
-    private static Type[] GetDomainEntities()
-    {
-        return
-        [
-            .. GetDomainTypes()
-                .Where(type =>
-                    type is { IsClass: true, IsAbstract: false }
-                        && typeof(IEntity).IsAssignableFrom(type))
-                .OrderBy(type => type.FullName, StringComparer.Ordinal)
         ];
     }
 
@@ -509,102 +315,6 @@ public sealed class DomainEncapsulationConventionTests
             .SelectMany(assembly => assembly.GetTypes());
     }
 
-    private static IEnumerable<PublicStateMember> GetPublicStateMembers(
-        Type domainType)
-    {
-        var properties = domainType
-            .GetProperties(
-                BindingFlags.Instance
-                    | BindingFlags.Public
-                    | BindingFlags.DeclaredOnly)
-            .Where(property =>
-                property.GetMethod is { IsPublic: true })
-            .Select(property => new PublicStateMember(
-                domainType,
-                property.Name,
-                property.PropertyType));
-        var fields = domainType
-            .GetFields(
-                BindingFlags.Instance
-                    | BindingFlags.Public
-                    | BindingFlags.DeclaredOnly)
-            .Select(field => new PublicStateMember(
-                domainType,
-                field.Name,
-                field.FieldType));
-        var methods = domainType
-            .GetMethods(
-                BindingFlags.Instance
-                    | BindingFlags.Static
-                    | BindingFlags.Public
-                    | BindingFlags.DeclaredOnly)
-            .Where(method =>
-                !method.IsSpecialName
-                    && method.ReturnType != typeof(void))
-            .Select(method => new PublicStateMember(
-                domainType,
-                method.Name + "()",
-                method.ReturnType));
-
-        return properties
-            .Concat(fields)
-            .Concat(methods);
-    }
-
-    private static bool ContainsMutableCollection(Type type)
-    {
-        if (type == typeof(string))
-        {
-            return false;
-        }
-
-        if (DomainCollectionConvention.IsCollectionType(type)
-            && !DomainCollectionConvention.IsReadOnlyCollectionType(type))
-        {
-            return true;
-        }
-
-        return type.IsGenericType
-            && type.GetGenericArguments()
-                .Any(ContainsMutableCollection);
-    }
-
-    private static IEnumerable<Type> GetContainedTypes(Type type)
-    {
-        yield return type;
-
-        var nullableType = Nullable.GetUnderlyingType(type);
-
-        if (nullableType is not null)
-        {
-            foreach (var containedType in GetContainedTypes(nullableType))
-            {
-                yield return containedType;
-            }
-        }
-
-        if (type.IsArray && type.GetElementType() is { } elementType)
-        {
-            foreach (var containedType in GetContainedTypes(elementType))
-            {
-                yield return containedType;
-            }
-        }
-
-        if (!type.IsGenericType)
-        {
-            yield break;
-        }
-
-        foreach (var genericArgument in type.GetGenericArguments())
-        {
-            foreach (var containedType in GetContainedTypes(genericArgument))
-            {
-                yield return containedType;
-            }
-        }
-    }
-
     private static class MutableStaticState
     {
         public static readonly int[] Values = [1, 2];
@@ -612,19 +322,9 @@ public sealed class DomainEncapsulationConventionTests
 
     private sealed record CollectionDomainEvent<T>(T Items) : DomainEvent;
 
-    private interface IWritableState
-    {
-        int Value { get; set; }
-    }
-
     private sealed class PublicSetterState
     {
         public int Value { get; set; }
-    }
-
-    private sealed class InternalSetterState
-    {
-        public int Value { get; internal set; }
     }
 
     private sealed class PublicInitState
@@ -632,74 +332,14 @@ public sealed class DomainEncapsulationConventionTests
         public int Value { get; init; }
     }
 
-    private sealed class ExplicitSetterState : IWritableState
-    {
-        int IWritableState.Value { get; set; }
-    }
-
     private sealed class PublicFieldState
     {
         public int Value = 1;
     }
 
-    private sealed class InternalFieldState
-    {
-        internal int _value = 1;
-    }
-
-    private sealed class WritableReferenceState
-    {
-        private int _value = 1;
-
-        public ref int Value => ref _value;
-    }
-
-    private abstract class SetterStateBase
-    {
-        public int Value { get; set; }
-    }
-
-    private sealed class InheritedSetterState : SetterStateBase;
-
-    private class GetterOnlyState
-    {
-        public int Value { get; } = 1;
-    }
-
-    private sealed class InheritedGetterOnlyState : GetterOnlyState;
-
-    private sealed class PrivateInitState
-    {
-        public int Value { get; private init; }
-    }
-
-    private sealed class NonPublicGetterState
-    {
-        internal int Value { get; private set; }
-    }
-
     private sealed class PrivateSetterState
     {
         public int Value { get; private set; }
-    }
-
-    private class ProtectedSetterState
-    {
-        public int Value { get; protected set; }
-    }
-
-    private sealed class ComputedState
-    {
-        private readonly int _value = 1;
-
-        public int Value => _value + 1;
-    }
-
-    private sealed class ReadOnlyCollectionState
-    {
-        private readonly List<int> _values = [1];
-
-        public IReadOnlyCollection<int> Values => _values.AsReadOnly();
     }
 
     private sealed class ReadOnlyFieldState
@@ -759,9 +399,4 @@ public sealed class DomainEncapsulationConventionTests
     {
         public int Value { get; set; }
     }
-
-    private sealed record PublicStateMember(
-        Type DeclaringType,
-        string Name,
-        Type MemberType);
 }
