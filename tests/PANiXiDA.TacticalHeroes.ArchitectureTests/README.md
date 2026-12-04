@@ -76,13 +76,12 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Domain
 
-15. `AggregateRoots_Should_ContainOnlyDomainTypes_When_StateIsDeclared` — поля
-    aggregate root могут содержать только value object, strongly typed ID,
-    `Enumeration<>` или entity. Для коллекций проверяется тип элемента.
+Правила с префиксом `PDOMAIN` проверяет анализатор NuGet-пакета
+`PANiXiDA.Core.Domain`. В исходниках API эти диагностики имеют уровень ошибки.
 
-16. `Entities_Should_ContainOnlyDomainTypes_When_StateIsDeclared` — поля entity,
-    не являющихся aggregate root, могут содержать только value object, strongly
-    typed ID или `Enumeration<>`. Вложенные entity для них запрещены.
+15. `PDOMAIN001` — допустимые типы состояния aggregate root.
+
+16. `PDOMAIN002` — допустимые типы состояния entity.
 
 17. `DomainTypes_Should_HaveMatchingUnitTestFiles_When_DomainTypesAreDeclared` —
     каждый aggregate root, entity, value object, strongly typed ID и
@@ -95,46 +94,13 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `<ИмяМетода>_Should_`. Для перегрузок требуется соответствующее количество
     тестовых методов.
 
-19. `AggregateRootsAndEntities_Should_NotExposeWritableState_When_DomainStateIsDeclared`
-    — aggregate root и entity не должны предоставлять публичные, internal или
-    protected internal setter/init-accessor, изменяемые поля и записываемые
-    ref-возвраты. Проверяются также базовые классы и явные реализации интерфейсов.
-    Автосвойства и свойства с setter, объявленные в Domain-модуле, включая
-    собственные базовые классы, должны иметь публичный `get` и явный `private set`.
-    Getter-only автосвойства, `init` и protected setter запрещены. Вычисляемые
-    свойства без setter, включая защищённые представления коллекций, допускаются.
-    Новый setter не требуется у свойств, унаследованных из внешней библиотеки.
-    `readonly` поля и `ref readonly` разрешены; состояние меняется через доменные методы.
+19. `PDOMAIN003` — инкапсуляция изменяемого состояния.
 
-20. `AggregateRootsAndEntities_Should_NotExposeMutableCollections_When_PublicStateIsDeclared`
-    — публичные поля, свойства и возвращаемые значения методов aggregate root и
-    entity должны объявлять коллекции через интерфейсы чтения либо стандартные
-    read-only, immutable или frozen-типы .NET. Массивы и изменяемые коллекции,
-    включая списки, словари, множества, очереди, стеки, `Span<T>` и `Memory<T>`,
-    запрещены. `ReadOnlySpan<T>` и `ReadOnlyMemory<T>` допустимы. Проверяются
-    также коллекции, вложенные в generic-обёртки.
+20. `PDOMAIN004` — read-only типы публично объявленных коллекций.
 
-21. `AggregateRootsAndEntities_Should_ReturnProtectedCollections_When_CollectionsAreExposed`
-    — коллекции aggregate root и entity должны возвращаться через защищённое
-    представление, запрещающее внешнее добавление, удаление и замену элементов.
-    Выражения возврата в исходниках Domain проверяются через Roslyn:
-    фактический тип должен быть стандартной read-only обёрткой, immutable- или
-    frozen-коллекцией .NET. Поддерживаются списки, словари, множества и защищённые
-    представления других коллекций. Приведение внутренней коллекции к интерфейсу
-    чтения не считается защитой; проверяются также ветви условных выражений.
-    Проверка охватывает public/internal/protected internal члены и явные
-    реализации интерфейсов, прямой возврат коллекции как `object`, кортежи,
-    вложенные коллекции и generic-обёртки, например `Task<ReadOnlyCollection<T>>`.
-    `null`, ветви с `throw` и стандартные преобразования в read-only представления
-    памяти разрешены; пользовательские преобразования защитой не считаются.
-    Произвольные методы, возвращающие только `IEnumerable` или `IReadOnly...`,
-    требуют явной защищённой обёртки. Для `yield return`, включая async-итераторы,
-    проверяется защита выдаваемых вложенных коллекций. Элементы-entity могут
-    менять состояние через доменные методы; неизменяемость VO и ID проверяется отдельно.
+21. `PDOMAIN005` — защита коллекций, выдаваемых наружу.
 
-22. `AggregateRoots_Should_NotContainOtherAggregateRoots_When_StateIsDeclared` —
-    поля aggregate root не должны содержать другой aggregate root напрямую,
-    через массив или через generic-коллекцию.
+22. `PDOMAIN006` — ссылки на другие aggregate root через ID.
 
 23. `ConcreteDomainClasses_Should_BeSealed_When_Declared` — каждый конкретный
     класс в сборках `.Domain`, включая aggregate root, entity, value object,
