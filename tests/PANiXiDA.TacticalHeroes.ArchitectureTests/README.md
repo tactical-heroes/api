@@ -76,13 +76,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Domain
 
-Правила с префиксом `PDOMAIN` проверяет анализатор NuGet-пакета
-`PANiXiDA.Core.Domain`. В исходниках API эти диагностики имеют уровень ошибки.
-
-15. `PDOMAIN001` — допустимые типы состояния aggregate root.
-
-16. `PDOMAIN002` — допустимые типы состояния entity.
-
 17. `DomainTypes_Should_HaveMatchingUnitTestFiles_When_DomainTypesAreDeclared` —
     каждый aggregate root, entity, value object, strongly typed ID и
     `Enumeration<>` должен иметь отдельный файл unit-тестов. Путь файла повторяет
@@ -93,14 +86,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     должен существовать тестовый метод с префиксом
     `<ИмяМетода>_Should_`. Для перегрузок требуется соответствующее количество
     тестовых методов.
-
-19. `PDOMAIN003` — инкапсуляция изменяемого состояния.
-
-20. `PDOMAIN004` — read-only типы публично объявленных коллекций.
-
-21. `PDOMAIN005` — защита коллекций, выдаваемых наружу.
-
-22. `PDOMAIN006` — ссылки на другие aggregate root через ID.
 
 23. `ConcreteDomainClasses_Should_BeSealed_When_Declared` — каждый конкретный
     класс в сборках `.Domain`, включая aggregate root, entity, value object,
