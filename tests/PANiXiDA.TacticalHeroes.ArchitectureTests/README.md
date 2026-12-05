@@ -108,11 +108,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `UserName` находится в `Users/ValueObjects`, а `ClaimType` для `UserClaim` —
     в `Users/Entities/UserClaims/ValueObjects`.
 
-27. `ValueObjects_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden`
-    — reflection проверяет приватное и другое непубличное состояние из зависимостей,
-    включая базовые классы и вложенные объекты, чьи члены могут отсутствовать
-    в reference assemblies.
-
 28. `Enumerations_Should_ResideInOwnerOrCommonEnumerationsDirectories_When_Declared` —
     каждый `Enumeration<>` должен находиться в папке и namespace `Enumerations`
     непосредственно под владеющим aggregate root или entity либо в
@@ -120,18 +115,10 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     в `Users/Enumerations`, а общий для файлов и папок `FileType` — в
     `Common/Enumerations`.
 
-29. `Enumerations_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden`
-    — проверяет непубличное состояние зависимостей экземпляров `Enumeration<>`,
-    включая приватные поля базовых классов и вложенное состояние.
-
 30. `DomainEvents_Should_ResideInEventsDirectories_When_Declared` — каждый
     domain event должен находиться в папке и namespace `Events` своей доменной
     области или владельца. Например, события `User` находятся в
     `Users/Events`.
-
-31. `DomainEvents_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden`
-    — проверяет непубличное состояние зависимостей доменного события,
-    включая приватные поля базовых классов и вложенное состояние.
 
 32. `DomainEvents_Should_ContainOnlyPrimitiveValues_When_Declared` — публичные
     свойства и поля экземпляра domain event, включая закрытые и унаследованные
@@ -156,10 +143,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     Например, `FileManager.Domain.Users.UserId` ссылается на пользователя Identity,
     не требуя локального `User`. Неиспользуемые strongly typed ID запрещены.
 
-35. `StronglyTypedIds_Should_ContainOnlyImmutableState_When_ReferencedMembersAreHidden`
-    — проверяет непубличное состояние зависимостей ID, включая приватные
-    поля базовых классов и вложенное состояние.
-
 36. `DomainTypes_Should_ContainOnlyImmutableStaticState_When_AuthoredMembersAreDeclared`
     — статические поля в написанном нами коде Domain должны быть `const` или
     `readonly` с рекурсивно неизменяемым содержимым. Проверяются также backing fields
@@ -170,10 +153,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 37. `Repositories_Should_ResideInDomainAbstractions_When_Declared` — интерфейс,
     наследующий `IRepository<,>`, должен находиться в Domain в папке и
     namespace `Abstractions`.
-
-39. `RepositoryMethods_Should_UseOnlyDomainTypes_When_InheritedFromCoreDomain`
-    — проверяет параметры и результаты методов, унаследованных из опубликованного
-    контракта `IRepository<,>`.
 
 40. `Repositories_Should_MatchPluralAggregateNames_When_Declared` — интерфейс,
     наследующий `IRepository<,>`, должен называться
@@ -645,10 +624,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      выделенной папке `Options/<Name>/`. Размещение валидатора относительно
      options-класса определяется правилом 132.
 
-136. `ValueObjectsAndEnumerations_Should_UseGetOnlyProperties_When_InheritedFromAnotherAssembly`
-     — свойства, унаследованные из другой сборки, должны иметь публичный getter
-     и не объявлять setter или init-accessor.
-
 137. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
@@ -761,13 +736,3 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      публичным свойством страницы внутри ответа.
      Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
      endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
-
-## Создание strongly typed ID
-
-154. `StronglyTypedIds_Should_AvoidReflectiveCreation_When_ConstructorArgumentsAreSupplied`
-     — вызовы `Activator.CreateInstance` с аргументами конструктора для strongly
-     typed ID запрещены, включая вызовы с массивом аргументов, известным только
-     в runtime.
-
-155. `ReflectiveIdCreation_Should_DetectCalls_When_ConstructorArgumentsAreSupplied`
-     — проверяет вызовы с аргументами конструктора, именованными аргументами и alias.
