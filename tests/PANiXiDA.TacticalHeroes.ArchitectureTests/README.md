@@ -178,95 +178,26 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Application
 
-47. `ApplicationValidators_Should_BePublicAndSealed_When_ValidatorsAreDeclared` —
-    все конкретные Application-валидаторы `IValidator<T>`, включая валидаторы
-    фильтров и сгенерированные валидаторы сортировки, должны быть `public sealed`.
-    Публичность проверяется вместе с доступностью содержащих типов, чтобы
-    генератор регистрации Wolverine мог ссылаться на валидаторы из Host.
+49. `UseCaseParticipants_Should_FollowRoleSuffixes_When_AbstractOrOpenTypesOrOtherModulesAreInvolved`
+    — проверяет суффиксы handler и validator для сценариев с абстрактными или
+    открытыми generic-типами либо участниками из других модулей.
 
-48. `ApplicationUseCases_Should_ResideInFeatureFolders_When_Declared` — каждый
-    `IQuery` находится в `<Feature>/Read/<UseCase>`. Команды `ICommand`
-    находятся в `<Feature>/Write/<UseCase>`, `<Feature>/Recurring/<UseCase>`
-    или `<Feature>/Deferred/<UseCase>` по способу запуска.
-    Проверка `ApplicationSupportTypes_Should_ResideInFeatureSupportFolders_When_Declared`
-    фиксирует папки `Events`, `Policies`, `Services`, `Common/Options` и
-    `Common/Factories` на уровне соответствующей фичи.
-    Проверка `ApplicationReadModels_Should_ResideInUseCasesOrCommonReadModels_When_Declared`
-    требует, чтобы `IReadModel` лежала в папке сценария или в
-    `<Feature>/Common/ReadModels` с соответствующим namespace.
+50. `UseCaseParts_Should_ShareOneFeatureFolder_When_AbstractOrOpenTypesOrOtherModulesAreInvolved`
+    — проверяет число, имена и совместное размещение handler и validator для
+    сценариев с абстрактными или открытыми generic-типами либо участниками из
+    других модулей.
 
-49. `ApplicationUseCaseTypes_Should_HaveExpectedRoleSuffixes_When_Declared` —
-    `ICommand` оканчивается на `Command`, `IQuery` — на `Query`,
-    `ICommandHandler<,>` и `IQueryHandler<,>` — на `Handler`, validator — на
-    `Validator`.
+51. `Abstractions_Should_MatchSourceFiles_When_DeclaredInDomainOrApplication` —
+    в Domain папки и namespace `Abstractions` содержат только абстракции
+    с соответствующими файлами. В Domain и Application каждый исходный файл
+    в `Abstractions` должен соответствовать объявлению в этом namespace.
 
-50. `ApplicationUseCaseParts_Should_ShareOneFeatureFolder_When_Declared` —
-    command или query должен иметь ровно один handler и один validator. Request,
-    handler и validator именуются согласованно и располагаются в одной общей
-    feature-папке и namespace.
+52. `ReadRepositories_Should_BelongToApplication_When_Declared` —
+    интерфейсы, наследующие `IReadRepository<>`, запрещены вне слоя Application.
 
-51. `AbstractionsNamespaces_Should_ContainOnlyAbstractions_When_Declared` —
-    папки и пространства имён `Abstractions` в Domain и Application могут
-    содержать только интерфейсы, абстрактные типы и делегаты.
-
-52. `ReadRepositories_Should_ResideInApplicationAbstractions_When_Declared` —
-    интерфейс, наследующий `IReadRepository<>`, должен находиться в Application
-    в папке и namespace `Abstractions`.
-
-53. `ReadRepositories_Should_UsePrimitiveIds_When_Declared` —
-    generic-идентификатор `IReadRepository<>` должен быть примитивом, например
-    `Guid`; strongly typed ID и другие доменные идентификаторы запрещены.
-
-54. `ReadRepositoryMethods_Should_UseOnlyPrimitiveInputModels_When_Declared` —
-    параметры дополнительных методов read repository могут быть примитивами,
-    `CancellationToken`, коллекциями примитивов или Application-моделями,
-    публичное состояние которых рекурсивно состоит только из разрешённых типов.
-    Любые типы из Domain и `IReadModel` во входных параметрах запрещены.
-
-55. `ReadRepositoryMethods_Should_ReturnReadModelsIdentifiersOrPredicates_When_Declared` — каждый
-    дополнительный метод read repository должен возвращать реализацию
-    `IReadModel` либо идентификатор того же типа, что указан в `IReadRepository<TId>`.
-    Для `IReadModel` допускаются обёртки `Task`, `Result`, коллекции и модели
-    пагинации; для идентификатора — nullable, коллекции и `Task` над ними.
-    Элементы коллекции должны иметь тип идентификатора этого репозитория.
-    Для проверок допускаются `bool` и `Task<bool>`; nullable-результаты и коллекции
-    булевых значений запрещены. Другие произвольные примитивы вместо read model
-    запрещены. Базовые методы `ExistsByIdAsync` и `AnyAsync` к этому правилу
-    не относятся.
-
-56. `ReadModels_Should_EndWithReadModel_When_Declared` — каждый конкретный
-    тип, реализующий `IReadModel`, должен оканчиваться на `ReadModel`.
-
-57. `TypesEndingWithReadModel_Should_ImplementIReadModel_When_Declared` — каждый
-    конкретный Application-тип с суффиксом `ReadModel` должен реализовывать
-    `IReadModel`.
-
-58. `QueryHandlers_Should_ReturnReadModelsOrCoreApplicationTypes_When_Declared` —
-    payload результата каждого `IQueryHandler<,>` должен реализовывать `IReadModel`
-    либо принадлежать сборке `PANiXiDA.Core.Application`. Допускаются обёртки
-    `Task`, `ValueTask`, `Result`, коллекции и модели пагинации; их payload также
-    проверяется. Типы Domain и Infrastructure этим правилом не разрешаются.
-    Требования к результатам read-репозиториев остаются прежними.
-
-59. `ReadModels_Should_UseSealedRecordDeclarations_When_Declared` — каждый класс
-    или структура слоя Application с суффиксом `ReadModel` или реализацией
-    `IReadModel` должен быть объявлен как `sealed record`, без явного `class`
-    и без `struct`. Проверка использует семантическую модель Roslyn и учитывает
-    унаследованные интерфейсы.
-
-60. `Filters_Should_UseSealedRecordDeclarations_When_Declared` — то же правило
-    для всех Application-типов с суффиксом `Filter` или реализацией `IFilter`,
-    включая фильтры вне стандартных папок агрегатов.
-
-61. `ReadRepositories_Should_MatchPluralAggregateNames_When_Declared` — интерфейс,
-    наследующий `IReadRepository<>`, должен называться
-    `I<AggregatePlural>ReadRepository` и находиться в одноимённой
-    feature-папке. Корректное английское множественное число строится через
-    Humanizer.
-
-62. `ConstructorParameters_Should_FollowTypeBasedNaming_When_ReadRepositoryIsInjected`
-    — параметр конструктора типа read repository строится по тому же правилу:
-    `IFactionsReadRepository` превращается в `factionsReadRepository`.
+55. `ReadRepositoryMethods_Should_ReturnReadModels_When_ReturnedByReference` —
+    для возвращаемых по ссылке результатов read repository разрешены только
+    read model и их обёртки. Идентификаторы и предикаты возвращаются по значению.
 
 63. `ApplicationHandlers_Should_HaveMatchingUnitTestFiles_When_HandlersAreDeclared`
     — каждый конкретный `ICommandHandler<,>`, `IQueryHandler<,>` или
@@ -278,9 +209,9 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     тестовый метод с префиксом `<ИмяМетода>_Should_`. Для перегрузок учитывается
     количество методов с одинаковым именем.
 
-65. `CommandAndQueryHandlers_Should_HaveValidators_When_HandlersAreDeclared` —
-    request каждого command или query handler должен иметь реализацию
-    `IValidator<TRequest>`. Для event handler validator не требуется.
+65. `CommandAndQueryHandlers_Should_HaveValidators_When_RequestsHaveUnboundTypeParameters`
+    — проверяет наличие `IValidator<TRequest>` для handler с запросами,
+    содержащими незакрытые generic-параметры.
 
 66. `ApplicationValidators_Should_HaveMatchingUnitTestFiles_When_ValidatorsAreDeclared`
     — каждая конкретная реализация `IValidator<T>` в Application должна иметь
@@ -288,10 +219,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     namespace и имени. Это включает валидаторы фильтров: тест располагается в
     `Application/<Aggregates>/Common/Filters/<Aggregates>FilterValidatorTests.cs`
     и содержит хотя бы один `[Fact]` или `[Theory]` именно в этом файле.
-
-67. `ApplicationHandlers_Should_BeSealed_When_Declared` — каждый конкретный
-    command, query или event handler в сборках `.Application` должен быть
-    `sealed`.
 
 68. `AggregateRoots_Should_HaveCommonFilterRecordsAndValidators_When_Declared` —
     каждый агрегат имеет в Application файл

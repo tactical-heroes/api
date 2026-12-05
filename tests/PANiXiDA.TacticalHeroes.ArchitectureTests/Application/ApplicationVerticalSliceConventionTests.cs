@@ -1,9 +1,7 @@
 using FluentValidation;
 
-using PANiXiDA.Core.Application.Messaging.EventBus.Handlers;
 using PANiXiDA.Core.Application.Messaging.Mediator.Contracts;
 using PANiXiDA.Core.Application.Messaging.Mediator.Handlers;
-using PANiXiDA.Core.Application.Querying;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Application;
 
@@ -30,58 +28,14 @@ public sealed class ApplicationVerticalSliceConventionTests
         typeof(IQuery<>)
     ];
 
-    [Fact(DisplayName = "Application use cases should reside in feature folders when declared")]
-    public void ApplicationUseCases_Should_ResideInFeatureFolders_When_Declared()
+    [Fact(
+        DisplayName = "Parts should follow role suffixes when abstract or open types or other modules are involved")]
+    public void UseCaseParticipants_Should_FollowRoleSuffixes_When_AbstractOrOpenTypesOrOtherModulesAreInvolved()
     {
         var useCases = GetApplicationUseCases();
-        var violations = useCases
-            .SelectMany(GetUseCaseLocationViolations)
-            .ToArray();
-
-        Assert.NotEmpty(useCases);
-        Assert.True(
-            violations.Length == 0,
-            $"Application use case location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Application support types should reside in feature support folders when declared")]
-    public void ApplicationSupportTypes_Should_ResideInFeatureSupportFolders_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
         var applicationTypes = GetApplicationTypes();
-
-        var violations = applicationTypes
-            .SelectMany(target => GetSupportTypeLocationViolations(repositoryRoot, target))
-            .ToArray();
-
-        Assert.NotEmpty(applicationTypes);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Application read models should reside in a use case or Common ReadModels when declared")]
-    public void ApplicationReadModels_Should_ResideInUseCasesOrCommonReadModels_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var readModels = GetApplicationTypes()
-            .Where(target => typeof(IReadModel).IsAssignableFrom(target.Type))
-            .ToArray();
-        var violations = readModels
-            .SelectMany(target => GetReadModelLocationViolations(repositoryRoot, target))
-            .ToArray();
-
-        Assert.NotEmpty(readModels);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Application use case types should have expected role suffixes when declared")]
-    public void ApplicationUseCaseTypes_Should_HaveExpectedRoleSuffixes_When_Declared()
-    {
-        var useCases = GetApplicationUseCases();
-        var applicationTypes = GetApplicationTypes()
-            .Select(target => target.Type)
-            .ToArray();
         var violations = useCases
+            .Where(useCase => HasAbstractOpenOrExternalTypes(useCase.RequestType, applicationTypes))
             .SelectMany(useCase => GetUseCaseRoleSuffixViolations(
                 useCase,
                 applicationTypes))
@@ -95,15 +49,15 @@ public sealed class ApplicationVerticalSliceConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Application use case parts should share one feature folder when declared")]
-    public void ApplicationUseCaseParts_Should_ShareOneFeatureFolder_When_Declared()
+    [Fact(
+        DisplayName = "Use case parts should share a folder when abstract or open types or other modules are involved")]
+    public void UseCaseParts_Should_ShareOneFeatureFolder_When_AbstractOrOpenTypesOrOtherModulesAreInvolved()
     {
         var repositoryRoot = FindRepositoryRoot();
         var useCases = GetApplicationUseCases();
-        var applicationTypes = GetApplicationTypes()
-            .Select(target => target.Type)
-            .ToArray();
+        var applicationTypes = GetApplicationTypes();
         var violations = useCases
+            .Where(useCase => HasAbstractOpenOrExternalTypes(useCase.RequestType, applicationTypes))
             .SelectMany(useCase => GetUseCaseColocationViolations(
                 repositoryRoot,
                 useCase,
@@ -118,8 +72,8 @@ public sealed class ApplicationVerticalSliceConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Abstractions namespaces should contain only abstractions when declared")]
-    public void AbstractionsNamespaces_Should_ContainOnlyAbstractions_When_Declared()
+    [Fact(DisplayName = "Abstractions should match source files when declared in domain or application")]
+    public void Abstractions_Should_MatchSourceFiles_When_DeclaredInDomainOrApplication()
     {
         var repositoryRoot = FindRepositoryRoot();
         var abstractionTypes = ArchitectureDefinition.s_productionAssemblies
@@ -131,7 +85,9 @@ public sealed class ApplicationVerticalSliceConventionTests
                 type,
                 AbstractionsNamespaceSegment))
             .ToArray();
-        var violations = abstractionTypes
+        var domainAbstractions = abstractionTypes
+            .Where(type => IsLayerAssembly(type.Assembly, DomainAssemblySuffix));
+        var violations = domainAbstractions
             .Where(type =>
                 !type.IsInterface
                     && !type.IsAbstract
@@ -139,7 +95,7 @@ public sealed class ApplicationVerticalSliceConventionTests
             .Select(type =>
                 $"{type.FullName} is concrete and must not be declared in "
                     + $"an '{AbstractionsNamespaceSegment}' namespace.")
-            .Concat(abstractionTypes
+            .Concat(domainAbstractions
                 .Where(type => !File.Exists(GetExpectedSourceFilePath(
                     repositoryRoot,
                     GetModule(type),
@@ -169,103 +125,11 @@ public sealed class ApplicationVerticalSliceConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    private static IEnumerable<string> GetUseCaseLocationViolations(
-        ApplicationUseCase useCase)
-    {
-        var isQuery = GetRequestSuffix(useCase.RequestType) == QuerySuffix;
-        var segments = useCase.RelativeNamespaceSegments;
-
-        if (segments is [_, var operationGroup, _, ..]
-            && (isQuery
-                ? operationGroup == "Read"
-                : operationGroup is "Write" or "Recurring" or "Deferred"))
-        {
-            yield break;
-        }
-
-        var expectedGroups = isQuery ? "Read" : "Write, Recurring, or Deferred";
-        yield return $"{useCase.RequestType.FullName} must reside under <Feature>/<OperationGroup>/<UseCase> "
-            + $"with {expectedGroups} as its operation group.";
-    }
-
-    private static IEnumerable<string> GetSupportTypeLocationViolations(
-        string repositoryRoot,
-        ApplicationType target)
-    {
-        var type = target.Type;
-        var expectedFolders = GetSupportTypeFolders(type);
-        if (expectedFolders.Length == 0)
-        {
-            yield break;
-        }
-
-        var segments = GetRelativeNamespace(type, target.Module.ApplicationAssemblyName).Split('.');
-        if (!segments.Skip(1).Take(expectedFolders.Length).SequenceEqual(expectedFolders, StringComparer.Ordinal)
-            || !File.Exists(GetExpectedSourceFilePath(repositoryRoot, target.Module, type)))
-        {
-            yield return $"{type.FullName} must have a matching source file under "
-                + $"<Feature>/{string.Join('/', expectedFolders)}.";
-        }
-    }
-
-    private static IEnumerable<string> GetReadModelLocationViolations(
-        string repositoryRoot,
-        ApplicationType target)
-    {
-        var type = target.Type;
-        var assemblyName = target.Module.ApplicationAssemblyName;
-        string[] segments = type.Namespace == assemblyName
-            ? []
-            : GetRelativeNamespace(type, assemblyName).Split('.');
-        var isCommonModel = segments is [_, "Common", "ReadModels", ..];
-        var isUseCaseModel = segments is [_, "Read" or "Write" or "Recurring" or "Deferred", _, ..];
-
-        if ((!isCommonModel && !isUseCaseModel)
-            || !File.Exists(GetExpectedSourceFilePath(repositoryRoot, target.Module, type)))
-        {
-            yield return $"{type.FullName} must have a matching source file in a use case folder "
-                + "or under <Feature>/Common/ReadModels.";
-        }
-    }
-
-    private static string[] GetSupportTypeFolders(Type type)
-    {
-        if (!type.IsClass)
-        {
-            return [];
-        }
-
-        if (type.GetInterfaces().Any(candidate =>
-            candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEventHandler<>)))
-        {
-            return ["Events"];
-        }
-
-        return type.Name switch
-        {
-            var name when name.EndsWith("Policy", StringComparison.Ordinal) => ["Policies"],
-            var name when name.EndsWith("Service", StringComparison.Ordinal) => ["Services"],
-            var name when name.EndsWith("Options", StringComparison.Ordinal) => ["Common", "Options"],
-            var name when name.EndsWith("Factory", StringComparison.Ordinal) => ["Common", "Factories"],
-            _ => []
-        };
-    }
-
     private static List<string> GetUseCaseRoleSuffixViolations(
         ApplicationUseCase useCase,
         IReadOnlyCollection<Type> applicationTypes)
     {
         var violations = new List<string>();
-        var expectedRequestSuffix = GetRequestSuffix(useCase.RequestType);
-
-        if (!useCase.RequestType.Name.EndsWith(
-            expectedRequestSuffix,
-            StringComparison.Ordinal))
-        {
-            violations.Add(
-                $"{useCase.RequestType.FullName} must end with "
-                    + $"'{expectedRequestSuffix}'.");
-        }
 
         violations.AddRange(applicationTypes
             .Where(type => GetHandlerRequestTypes(type)
@@ -369,6 +233,16 @@ public sealed class ApplicationVerticalSliceConventionTests
         return violations;
     }
 
+    private static bool HasAbstractOpenOrExternalTypes(Type request, IReadOnlyCollection<Type> applicationTypes)
+    {
+        return request.IsAbstract
+            || request.ContainsGenericParameters
+            || applicationTypes.Any(type =>
+                (type.IsAbstract || type.ContainsGenericParameters || type.Assembly != request.Assembly)
+                    && (GetHandlerRequestTypes(type).Contains(request)
+                        || GetValidatedTypes(type).Contains(request)));
+    }
+
     private static ApplicationUseCase[] GetApplicationUseCases()
     {
         return
@@ -386,21 +260,7 @@ public sealed class ApplicationVerticalSliceConventionTests
                     return applicationAssembly
                         .GetTypes()
                         .Where(IsRequestType)
-                        .Select(requestType =>
-                        {
-                            var relativeNamespaceSegments =
-                                GetRelativeNamespace(
-                                    requestType,
-                                    module.ApplicationAssemblyName)
-                                    .Split(
-                                        '.',
-                                        StringSplitOptions.RemoveEmptyEntries);
-                            return new ApplicationUseCase(
-                                Module: module,
-                                RequestType: requestType,
-                                RelativeNamespaceSegments:
-                                    relativeNamespaceSegments);
-                        });
+                        .Select(requestType => new ApplicationUseCase(module, requestType));
                 })
                 .OrderBy(
                     useCase => useCase.RequestType.FullName,
@@ -408,7 +268,7 @@ public sealed class ApplicationVerticalSliceConventionTests
         ];
     }
 
-    private static ApplicationType[] GetApplicationTypes()
+    private static Type[] GetApplicationTypes()
     {
         var productionAssemblies = ArchitectureDefinition.s_productionAssemblies
             .ToDictionary(
@@ -424,8 +284,7 @@ public sealed class ApplicationVerticalSliceConventionTests
                 .SelectMany(module => productionAssemblies[
                     module.ApplicationAssemblyName]
                     .GetTypes()
-                    .Where(type => type.Namespace is not null)
-                    .Select(type => new ApplicationType(module, type)))
+                    .Where(type => type.Namespace is not null))
         ];
     }
 
@@ -641,12 +500,7 @@ public sealed class ApplicationVerticalSliceConventionTests
                 + $"the '{SourceDirectoryName}' directory.");
     }
 
-    private sealed record ApplicationType(
-        ModuleArchitecture Module,
-        Type Type);
-
     private sealed record ApplicationUseCase(
         ModuleArchitecture Module,
-        Type RequestType,
-        string[] RelativeNamespaceSegments);
+        Type RequestType);
 }

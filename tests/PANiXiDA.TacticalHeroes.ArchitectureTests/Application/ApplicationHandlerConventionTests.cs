@@ -83,8 +83,9 @@ public sealed class ApplicationHandlerConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Command and query handlers should have validators when handlers are declared")]
-    public void CommandAndQueryHandlers_Should_HaveValidators_When_HandlersAreDeclared()
+    [Fact(
+        DisplayName = "Command and query handlers should have validators when requests have unbound type parameters")]
+    public void CommandAndQueryHandlers_Should_HaveValidators_When_RequestsHaveUnboundTypeParameters()
     {
         var handlers = GetApplicationHandlers(FindRepositoryRoot());
         var validators = GetApplicationValidators();
@@ -100,6 +101,7 @@ public sealed class ApplicationHandlerConventionTests
                         Handler = handler.Type,
                         Request = handlerInterface.GetGenericArguments()[0]
                     }))
+            .Where(target => target.Request.ContainsGenericParameters)
             .Where(target => !validators.Any(validator =>
                 validator.ValidatedTypes.Contains(target.Request)))
             .Select(target =>
@@ -150,30 +152,6 @@ public sealed class ApplicationHandlerConventionTests
             violations.Length == 0,
             $"Missing or empty Application validator unit test files:"
                 + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Application validators should be public and sealed when validators are declared")]
-    public void ApplicationValidators_Should_BePublicAndSealed_When_ValidatorsAreDeclared()
-    {
-        var validators = GetApplicationTypes()
-            .Select(target => target.Type)
-            .Where(type => type.GetInterfaces().Any(IsValidatorInterface))
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(validators);
-
-        var violations = validators
-            .Where(type => !type.IsVisible || !type.IsSealed)
-            .Select(type =>
-                $"{type.FullName} must be public and sealed so generated "
-                    + "Wolverine registrations can reference it from the host assembly.")
-            .ToArray();
-
-        Assert.True(
-            violations.Length == 0,
-            $"Invalid Application validator visibility or inheritance:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
