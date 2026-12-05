@@ -3,14 +3,15 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.Common;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
-using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetList;
 
@@ -22,6 +23,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         IFoldersReadRepository
 {
     private readonly DatabaseFacade _database = dbContext.Database;
+    private readonly IQueryable<FileReadDbModel> _files = dbContext.Set<FileReadDbModel>().AsNoTracking();
 
     public Task<PaginationResult<FolderListItemReadModel>> GetPageAsync(
         FoldersFilter filter,
@@ -62,6 +64,37 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 paginationParameters: paginationParameters,
                 sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
                 cancellationToken: cancellationToken);
+    }
+
+    public async Task<PaginationResult<FolderContentItemReadModel>> GetRootContentsPageAsync(
+        RootFolderContentsFilter filter,
+        PaginationParameters paginationParameters,
+        SortingParameters sortingParameters,
+        CancellationToken cancellationToken)
+    {
+        var personal = FileType.Personal.Name;
+        var avatar = FileType.Avatar.Name;
+        var ownerId = filter.UserId;
+        var includePersonal = filter.IncludePersonal;
+        var folders = Query.Where(folder => folder.ParentId == null)
+            .Where(folder =>
+                (includePersonal && folder.AllowedFileType == personal && (ownerId == null || folder.UserId == ownerId))
+                    || (filter.IncludeAvatars && folder.AllowedFileType == avatar));
+        var files = _files.Where(file => file.FolderId == null)
+            .Where(file =>
+                (includePersonal && file.Type == personal && (ownerId == null || file.UserId == ownerId))
+                    || (filter.IncludeAvatars && file.Type == avatar));
+
+        var query = FolderContentItemReadModelMapper.ProjectTo(folders, files);
+        var sorted = FolderContentItemReadModelSorting.ApplySorting(
+            query, FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters));
+        var totalCount = await query.LongCountAsync(cancellationToken);
+        var items = await ApplyPagination(sorted, paginationParameters).ToListAsync(cancellationToken);
+        return PaginationResult<FolderContentItemReadModel>.Create(
+            items: items,
+            pageNumber: paginationParameters.PageNumber,
+            pageSize: paginationParameters.PageSize,
+            totalCount: totalCount);
     }
 
     public Task<FolderDetailsReadModel?> GetDetailsByIdAsync(Guid id, CancellationToken cancellationToken)

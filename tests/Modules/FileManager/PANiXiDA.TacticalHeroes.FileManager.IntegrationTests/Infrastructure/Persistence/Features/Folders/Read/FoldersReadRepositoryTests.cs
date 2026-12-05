@@ -3,7 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -648,6 +648,35 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         item.ContentType.ShouldBeNull();
         denied.TotalCount.ShouldBe(0);
         denied.Items.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "Root contents page should include loose files when no folders exist")]
+    public async Task GetRootContentsPageAsync_Should_IncludeLooseFiles_When_NoFoldersExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = UserId.Create(Guid.NewGuid()).Value;
+        var file = File.Create(name: FileName.Create("Root.txt").Value, type: FileType.Personal, userId: user).Value;
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+            db.Add(file);
+            await db.SaveChangesAsync(ct);
+        }
+        await using var readScope = Fixture.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+        var filter = new RootFolderContentsFilter(IncludePersonal: true, IncludeAvatars: false, UserId: user.Value);
+
+        var page = await repository.GetRootContentsPageAsync(
+            filter: filter,
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        page.TotalCount.ShouldBe(1);
+        var item = page.Items.ShouldHaveSingleItem();
+        item.Id.ShouldBe(file.Id.Value);
+        item.UserId.ShouldBe(user.Value);
+        item.IsFolder.ShouldBeFalse();
     }
 
     private static Folder CreateFolder()
