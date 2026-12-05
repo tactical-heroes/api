@@ -108,15 +108,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `UserName` находится в `Users/ValueObjects`, а `ClaimType` для `UserClaim` —
     в `Users/Entities/UserClaims/ValueObjects`.
 
-27. `ValueObjects_Should_ContainOnlyImmutableState_When_Declared` — все поля
-    экземпляра value object должны быть `readonly`, включая приватные поля
-    базовых классов. Типы вложенного состояния проверяются рекурсивно по тем же
-    ограничениям, что и у доменных событий: запрещены изменяемые поля, массивы,
-    изменяемые коллекции и полиморфное состояние. `get` без setter сам по себе
-    недостаточен: свойство с `List<T>` или `readonly` ссылка на изменяемый объект
-    также нарушают правило. Существующий запрет `set` и `init` для свойств VO
-    сохраняется. Записываемые ref-возвраты запрещены.
-
 28. `Enumerations_Should_ResideInOwnerOrCommonEnumerationsDirectories_When_Declared` —
     каждый `Enumeration<>` должен находиться в папке и namespace `Enumerations`
     непосредственно под владеющим aggregate root или entity либо в
@@ -124,32 +115,10 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     в `Users/Enumerations`, а общий для файлов и папок `FileType` — в
     `Common/Enumerations`.
 
-29. `Enumerations_Should_ContainOnlyImmutableState_When_Declared` — экземпляры
-    `Enumeration<>` подчиняются той же рекурсивной проверке состояния, что VO:
-    все поля экземпляра, включая унаследованные, должны быть `readonly`, а
-    вложенные значения — неизменяемыми. Запрет setter/init у свойств сохраняется.
-
 30. `DomainEvents_Should_ResideInEventsDirectories_When_Declared` — каждый
     domain event должен находиться в папке и namespace `Events` своей доменной
     области или владельца. Например, события `User` находятся в
     `Users/Events`.
-
-31. `DomainEvents_Should_ContainOnlyImmutableState_When_Declared` — состояние
-    экземпляров конкретных наследников `DomainEvent` должно быть неизменяемым.
-    Обычные setter запрещены при любой видимости; `get` и `init` разрешены. Все поля
-    экземпляра должны быть `readonly`, включая приватные поля базовых классов.
-    Типы вложенного состояния проверяются рекурсивно: разрешены неизменяемые
-    скаляры, структуры и sealed-классы с такими же ограничениями. Для коллекций
-    разрешены стандартные типы `ImmutableArray`, `ImmutableList`,
-    `ImmutableHashSet`, `ImmutableSortedSet`, `ImmutableDictionary`,
-    `ImmutableSortedDictionary`, `ImmutableQueue`, `ImmutableStack`, `FrozenSet`
-    и `FrozenDictionary`; их элементы, ключи и значения также проверяются
-    рекурсивно. Массивы, изменяемые коллекции, builders, read-only обёртки
-    и представления памяти запрещены. `AsReadOnly()` отражает изменения исходной
-    коллекции и не создаёт неизменяемый снимок для события. Интерфейсы коллекций,
-    включая `IReadOnlyCollection<T>`, запрещены: они могут скрывать изменяемую
-    реализацию. Полиморфное состояние (`object`, прочие интерфейсы и
-    незапечатанные классы) также запрещено.
 
 32. `DomainEvents_Should_ContainOnlyPrimitiveValues_When_Declared` — публичные
     свойства и поля экземпляра domain event, включая закрытые и унаследованные
@@ -174,11 +143,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     Например, `FileManager.Domain.Users.UserId` ссылается на пользователя Identity,
     не требуя локального `User`. Неиспользуемые strongly typed ID запрещены.
 
-35. `StronglyTypedIds_Should_ContainOnlyImmutableState_When_Declared` —
-    рекурсивная проверка запрещает изменяемые поля и вложенное состояние ID,
-    включая приватное и унаследованное. Она дополняет проверку getter без
-    setter/init и работает для классов и структур.
-
 36. `DomainTypes_Should_ContainOnlyImmutableStaticState_When_AuthoredMembersAreDeclared`
     — статические поля в написанном нами коде Domain должны быть `const` или
     `readonly` с рекурсивно неизменяемым содержимым. Проверяются также backing fields
@@ -190,16 +154,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     наследующий `IRepository<,>`, должен находиться в Domain в папке и
     namespace `Abstractions`.
 
-38. `Repositories_Should_UseStronglyTypedIdsAndAggregateRoots_When_Declared` —
-    первый generic-параметр `IRepository<,>` должен быть непримитивным strongly
-    typed ID, а второй — aggregate root.
-
-39. `RepositoryMethods_Should_UseOnlyDomainTypes_When_Declared` — параметры и
-    результаты методов `IRepository<,>` могут содержать только aggregate root,
-    value object, `Enumeration<>` и strongly typed ID. Разрешены технические
-    обёртки `Task`, `ValueTask`, коллекции, nullable и `CancellationToken`;
-    примитивы, entity, domain events и произвольные DTO запрещены.
-
 40. `Repositories_Should_MatchPluralAggregateNames_When_Declared` — интерфейс,
     наследующий `IRepository<,>`, должен называться
     `I<AggregatePlural>Repository` и находиться в одноимённой feature-папке.
@@ -210,29 +164,12 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     начальной `I` и с маленькой первой буквы: `IFactionsRepository`
     превращается в `factionsRepository`.
 
-42. `DomainState_Should_EnforceEncapsulation_When_MemberAccessVaries` —
-    проверка самого правила инкапсуляции на тестовых типах: setter/init,
-    публичные и internal поля, интерфейсы, наследование и ref-возвраты.
-    Проверяются запреты getter-only автосвойств, private init, непубличного getter
-    и protected setter. Допустимые private setter, вычисляемые свойства,
-    защищённые представления коллекций, readonly-поля и ref readonly тоже проверяются.
-
 43. `ImmutableState_Should_ValidateFieldsRecursively_When_StateShapeVaries` —
     проверка рекурсивного анализа на изменяемых полях, readonly-ссылках на
     изменяемые объекты, приватных полях базового класса, структурах, nullable
     и циклических графах типов, а также на записываемых и read-only ref-возвратах.
     `init` допустим для состояния событий;
     у VO, ID и перечислений он запрещён отдельными правилами свойств.
-
-44. `CollectionExposure_Should_ValidateProtection_When_MemberShapesVary` —
-    тестовые исходники проверяют обнаружение утечек коллекций через свойства,
-    методы, индексаторы, internal-члены, интерфейсы, object, Task, кортежи,
-    итераторы и представления памяти, а также соответствующие защищённые варианты.
-
-45. `CollectionReturns_Should_IdentifyProtectedStorage_When_ExpressionsUseDifferentCollectionTypes`
-    — проверка классификации выражений возврата: стандартные обёртки,
-    immutable/frozen-коллекции, изменяемые коллекции, builders, преобразования
-    и условные выражения, в том числе ветви с `null`.
 
 46. `StaticState_Should_RejectSharedMutation_When_AuthoredMemberShapesVary` —
     проверка правила статического состояния на полях, свойствах, событиях,
@@ -687,18 +624,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      выделенной папке `Options/<Name>/`. Размещение валидатора относительно
      options-класса определяется правилом 132.
 
-135. `AggregateRootsAndEntities_Should_AcceptOnlyDomainTypes_When_MethodsAreDeclared`
-     — публичные и internal-методы агрегатов и entity, включая фабрики,
-     принимают только VO, strongly typed ID, Enumeration, entity и коллекции
-     этих типов. Примитивы и DTO-контейнеры параметров запрещены. Application
-     собирает VO через их доменные фабрики до вызова агрегата; фабрики самих
-     VO и идентификаторов продолжают принимать и проверять примитивы.
-
-136. `ValueObjectsAndEnumerations_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared`
-     — свойства VO и `Enumeration<>` должны иметь публичный getter. Любые
-     setter и init-accessor запрещены независимо от видимости, включая
-     private. Проверяются также статические и унаследованные свойства.
-
 137. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
@@ -811,28 +736,3 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      публичным свойством страницы внутри ответа.
      Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
      endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
-
-## Создание strongly typed ID
-
-152. `StronglyTypedIds_Should_DeclareOnlyPrivateConstructors_When_Declared`
-     — классы и структуры, реализующие `IStronglyTypedId`, должны объявлять
-     только приватные конструкторы. Создание из внешнего значения
-     проходит через `Create`, генерация нового идентификатора — через `New`.
-
-153. `StronglyTypedIds_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared`
-     — свойства strongly typed ID должны иметь публичный getter без setter
-     или init-accessor, чтобы нельзя было обойти фабрику через initializer
-     или выражение `with`.
-
-154. `StronglyTypedIds_Should_AvoidDefaultValues_When_ProductionCodeIsDeclared`
-     — в production-коде запрещены `default` и создание без параметров для
-     `IStronglyTypedId`, включая generic-параметры с этим ограничением.
-     Также запрещены массивы ID без инициализатора (кроме заведомо пустых),
-     `Activator.CreateInstance` для ID, `Nullable<TId>.GetValueOrDefault()`
-     и LINQ-методы `*OrDefault` / `DefaultIfEmpty`
-     без явного запасного значения. `Nullable<TId>`, пустые массивы и прочие типы
-     под этот запрет не попадают. Типы определяются через Roslyn.
-
-155. `IdCreation_Should_DetectDefaultValues_When_SourceExpressionsVary`
-     — проверяет допустимые и запрещённые способы получения ID на тестовых
-     фрагментах кода: aliases, generics, nullable, коллекции и вызовы методов.

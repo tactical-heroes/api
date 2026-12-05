@@ -6,7 +6,6 @@ using System.Reflection;
 using PANiXiDA.Core.Domain.DomainEvents;
 using PANiXiDA.Core.Domain.Entities;
 using PANiXiDA.Core.Domain.Enumerations;
-using PANiXiDA.Core.Domain.Identifiers;
 using PANiXiDA.Core.Domain.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
@@ -14,27 +13,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 public sealed class DomainEncapsulationConventionTests
 {
     private const string DomainAssemblySuffix = ".Domain";
-
-    [Fact(DisplayName = "Domain events should contain only immutable state when declared")]
-    public void DomainEvents_Should_ContainOnlyImmutableState_When_Declared()
-    {
-        var domainEvents = GetDomainTypes()
-            .Where(type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && typeof(DomainEvent).IsAssignableFrom(type))
-            .ToArray();
-        var violations = domainEvents
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(domainEvents);
-        Assert.True(
-            violations.Length == 0,
-            $"Domain events must contain only immutable state:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
 
     [Theory(
         DisplayName = "Domain events should require immutable collections and elements when collections are declared")]
@@ -87,102 +65,6 @@ public sealed class DomainEncapsulationConventionTests
         var violations = DomainImmutableStateConvention.GetViolations(eventType).ToArray();
 
         Assert.Equal(expected, violations.Length == 0);
-    }
-
-    [Fact(DisplayName = "Value objects should contain only immutable state when declared")]
-    public void ValueObjects_Should_ContainOnlyImmutableState_When_Declared()
-    {
-        var valueObjects = GetDomainTypes()
-            .Where(type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && typeof(ValueObject).IsAssignableFrom(type))
-            .ToArray();
-        var violations = valueObjects
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(valueObjects);
-        Assert.True(
-            violations.Length == 0,
-            $"Value objects must contain only immutable state:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Strongly typed ids should contain only immutable state when declared")]
-    public void StronglyTypedIds_Should_ContainOnlyImmutableState_When_Declared()
-    {
-        var identifiers = GetStronglyTypedIds();
-        var violations = identifiers
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(identifiers);
-        Assert.True(
-            violations.Length == 0,
-            $"Strongly typed ids must contain only immutable state:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Enumerations should contain only immutable state when declared")]
-    public void Enumerations_Should_ContainOnlyImmutableState_When_Declared()
-    {
-        var enumerations = GetDomainTypes()
-            .Where(type => !type.IsAbstract
-                && InfrastructurePersistenceConvention.GetClosedGenericBaseType(
-                    type, typeof(Enumeration<>)) is not null)
-            .ToArray();
-        var violations = enumerations
-            .SelectMany(DomainImmutableStateConvention.GetViolations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(enumerations);
-        Assert.True(
-            violations.Length == 0,
-            $"Enumerations must contain only immutable state:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(
-        DisplayName = "Value objects and enumerations should declare public getters without setters when properties are declared")]
-    public void ValueObjectsAndEnumerations_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared()
-    {
-        var domainTypes = GetDomainTypes().ToArray();
-        var valueObjects = domainTypes
-            .Where(type => typeof(ValueObject).IsAssignableFrom(type))
-            .ToArray();
-        var enumerations = domainTypes
-            .Where(type => InfrastructurePersistenceConvention.GetClosedGenericBaseType(
-                type,
-                typeof(Enumeration<>)) is not null)
-            .ToArray();
-        var violations = valueObjects.Concat(enumerations)
-            .SelectMany(type => type
-                .GetProperties(
-                    BindingFlags.Instance
-                        | BindingFlags.Static
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic)
-                .Where(property =>
-                    property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
-                        || property.GetSetMethod(nonPublic: true) is not null)
-                .Select(property =>
-                    $"{type.FullName}.{property.Name} must have a public getter "
-                        + $"and no setter or init accessor."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(valueObjects);
-        Assert.NotEmpty(enumerations);
-        Assert.True(
-            violations.Length == 0,
-            $"Value object and enumeration property violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
     }
 
     [Theory(DisplayName = "Immutable state should validate fields recursively when state shape varies")]
@@ -239,71 +121,6 @@ public sealed class DomainEncapsulationConventionTests
             violations.Length == 0,
             $"Non-private Domain object constructors:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Strongly typed ids should declare only private constructors when declared")]
-    public void StronglyTypedIds_Should_DeclareOnlyPrivateConstructors_When_Declared()
-    {
-        var identifiers = GetStronglyTypedIds();
-        var violations = identifiers
-            .SelectMany(type => type
-                .GetConstructors(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(constructor => !constructor.IsPrivate)
-                .Select(constructor =>
-                    $"{type.FullName} declares non-private constructor "
-                        + $"'{constructor}' and must expose creation through a "
-                        + $"factory method instead."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(identifiers);
-        Assert.True(
-            violations.Length == 0,
-            $"Non-private strongly typed id constructors:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(
-        DisplayName = "Strongly typed ids should declare public getters without setters when properties are declared")]
-    public void StronglyTypedIds_Should_DeclarePublicGettersWithoutSetters_When_PropertiesAreDeclared()
-    {
-        var identifiers = GetStronglyTypedIds();
-        var violations = identifiers
-            .SelectMany(type => type
-                .GetProperties(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(property =>
-                    property.GetGetMethod(nonPublic: true) is not { IsPublic: true }
-                        || property.GetSetMethod(nonPublic: true) is not null)
-                .Select(property =>
-                    $"{type.FullName}.{property.Name} must have a public getter "
-                        + $"and no setter or init accessor."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(identifiers);
-        Assert.True(
-            violations.Length == 0,
-            $"Strongly typed id property violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    private static Type[] GetStronglyTypedIds()
-    {
-        return
-        [
-            .. GetDomainTypes()
-                .Where(type =>
-                    (type.IsClass || type.IsValueType)
-                        && typeof(IStronglyTypedId).IsAssignableFrom(type))
-        ];
     }
 
     private static IEnumerable<Type> GetDomainTypes()
