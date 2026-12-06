@@ -79,9 +79,14 @@ internal static class DomainSourceDeclarations
 
     internal static bool HasAuthoredLocation(ISymbol symbol, SyntaxTree tree, CancellationToken cancellationToken)
     {
-        return symbol.Locations.Any(location => location.SourceTree == tree
-                && tree.GetLineVisibility(location.SourceSpan.Start, cancellationToken) != LineVisibility.Hidden)
-            && !HasGeneratedAttribute(symbol);
+        if (HasGeneratedAttribute(symbol))
+        {
+            return false;
+        }
+
+        return symbol.Locations.Any(location =>
+            location.SourceTree == tree
+                && tree.GetLineVisibility(location.SourceSpan.Start, cancellationToken) != LineVisibility.Hidden);
     }
 
     private static bool HasGeneratedAttribute(ISymbol symbol)

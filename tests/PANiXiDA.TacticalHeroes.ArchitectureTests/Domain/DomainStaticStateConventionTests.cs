@@ -3,7 +3,6 @@ using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-using PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions;
 using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
@@ -64,7 +63,8 @@ public sealed class DomainStaticStateConventionTests
                 VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax } variable =>
                     semanticModel.GetDeclaredSymbol(variable, cancellationToken),
                 PropertyDeclarationSyntax property => semanticModel.GetDeclaredSymbol(property, cancellationToken),
-                EventDeclarationSyntax eventDeclaration => semanticModel.GetDeclaredSymbol(eventDeclaration, cancellationToken),
+                EventDeclarationSyntax eventDeclaration =>
+                    semanticModel.GetDeclaredSymbol(eventDeclaration, cancellationToken),
                 MethodDeclarationSyntax method => semanticModel.GetDeclaredSymbol(method, cancellationToken),
                 _ => null
             };
