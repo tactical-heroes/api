@@ -16,16 +16,22 @@ public sealed class TypeSealingConventionTests
         typeof(IRepository<,>)
     ];
 
-    [Fact(DisplayName = "Concrete domain classes should be sealed when declared")]
-    public void ConcreteDomainClasses_Should_BeSealed_When_Declared()
+    [Fact(DisplayName = "Concrete domain classes should be sealed when analyzed only by reflection")]
+    public async Task ConcreteDomainClasses_Should_BeSealed_When_AnalyzedOnlyByReflection()
     {
         var domainClasses = GetTypesFromAssemblies(
             DomainAssemblySuffix,
             type => type is { IsClass: true, IsAbstract: false });
 
-        AssertTypesAreSealed(
-            domainClasses,
-            "Concrete domain classes");
+        var typesWithoutAuthoredDeclarations =
+            await DomainSourceDeclarations.GetTypesWithoutAuthoredDeclarationsAsync(domainClasses);
+        var violations = typesWithoutAuthoredDeclarations
+            .Where(type => !type.IsSealed)
+            .Select(type => $"{type.FullName} must be sealed.")
+            .ToArray();
+
+        Assert.NotEmpty(domainClasses);
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
     [Fact(DisplayName = "Repository implementations should be sealed when declared")]
