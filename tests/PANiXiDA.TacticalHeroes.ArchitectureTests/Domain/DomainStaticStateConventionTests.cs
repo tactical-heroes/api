@@ -20,6 +20,7 @@ public sealed class DomainStaticStateConventionTests
         var members = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetStaticMembersAsync);
 
         Assert.NotEmpty(members);
+        var violations = new List<string>();
         foreach (var member in members)
         {
             var reflectedMembers = member.Assembly.GetType(member.TypeName)?.GetMember(member.Name, StaticMemberFlags);
@@ -29,9 +30,13 @@ public sealed class DomainStaticStateConventionTests
 
             if (member.RequiresStateCheck)
             {
-                Assert.Empty(reflectedMembers.SelectMany(GetStateViolations));
+                violations.AddRange(reflectedMembers.SelectMany(GetStateViolations));
             }
         }
+
+        Assert.True(
+            violations.Count == 0,
+            string.Join(Environment.NewLine, violations.Distinct().Order(StringComparer.Ordinal)));
     }
 
     private static async Task<StaticMember[]> GetStaticMembersAsync(string repositoryRoot, Document document)
