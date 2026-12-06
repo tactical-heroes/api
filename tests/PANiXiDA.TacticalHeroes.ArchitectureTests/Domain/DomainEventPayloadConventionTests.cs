@@ -12,8 +12,8 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 
 public sealed class DomainEventPayloadConventionTests
 {
-    [Fact(DisplayName = "Domain events should contain only primitive values when declared")]
-    public void DomainEvents_Should_ContainOnlyPrimitiveValues_When_Declared()
+    [Fact(DisplayName = "Domain events should contain only primitive values when analyzed only by reflection")]
+    public async Task DomainEvents_Should_ContainOnlyPrimitiveValues_When_AnalyzedOnlyByReflection()
     {
         var domainEvents = ArchitectureDefinition.s_productionAssemblies
             .Where(assembly => assembly.GetName().Name?.EndsWith(".Domain", StringComparison.Ordinal) == true)
@@ -21,7 +21,9 @@ public sealed class DomainEventPayloadConventionTests
             .Where(type => type is { IsClass: true, IsAbstract: false }
                 && typeof(DomainEvent).IsAssignableFrom(type))
             .ToArray();
-        var violations = domainEvents
+        var typesWithoutAuthoredDeclarations =
+            await DomainSourceDeclarations.GetTypesWithoutAuthoredDeclarationsAsync(domainEvents);
+        var violations = typesWithoutAuthoredDeclarations
             .SelectMany(DomainEventPayloadConvention.GetViolations)
             .Distinct()
             .Order(StringComparer.Ordinal)

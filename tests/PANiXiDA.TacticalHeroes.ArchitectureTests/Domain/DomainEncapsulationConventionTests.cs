@@ -89,8 +89,8 @@ public sealed class DomainEncapsulationConventionTests
         Assert.Equal(expected, violations.Length == 0);
     }
 
-    [Fact(DisplayName = "Domain objects should declare only private constructors when created through factories")]
-    public void DomainObjects_Should_DeclareOnlyPrivateConstructors_When_CreatedThroughFactories()
+    [Fact(DisplayName = "Domain objects should declare only private constructors when analyzed only by reflection")]
+    public async Task DomainObjects_Should_DeclareOnlyPrivateConstructors_When_AnalyzedOnlyByReflection()
     {
         var domainObjects = GetDomainTypes()
             .Where(type =>
@@ -101,7 +101,9 @@ public sealed class DomainEncapsulationConventionTests
                             type,
                             typeof(Enumeration<>)) is not null))
             .ToArray();
-        var violations = domainObjects
+        var typesWithoutAuthoredDeclarations =
+            await DomainSourceDeclarations.GetTypesWithoutAuthoredDeclarationsAsync(domainObjects);
+        var violations = typesWithoutAuthoredDeclarations
             .SelectMany(type => type
                 .GetConstructors(
                     BindingFlags.Instance

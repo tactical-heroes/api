@@ -1,9 +1,9 @@
 using System.Reflection;
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
+using PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions;
 using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
@@ -15,92 +15,37 @@ public sealed class DomainStaticStateConventionTests
         | BindingFlags.NonPublic
         | BindingFlags.DeclaredOnly;
 
-    [Fact(DisplayName = "Domain types should contain only immutable static state when authored members are declared")]
-    public async Task DomainTypes_Should_ContainOnlyImmutableStaticState_When_AuthoredMembersAreDeclared()
+    [Fact(DisplayName = "Domain static members should satisfy the remaining reflection checks when declared in source")]
+    public async Task DomainStaticMembers_Should_SatisfyReflectionChecks_When_DeclaredInSource()
     {
-        var results = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetStaticStateResultsAsync);
-        var violations = results.SelectMany(result => result.Violations)
-            .Distinct()
-            .Order(StringComparer.Ordinal)
-            .ToArray();
+        var members = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetStaticMembersAsync);
 
-        Assert.NotEmpty(results);
-        Assert.True(
-            violations.Length == 0,
-            $"Domain static state must be immutable:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
+        Assert.NotEmpty(members);
+        foreach (var member in members)
+        {
+            var reflectedMembers = member.Assembly.GetType(member.TypeName)?.GetMember(member.Name, StaticMemberFlags);
+            Assert.True(
+                reflectedMembers is { Length: > 0 },
+                $"{member.Assembly.GetName().Name}: {member.TypeName}.{member.Name} must exist in the assembly.");
+
+            if (member.RequiresStateCheck)
+            {
+                Assert.Empty(reflectedMembers.SelectMany(GetStateViolations));
+            }
+        }
     }
 
-    [Theory(DisplayName = "Static state should reject shared mutation when authored member shapes vary")]
-    [InlineData("public static int Value = 1;", false)]
-    [InlineData("private static int Value = 1;", false)]
-    [InlineData("internal static int Value = 1;", false)]
-    [InlineData("public static readonly List<int> Values = [1];", false)]
-    [InlineData("public static readonly ReadOnlyCollection<int> Values = new List<int>().AsReadOnly();", false)]
-    [InlineData("public static readonly MutableElement Value = new();", false)]
-    [InlineData("public static readonly ImmutableArray<MutableElement> Values = [];", false)]
-    [InlineData("public static int Value { get; private set; }", false)]
-    [InlineData("public static List<int> Values { get; } = [];", false)]
-    [InlineData("public static event Action Changed;", false)]
-    [InlineData("public static event Action Changed { add { } remove { } }", false)]
-    [InlineData("public static int Value { get => 1; set { } }", false)]
-    [InlineData("public static ref int Value => ref (new int[1])[0];", false)]
-    [InlineData("private static class Cache { internal static readonly List<int> Values = []; }", false)]
-    [InlineData("public const int Value = 1;", true)]
-    [InlineData("public static readonly int Value = 1;", true)]
-    [InlineData("public static readonly ImmutableElement Value = new(1);", true)]
-    [InlineData("public static readonly ImmutableArray<ImmutableElement> Values = [];", true)]
-    [InlineData("public static int Value { get; } = 1;", true)]
-    [InlineData("public static ImmutableArray<int> Values { get; } = [];", true)]
-    [InlineData("public static int Value => 1;", true)]
-    [InlineData("public static ref readonly int Value => ref (new int[1])[0];", true)]
-    [InlineData("public static MutableElement Create() => new();", true)]
-    [InlineData("private static class Defaults { internal const int Value = 1; }", true)]
-    public void StaticState_Should_RejectSharedMutation_When_AuthoredMemberShapesVary(string members, bool expected)
+    private static async Task<StaticMember[]> GetStaticMembersAsync(string repositoryRoot, Document document)
     {
-        var source = $$"""
-                       using System;
-                       using System.Collections.Generic;
-                       using System.Collections.Immutable;
-                       using System.Collections.ObjectModel;
-
-                       public sealed class Sample { {{members}} }
-                       public sealed record ImmutableElement(int Value);
-                       public sealed class MutableElement { public int Value { get; set; } }
-                       """;
-        var cancellationToken = TestContext.Current.CancellationToken;
-        var tree = CSharpSyntaxTree.ParseText(source, cancellationToken: cancellationToken);
-        var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")!)
-            .Split(Path.PathSeparator)
-            .Select(path => MetadataReference.CreateFromFile(path));
-        var compilation = CSharpCompilation.Create(
-            assemblyName: $"StaticStateProbe_{Guid.NewGuid():N}",
-            syntaxTrees: [tree],
-            references: references,
-            options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        using var stream = new MemoryStream();
-        var emission = compilation.Emit(stream, cancellationToken: cancellationToken);
-        Assert.True(emission.Success, string.Join(Environment.NewLine, emission.Diagnostics));
-        var assembly = Assembly.Load(stream.ToArray());
-        var membersToCheck = GetAuthoredStaticMembers(
-            tree.GetRoot(cancellationToken),
-            compilation.GetSemanticModel(tree));
-
-        var results = membersToCheck.Select(member => CheckMember(assembly, member)).ToArray();
-
-        Assert.NotEmpty(results);
-        Assert.Equal(expected, results.All(result => result.Violations.Length == 0));
-    }
-
-    private static async Task<StaticStateResult[]> GetStaticStateResultsAsync(string repositoryRoot, Document document)
-    {
-        if (!document.Project.Name.EndsWith(".Domain", StringComparison.Ordinal))
+        if (document.Project.AssemblyName is not { } assemblyName
+            || !assemblyName.EndsWith(".Domain", StringComparison.Ordinal))
         {
             return [];
         }
 
-        var root = await document.GetSyntaxRootAsync();
-        var semanticModel = await document.GetSemanticModelAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var root = await document.GetSyntaxRootAsync(cancellationToken);
+        var semanticModel = await document.GetSemanticModelAsync(cancellationToken);
 
         if (root is null || semanticModel is null)
         {
@@ -108,22 +53,19 @@ public sealed class DomainStaticStateConventionTests
         }
 
         var assembly = ArchitectureDefinition.s_productionAssemblies.Single(candidate =>
-            candidate.GetName().Name == document.Project.AssemblyName);
+            candidate.GetName().Name == assemblyName);
+        var generatedDocument = DomainSourceDeclarations.IsGeneratedDocument(document, root);
+        var members = new List<StaticMember>();
 
-        return [.. GetAuthoredStaticMembers(root, semanticModel).Select(member => CheckMember(assembly, member))];
-    }
-
-    private static IEnumerable<StaticMember> GetAuthoredStaticMembers(SyntaxNode root, SemanticModel semanticModel)
-    {
         foreach (var node in root.DescendantNodes())
         {
             var symbol = node switch
             {
                 VariableDeclaratorSyntax { Parent.Parent: BaseFieldDeclarationSyntax } variable =>
-                    semanticModel.GetDeclaredSymbol(variable),
-                PropertyDeclarationSyntax property => semanticModel.GetDeclaredSymbol(property),
-                EventDeclarationSyntax eventDeclaration => semanticModel.GetDeclaredSymbol(eventDeclaration),
-                MethodDeclarationSyntax method => semanticModel.GetDeclaredSymbol(method),
+                    semanticModel.GetDeclaredSymbol(variable, cancellationToken),
+                PropertyDeclarationSyntax property => semanticModel.GetDeclaredSymbol(property, cancellationToken),
+                EventDeclarationSyntax eventDeclaration => semanticModel.GetDeclaredSymbol(eventDeclaration, cancellationToken),
+                MethodDeclarationSyntax method => semanticModel.GetDeclaredSymbol(method, cancellationToken),
                 _ => null
             };
 
@@ -132,39 +74,26 @@ public sealed class DomainStaticStateConventionTests
                 continue;
             }
 
-            var typeName = GetMetadataName(owner);
-            yield return new StaticMember(typeName, symbol.MetadataName);
+            var typeName = DomainSourceDeclarations.GetMetadataName(owner);
+            var requiresStateCheck = generatedDocument
+                || !DomainSourceDeclarations.HasAuthoredLocation(symbol, root.SyntaxTree, cancellationToken)
+                || !await DomainSourceDeclarations.HasAuthoredDeclarationAsync(assemblyName, owner);
+            members.Add(new StaticMember(assembly, typeName, symbol.MetadataName, requiresStateCheck));
 
             if (symbol is IPropertySymbol)
             {
                 foreach (var field in owner.GetMembers().OfType<IFieldSymbol>().Where(field =>
                     SymbolEqualityComparer.Default.Equals(field.AssociatedSymbol, symbol)))
                 {
-                    yield return new StaticMember(typeName, field.MetadataName);
+                    members.Add(new StaticMember(assembly, typeName, field.MetadataName, requiresStateCheck));
                 }
             }
         }
+
+        return [.. members];
     }
 
-    private static string GetMetadataName(INamedTypeSymbol type)
-    {
-        var prefix = type.ContainingType is { } owner
-            ? GetMetadataName(owner) + "+"
-            : type.ContainingNamespace.IsGlobalNamespace ? string.Empty : type.ContainingNamespace + ".";
-
-        return prefix + type.MetadataName;
-    }
-
-    private static StaticStateResult CheckMember(Assembly assembly, StaticMember member)
-    {
-        var type = assembly.GetType(member.TypeName, throwOnError: true)!;
-        var reflectedMembers = type.GetMember(member.Name, StaticMemberFlags);
-        Assert.NotEmpty(reflectedMembers);
-
-        return new StaticStateResult([.. reflectedMembers.SelectMany(GetViolations)]);
-    }
-
-    private static IEnumerable<string> GetViolations(MemberInfo member)
+    private static IEnumerable<string> GetStateViolations(MemberInfo member)
     {
         var name = $"{member.DeclaringType?.FullName}.{member.Name}";
 
@@ -196,7 +125,5 @@ public sealed class DomainStaticStateConventionTests
         }
     }
 
-    private sealed record StaticMember(string TypeName, string Name);
-
-    private sealed record StaticStateResult(string[] Violations);
+    private sealed record StaticMember(Assembly Assembly, string TypeName, string Name, bool RequiresStateCheck);
 }
