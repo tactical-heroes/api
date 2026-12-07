@@ -25,4 +25,9 @@
         <Using Include="PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions" />
         <Using Include="Xunit" />
     </ItemGroup>
+
+    <Target Name="VerifyDomainArtifacts" AfterTargets="Build" Condition="'$(CI)' == 'true' and '$(DesignTimeBuild)' != 'true'">
+        <Exec WorkingDirectory="$(TargetDir)"
+              Command="dotnet test --test-modules &quot;$(TargetFileName)&quot; -- --explicit only --filter-method &quot;*.DomainStaticMembers_Should_ExistInAssembly_When_DeclaredInSource&quot; --minimum-expected-tests 1" />
+    </Target>
 </Project>

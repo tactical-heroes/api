@@ -10,6 +10,21 @@ Presentation, а также единый формат тестов.
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
 
+## Проверка собранных артефактов
+
+В CI цель MSBuild `VerifyDomainArtifacts` запускается после сборки проекта
+архитектурных тестов. Она сверяет объявления статических членов и backing fields
+auto-property с фактическими DLL модулей `.Domain` в выходном каталоге сборки.
+Ожидаемый непустой список строится из исходных документов в `src` вне каталогов
+`bin`, `obj`, `Generated` и `Migrations`. Сверка учитывает имя сборки,
+metadata name типа и имя члена.
+
+Локальный запуск после Release-сборки:
+
+```powershell
+dotnet msbuild tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj -t:VerifyDomainArtifacts -p:Configuration=Release -p:CI=true
+```
+
 ## Границы слоёв и модулей
 
 1. `ContractsLayer_Should_NotDependOnModuleLayersOrHost_When_Validated` — типы
@@ -87,10 +102,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `<ИмяМетода>_Should_`. Для перегрузок требуется соответствующее количество
     тестовых методов.
 
-23. `ConcreteDomainClasses_Should_BeSealed_When_AnalyzedOnlyByReflection` —
-    конкретные классы вне анализа исходников, включая сгенерированные,
-    должны быть `sealed`. Дополнительно проверяется наличие конкретных классов.
-
 24. `AggregateRoots_Should_HaveSingularNamesAndPluralDirectories_When_Declared`
     — имя типа aggregate root должно быть в единственном числе, а его namespace
     и физическая папка — во множественном. Например, aggregate root `User`
@@ -120,10 +131,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     области или владельца. Например, события `User` находятся в
     `Users/Events`.
 
-32. `DomainEvents_Should_ContainOnlyPrimitiveValues_When_AnalyzedOnlyByReflection` —
-    события вне анализа исходников должны иметь только скалярный payload.
-    Проверяются публичные свойства и все поля, включая закрытые и унаследованные.
-
 33. `DomainEvents_Should_RequireImmutableCollectionsAndElements_When_CollectionsAreDeclared`
     проверяет допустимые и недопустимые варианты коллекций на тестовых событиях,
     включая вложенные коллекции и изменяемые элементы, ключи и значения.
@@ -140,11 +147,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     свойством aggregate root или entity текущего модуля, в том числе nullable.
     Например, `FileManager.Domain.Users.UserId` ссылается на пользователя Identity,
     не требуя локального `User`. Неиспользуемые strongly typed ID запрещены.
-
-36. `DomainStaticMembers_Should_SatisfyReflectionChecks_When_DeclaredInSource` —
-    для статических членов, включая backing fields auto-property, проверяется
-    наличие в сборке. Для исходников вне анализа также проверяется неизменяемость
-    статического состояния.
 
 37. `Repositories_Should_ResideInDomainAbstractions_When_Declared` — интерфейс,
     наследующий `IRepository<,>`, должен находиться в Domain в папке и
@@ -464,10 +466,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      пустой строкой, и assertion в последней секции.
 
 ## Дополнительные архитектурные гарантии
-
-118. `DomainObjects_Should_DeclareOnlyPrivateConstructors_When_AnalyzedOnlyByReflection`
-     — у конкретных `IEntity`, `ValueObject` и `Enumeration<>` вне анализа
-     исходников проверяются private конструкторы.
 
 119. `InfrastructureImplementations_Should_BeRegisteredForDomainOrApplicationAbstractions_When_Declared`
      — каждая реализация абстракции Domain или Application из Infrastructure
