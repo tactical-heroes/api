@@ -10,21 +10,6 @@ Presentation, а также единый формат тестов.
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
 
-## Проверка собранных артефактов
-
-В CI цель MSBuild `VerifyDomainArtifacts` запускается после сборки проекта
-архитектурных тестов. Она сверяет объявления статических членов и backing fields
-auto-property с фактическими DLL модулей `.Domain` в выходном каталоге сборки.
-Ожидаемый непустой список строится из исходных документов в `src` вне каталогов
-`bin`, `obj`, `Generated` и `Migrations`. Сверка учитывает имя сборки,
-metadata name типа и имя члена.
-
-Локальный запуск после Release-сборки:
-
-```powershell
-dotnet msbuild tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj -t:VerifyDomainArtifacts -p:Configuration=Release -p:CI=true
-```
-
 ## Границы слоёв и модулей
 
 1. `ContractsLayer_Should_NotDependOnModuleLayersOrHost_When_Validated` — типы
