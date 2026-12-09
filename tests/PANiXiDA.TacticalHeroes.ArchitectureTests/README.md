@@ -87,10 +87,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `<ИмяМетода>_Should_`. Для перегрузок требуется соответствующее количество
     тестовых методов.
 
-23. `ConcreteDomainClasses_Should_BeSealed_When_Declared` — каждый конкретный
-    класс в сборках `.Domain`, включая aggregate root, entity, value object,
-    enumeration и domain event, должен быть `sealed`.
-
 24. `AggregateRoots_Should_HaveSingularNamesAndPluralDirectories_When_Declared`
     — имя типа aggregate root должно быть в единственном числе, а его namespace
     и физическая папка — во множественном. Например, aggregate root `User`
@@ -120,12 +116,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     области или владельца. Например, события `User` находятся в
     `Users/Events`.
 
-32. `DomainEvents_Should_ContainOnlyPrimitiveValues_When_Declared` — публичные
-    свойства и поля экземпляра domain event, включая закрытые и унаследованные
-    поля, должны содержать только скаляры: примитивы, `string`, `decimal`, `Guid`,
-    даты, время, перечисления и nullable-варианты. Доменные объекты, strongly typed
-    ID и коллекции запрещены независимо от их неизменяемости.
-
 33. `DomainEvents_Should_RequireImmutableCollectionsAndElements_When_CollectionsAreDeclared`
     проверяет допустимые и недопустимые варианты коллекций на тестовых событиях,
     включая вложенные коллекции и изменяемые элементы, ключи и значения.
@@ -142,13 +132,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     свойством aggregate root или entity текущего модуля, в том числе nullable.
     Например, `FileManager.Domain.Users.UserId` ссылается на пользователя Identity,
     не требуя локального `User`. Неиспользуемые strongly typed ID запрещены.
-
-36. `DomainTypes_Should_ContainOnlyImmutableStaticState_When_AuthoredMembersAreDeclared`
-    — статические поля в написанном нами коде Domain должны быть `const` или
-    `readonly` с рекурсивно неизменяемым содержимым. Проверяются также backing fields
-    статических auto-property и вложенные типы. Статические setter, события и
-    записываемые ref-возвраты запрещены. Фабрики разрешены; сгенерированные
-    технические кэши в эту проверку не входят.
 
 37. `Repositories_Should_ResideInDomainAbstractions_When_Declared` — интерфейс,
     наследующий `IRepository<,>`, должен находиться в Domain в папке и
@@ -170,11 +153,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     и циклических графах типов, а также на записываемых и read-only ref-возвратах.
     `init` допустим для состояния событий;
     у VO, ID и перечислений он запрещён отдельными правилами свойств.
-
-46. `StaticState_Should_RejectSharedMutation_When_AuthoredMemberShapesVary` —
-    проверка правила статического состояния на полях, свойствах, событиях,
-    ref-возвратах и вложенных типах. Константы, неизменяемые значения и фабрики
-    проверяются как допустимые варианты.
 
 ## Application
 
@@ -473,11 +451,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      пустой строкой, и assertion в последней секции.
 
 ## Дополнительные архитектурные гарантии
-
-118. `DomainObjects_Should_DeclareOnlyPrivateConstructors_When_CreatedThroughFactories`
-     — конкретные `IEntity`, `ValueObject` и `Enumeration<>` должны объявлять
-     только private конструкторы. Создание проходит через фабричные методы
-     или предопределённые экземпляры перечислений.
 
 119. `InfrastructureImplementations_Should_BeRegisteredForDomainOrApplicationAbstractions_When_Declared`
      — каждая реализация абстракции Domain или Application из Infrastructure

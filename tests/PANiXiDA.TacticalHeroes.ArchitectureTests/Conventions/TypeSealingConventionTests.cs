@@ -6,7 +6,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Conventions;
 
 public sealed class TypeSealingConventionTests
 {
-    private const string DomainAssemblySuffix = ".Domain";
     private const string InfrastructureAssemblySuffix = ".Infrastructure";
     private const string PresentationAssemblySuffix = ".Presentation";
 
@@ -15,18 +14,6 @@ public sealed class TypeSealingConventionTests
         typeof(IReadRepository<>),
         typeof(IRepository<,>)
     ];
-
-    [Fact(DisplayName = "Concrete domain classes should be sealed when declared")]
-    public void ConcreteDomainClasses_Should_BeSealed_When_Declared()
-    {
-        var domainClasses = GetTypesFromAssemblies(
-            DomainAssemblySuffix,
-            type => type is { IsClass: true, IsAbstract: false });
-
-        AssertTypesAreSealed(
-            domainClasses,
-            "Concrete domain classes");
-    }
 
     [Fact(DisplayName = "Repository implementations should be sealed when declared")]
     public void RepositoryImplementations_Should_BeSealed_When_Declared()

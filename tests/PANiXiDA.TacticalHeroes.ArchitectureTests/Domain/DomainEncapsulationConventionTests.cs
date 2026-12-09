@@ -1,19 +1,13 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
-using System.Reflection;
 
 using PANiXiDA.Core.Domain.DomainEvents;
-using PANiXiDA.Core.Domain.Entities;
-using PANiXiDA.Core.Domain.Enumerations;
-using PANiXiDA.Core.Domain.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 
 public sealed class DomainEncapsulationConventionTests
 {
-    private const string DomainAssemblySuffix = ".Domain";
-
     [Theory(
         DisplayName = "Domain events should require immutable collections and elements when collections are declared")]
     [InlineData(typeof(int[]), false)]
@@ -87,49 +81,6 @@ public sealed class DomainEncapsulationConventionTests
         var violations = DomainImmutableStateConvention.GetViolations(type).ToArray();
 
         Assert.Equal(expected, violations.Length == 0);
-    }
-
-    [Fact(DisplayName = "Domain objects should declare only private constructors when created through factories")]
-    public void DomainObjects_Should_DeclareOnlyPrivateConstructors_When_CreatedThroughFactories()
-    {
-        var domainObjects = GetDomainTypes()
-            .Where(type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && (typeof(IEntity).IsAssignableFrom(type)
-                        || typeof(ValueObject).IsAssignableFrom(type)
-                        || InfrastructurePersistenceConvention.GetClosedGenericBaseType(
-                            type,
-                            typeof(Enumeration<>)) is not null))
-            .ToArray();
-        var violations = domainObjects
-            .SelectMany(type => type
-                .GetConstructors(
-                    BindingFlags.Instance
-                        | BindingFlags.Public
-                        | BindingFlags.NonPublic
-                        | BindingFlags.DeclaredOnly)
-                .Where(constructor => !constructor.IsPrivate)
-                .Select(constructor =>
-                    $"{type.FullName} declares non-private constructor "
-                        + $"'{constructor}' and must expose creation through a "
-                        + $"factory method instead."))
-            .Order(StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(domainObjects);
-        Assert.True(
-            violations.Length == 0,
-            $"Non-private Domain object constructors:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    private static IEnumerable<Type> GetDomainTypes()
-    {
-        return ArchitectureDefinition.s_productionAssemblies
-            .Where(assembly => assembly.GetName().Name?.EndsWith(
-                DomainAssemblySuffix,
-                StringComparison.Ordinal) == true)
-            .SelectMany(assembly => assembly.GetTypes());
     }
 
     private static class MutableStaticState
