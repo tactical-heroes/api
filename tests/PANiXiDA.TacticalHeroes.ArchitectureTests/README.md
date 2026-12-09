@@ -92,30 +92,6 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     и физическая папка — во множественном. Например, aggregate root `User`
     размещается в `Users/User.cs`, а `Faction` — в `Factions/Faction.cs`.
 
-25. `Entities_Should_HaveSingularNamesAndPluralDirectories_When_Declared` — имя
-    типа entity должно быть в единственном числе. Entity размещается под своим
-    aggregate root или родительской entity по пути
-    `Entities/<EntityName во множественном числе>/<EntityName>.cs`. Например,
-    `UserClaim` размещается в `Users/Entities/UserClaims/UserClaim.cs`.
-
-26. `ValueObjects_Should_ResideInOwnerValueObjectsDirectories_When_Declared` —
-    каждый value object должен находиться в папке и namespace `ValueObjects`
-    непосредственно под владеющим aggregate root или entity. Например,
-    `UserName` находится в `Users/ValueObjects`, а `ClaimType` для `UserClaim` —
-    в `Users/Entities/UserClaims/ValueObjects`.
-
-28. `Enumerations_Should_ResideInOwnerOrCommonEnumerationsDirectories_When_Declared` —
-    каждый `Enumeration<>` должен находиться в папке и namespace `Enumerations`
-    непосредственно под владеющим aggregate root или entity либо в
-    `Common/Enumerations` своего Domain-модуля. Например, `UserStatus` находится
-    в `Users/Enumerations`, а общий для файлов и папок `FileType` — в
-    `Common/Enumerations`.
-
-30. `DomainEvents_Should_ResideInEventsDirectories_When_Declared` — каждый
-    domain event должен находиться в папке и namespace `Events` своей доменной
-    области или владельца. Например, события `User` находятся в
-    `Users/Events`.
-
 33. `DomainEvents_Should_RequireImmutableCollectionsAndElements_When_CollectionsAreDeclared`
     проверяет допустимые и недопустимые варианты коллекций на тестовых событиях,
     включая вложенные коллекции и изменяемые элементы, ключи и значения.
