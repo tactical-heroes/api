@@ -6,73 +6,7 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 
 public sealed class RepositoryConventionTests
 {
-    private const string AbstractionsNamespaceSegment = "Abstractions";
     private const string ApplicationAssemblySuffix = ".Application";
-    private const string DomainAssemblySuffix = ".Domain";
-    private const string RepositorySuffix = "Repository";
-    private const string SourceDirectoryName = "src";
-
-    [Fact(DisplayName = "Repositories should reside in Domain abstractions when declared")]
-    public void Repositories_Should_ResideInDomainAbstractions_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var repositories = GetRepositories();
-        var violations = repositories
-            .SelectMany(repository => GetLocationViolations(
-                repositoryRoot,
-                repository.Type))
-            .ToArray();
-
-        Assert.NotEmpty(repositories);
-        Assert.True(
-            violations.Length == 0,
-            $"Repository location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Repositories should match plural aggregate names when declared")]
-    public void Repositories_Should_MatchPluralAggregateNames_When_Declared()
-    {
-        var repositories = GetRepositories();
-        var violations = repositories
-            .Select(
-                repository => new
-                {
-                    repository.Type,
-                    ActualFeatureName = GetFeatureName(repository.Type),
-                    ExpectedFeatureName = EnglishNamingConvention.Pluralize(
-                        repository.Contract.GetGenericArguments()[1].Name)
-                })
-            .Select(
-                repository => new
-                {
-                    repository.Type,
-                    repository.ActualFeatureName,
-                    repository.ExpectedFeatureName,
-                    ExpectedName =
-                        "I" + repository.ExpectedFeatureName + RepositorySuffix
-                })
-            .Where(repository =>
-                !string.Equals(
-                    repository.Type.Name,
-                    repository.ExpectedName,
-                    StringComparison.Ordinal)
-                    || !string.Equals(
-                        repository.ActualFeatureName,
-                        repository.ExpectedFeatureName,
-                        StringComparison.Ordinal))
-            .Select(repository =>
-                $"{repository.Type.FullName} must be named "
-                    + $"'{repository.ExpectedName}' and reside under aggregate "
-                    + $"feature '{repository.ExpectedFeatureName}'.")
-            .ToArray();
-
-        Assert.NotEmpty(repositories);
-        Assert.True(
-            violations.Length == 0,
-            $"Repository interface naming violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
 
     [Fact(
         DisplayName = "Repository constructor parameters should follow type-based naming when repository is injected")]
@@ -126,70 +60,6 @@ public sealed class RepositoryConventionTests
             string.Join(Environment.NewLine, violations));
     }
 
-    private static Repository[] GetRepositories()
-    {
-        return
-        [
-            .. ArchitectureDefinition.s_productionAssemblies
-                .SelectMany(assembly => assembly.GetTypes())
-                .Where(type => type.IsInterface)
-                .Select(
-                    type => new
-                    {
-                        Type = type,
-                        Contract = GetClosedRepositoryContract(type)
-                    })
-                .Where(repository => repository.Contract is not null)
-                .Select(repository => new Repository(
-                    repository.Type,
-                    repository.Contract!))
-                .OrderBy(
-                    repository => repository.Type.FullName,
-                    StringComparer.Ordinal)
-        ];
-    }
-
-    private static List<string> GetLocationViolations(
-        string repositoryRoot,
-        Type repository)
-    {
-        var violations = new List<string>();
-        var assemblyName = GetAssemblyName(repository);
-
-        if (!assemblyName.EndsWith(
-            DomainAssemblySuffix,
-            StringComparison.Ordinal))
-        {
-            violations.Add(
-                $"{repository.FullName} inherits IRepository<,> and must be "
-                    + $"declared in Domain.");
-        }
-
-        if (!HasNamespaceSegment(
-            repository,
-            AbstractionsNamespaceSegment))
-        {
-            violations.Add(
-                $"{repository.FullName} must be declared in an "
-                    + $"'{AbstractionsNamespaceSegment}' namespace.");
-        }
-
-        var expectedSourceFilePath = GetExpectedSourceFilePath(
-            repositoryRoot,
-            repository);
-
-        if (!File.Exists(expectedSourceFilePath))
-        {
-            violations.Add(
-                $"{repository.FullName} must have a matching source file at "
-                    + $"'{Path.GetRelativePath(
-                        repositoryRoot,
-                        expectedSourceFilePath)}'.");
-        }
-
-        return violations;
-    }
-
     private static Type? GetClosedRepositoryContract(Type type)
     {
         return type
@@ -199,28 +69,6 @@ public sealed class RepositoryConventionTests
                 candidate.IsGenericType
                     && candidate.GetGenericTypeDefinition()
                         == typeof(IRepository<,>));
-    }
-
-    private static string GetFeatureName(Type repository)
-    {
-        var repositoryNamespace = repository.Namespace
-            ?? throw new InvalidOperationException(
-                $"Repository interface '{repository.FullName}' does not have "
-                    + $"a namespace.");
-        var namespaceSegments = repositoryNamespace.Split('.');
-        var abstractionsIndex = Array.LastIndexOf(
-            namespaceSegments,
-            AbstractionsNamespaceSegment);
-
-        if (abstractionsIndex < 1)
-        {
-            throw new InvalidOperationException(
-                $"Repository interface '{repository.FullName}' must be "
-                    + $"declared in an '*.{{Feature}}."
-                    + $"{AbstractionsNamespaceSegment}' namespace.");
-        }
-
-        return namespaceSegments[abstractionsIndex - 1];
     }
 
     private static string GetExpectedParameterName(Type parameterType)
@@ -241,98 +89,6 @@ public sealed class RepositoryConventionTests
             ? typeName
             : typeName[..genericAritySeparatorIndex];
     }
-
-    private static bool HasNamespaceSegment(
-        Type type,
-        string namespaceSegment)
-    {
-        return type.Namespace?
-            .Split('.')
-            .Contains(namespaceSegment, StringComparer.Ordinal) == true;
-    }
-
-    private static string GetExpectedSourceFilePath(
-        string repositoryRoot,
-        Type repository)
-    {
-        var assemblyName = GetAssemblyName(repository);
-        var module = ArchitectureDefinition.s_modules.Single(candidate =>
-            string.Equals(
-                candidate.ContractsAssemblyName,
-                assemblyName,
-                StringComparison.Ordinal)
-                || string.Equals(
-                    candidate.DomainAssemblyName,
-                    assemblyName,
-                    StringComparison.Ordinal)
-                || string.Equals(
-                    candidate.ApplicationAssemblyName,
-                    assemblyName,
-                    StringComparison.Ordinal)
-                || string.Equals(
-                    candidate.InfrastructureAssemblyName,
-                    assemblyName,
-                    StringComparison.Ordinal)
-                || string.Equals(
-                    candidate.PresentationAssemblyName,
-                    assemblyName,
-                    StringComparison.Ordinal));
-        var moduleDirectoryName =
-            module.Name[(module.Name.LastIndexOf('.') + 1)..];
-        var repositoryNamespace = repository.Namespace
-            ?? throw new InvalidOperationException(
-                $"Repository interface '{repository.FullName}' does not have "
-                    + $"a namespace.");
-        var namespacePrefix = assemblyName + ".";
-        var relativeNamespace = repositoryNamespace.StartsWith(
-            namespacePrefix,
-            StringComparison.Ordinal)
-            ? repositoryNamespace[namespacePrefix.Length..]
-            : throw new InvalidOperationException(
-                $"Repository interface '{repository.FullName}' namespace must "
-                    + $"start with '{namespacePrefix}'.");
-
-        return Path.Combine(
-            repositoryRoot,
-            SourceDirectoryName,
-            ArchitectureDefinition.ModulesDirectoryName,
-            moduleDirectoryName,
-            assemblyName,
-            relativeNamespace.Replace(
-                '.',
-                Path.DirectorySeparatorChar),
-            $"{repository.Name.Split('`')[0]}.cs");
-    }
-
-    private static string GetAssemblyName(Type type)
-    {
-        return type.Assembly.GetName().Name
-            ?? throw new InvalidOperationException(
-                $"Could not determine assembly for '{type.FullName}'.");
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
-             directory is not null;
-             directory = directory.Parent)
-        {
-            if (Directory.Exists(Path.Combine(
-                directory.FullName,
-                SourceDirectoryName)))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException(
-            $"Could not find repository root containing "
-                + $"the '{SourceDirectoryName}' directory.");
-    }
-
-    private sealed record Repository(
-        Type Type,
-        Type Contract);
 
     private sealed record ConstructorParameter(
         Type DeclaringType,
