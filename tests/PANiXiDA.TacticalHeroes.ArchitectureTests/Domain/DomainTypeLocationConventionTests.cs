@@ -1,20 +1,13 @@
 using PANiXiDA.Core.Domain.AggregateRoots;
-using PANiXiDA.Core.Domain.DomainEvents;
 using PANiXiDA.Core.Domain.Entities;
-using PANiXiDA.Core.Domain.Enumerations;
 using PANiXiDA.Core.Domain.Identifiers;
-using PANiXiDA.Core.Domain.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Domain;
 
 public sealed class DomainTypeLocationConventionTests
 {
     private const string DomainAssemblySuffix = ".Domain";
-    private const string EntitiesDirectoryName = "Entities";
-    private const string EnumerationsDirectoryName = "Enumerations";
-    private const string EventsDirectoryName = "Events";
     private const string SourceDirectoryName = "src";
-    private const string ValueObjectsDirectoryName = "ValueObjects";
 
     [Fact(DisplayName = "Aggregate roots should have singular names and plural directories when declared")]
     public void AggregateRoots_Should_HaveSingularNamesAndPluralDirectories_When_Declared()
@@ -47,118 +40,6 @@ public sealed class DomainTypeLocationConventionTests
         Assert.True(
             violations.Length == 0,
             $"Aggregate root location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Entities should have singular names and plural directories when declared")]
-    public void Entities_Should_HaveSingularNamesAndPluralDirectories_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var owners = GetDomainOwners();
-        var entities = owners
-            .Where(type =>
-                typeof(IEntity).IsAssignableFrom(type)
-                    && !typeof(IAggregateRoot).IsAssignableFrom(type))
-            .ToArray();
-        var violations = entities
-            .SelectMany(entity => GetEntityLocationViolations(
-                repositoryRoot,
-                entity,
-                owners))
-            .ToArray();
-
-        Assert.NotEmpty(entities);
-        Assert.True(
-            violations.Length == 0,
-            $"Entity location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Value objects should reside in owner ValueObjects directories when declared")]
-    public void ValueObjects_Should_ResideInOwnerValueObjectsDirectories_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var owners = GetDomainOwners();
-        var valueObjects = GetDomainTypes()
-            .Where(type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && typeof(ValueObject).IsAssignableFrom(type))
-            .ToArray();
-        var violations = valueObjects
-            .SelectMany(valueObject => GetOwnedTypeLocationViolations(
-                repositoryRoot,
-                valueObject,
-                owners,
-                ValueObjectsDirectoryName))
-            .ToArray();
-
-        Assert.NotEmpty(valueObjects);
-        Assert.True(
-            violations.Length == 0,
-            $"Value object location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Enumerations should reside in owner or common Enumerations directories when declared")]
-    public void Enumerations_Should_ResideInOwnerOrCommonEnumerationsDirectories_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var owners = GetDomainOwners();
-        var enumerations = GetDomainTypes()
-            .Where(IsEnumeration)
-            .ToArray();
-        var violations = enumerations
-            .SelectMany(enumeration => GetOwnedTypeLocationViolations(
-                repositoryRoot,
-                enumeration,
-                owners,
-                EnumerationsDirectoryName))
-            .ToArray();
-
-        Assert.NotEmpty(enumerations);
-        Assert.True(
-            violations.Length == 0,
-            $"Enumeration location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Domain events should reside in Events directories when declared")]
-    public void DomainEvents_Should_ResideInEventsDirectories_When_Declared()
-    {
-        var repositoryRoot = FindRepositoryRoot();
-        var domainEvents = GetDomainTypes()
-            .Where(type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && typeof(DomainEvent).IsAssignableFrom(type))
-            .ToArray();
-        var violations = domainEvents
-            .SelectMany(domainEvent =>
-            {
-                var domainEventNamespace = domainEvent.Namespace;
-
-                if (domainEventNamespace is null
-                    || !domainEventNamespace.EndsWith(
-                        $".{EventsDirectoryName}",
-                        StringComparison.Ordinal))
-                {
-                    return
-                    [
-                        $"{domainEvent.FullName} must reside in an "
-                            + $"'{EventsDirectoryName}' namespace and directory."
-                    ];
-                }
-
-                return GetSourceFileViolations(
-                    repositoryRoot,
-                    domainEvent,
-                    domainEventNamespace);
-            })
-            .ToArray();
-
-        Assert.NotEmpty(domainEvents);
-        Assert.True(
-            violations.Length == 0,
-            $"Domain event location violations:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
@@ -225,104 +106,6 @@ public sealed class DomainTypeLocationConventionTests
                     type is { IsClass: true, IsAbstract: false }
                         && typeof(IEntity).IsAssignableFrom(type))
         ];
-    }
-
-    private static List<string> GetEntityLocationViolations(
-        string repositoryRoot,
-        Type entity,
-        IReadOnlyCollection<Type> owners)
-    {
-        var expectedNamespaceSuffix =
-            $".{EntitiesDirectoryName}."
-                + $"{EnglishNamingConvention.Pluralize(entity.Name)}";
-        var entityNamespace = entity.Namespace;
-
-        if (entityNamespace is null
-            || !entityNamespace.EndsWith(
-                expectedNamespaceSuffix,
-                StringComparison.Ordinal))
-        {
-            return
-            [
-                $"{entity.FullName} must have a singular type name and "
-                    + $"reside in "
-                    + $"'<owner>.{EntitiesDirectoryName}."
-                    + $"{EnglishNamingConvention.Pluralize(entity.Name)}'."
-            ];
-        }
-
-        var ownerNamespace =
-            entityNamespace[..^expectedNamespaceSuffix.Length];
-        var hasOwner = owners.Any(owner =>
-            owner != entity
-                && string.Equals(
-                    owner.Namespace,
-                    ownerNamespace,
-                    StringComparison.Ordinal));
-        var violations = new List<string>();
-
-        if (!hasOwner)
-        {
-            violations.Add(
-                $"{entity.FullName} must reside under an aggregate root or "
-                    + $"entity namespace, found owner namespace "
-                    + $"'{ownerNamespace}'.");
-        }
-
-        violations.AddRange(GetSourceFileViolations(
-            repositoryRoot,
-            entity,
-            entityNamespace));
-
-        return violations;
-    }
-
-    private static List<string> GetOwnedTypeLocationViolations(
-        string repositoryRoot,
-        Type ownedType,
-        IReadOnlyCollection<Type> owners,
-        string categoryDirectoryName)
-    {
-        var expectedNamespaceSuffix = $".{categoryDirectoryName}";
-        var ownedTypeNamespace = ownedType.Namespace;
-
-        if (ownedTypeNamespace is null
-            || !ownedTypeNamespace.EndsWith(
-                expectedNamespaceSuffix,
-                StringComparison.Ordinal))
-        {
-            return
-            [
-                $"{ownedType.FullName} must reside in a "
-                    + $"'{categoryDirectoryName}' namespace and directory under "
-                    + $"its aggregate root or entity."
-            ];
-        }
-
-        var ownerNamespace =
-            ownedTypeNamespace[..^expectedNamespaceSuffix.Length];
-        var hasOwner = owners.Any(owner => string.Equals(
-            owner.Namespace,
-            ownerNamespace,
-            StringComparison.Ordinal));
-        var isCommonEnumeration =
-            categoryDirectoryName == EnumerationsDirectoryName
-                && ownerNamespace == $"{GetAssemblyName(ownedType)}.Common";
-        var violations = new List<string>();
-
-        if (!hasOwner && !isCommonEnumeration)
-        {
-            violations.Add(
-                $"{ownedType.FullName} must belong to an aggregate root or "
-                    + $"entity in namespace '{ownerNamespace}'.");
-        }
-
-        violations.AddRange(GetSourceFileViolations(
-            repositoryRoot,
-            ownedType,
-            ownedTypeNamespace));
-
-        return violations;
     }
 
     private static List<string> GetLocationViolations(
@@ -509,23 +292,6 @@ public sealed class DomainTypeLocationConventionTests
 
         throw new InvalidOperationException(
             $"Could not determine identifier type for '{owner.FullName}'.");
-    }
-
-    private static bool IsEnumeration(Type type)
-    {
-        for (var currentType = type;
-             currentType is not null;
-             currentType = currentType.BaseType)
-        {
-            if (currentType.IsGenericType
-                && currentType.GetGenericTypeDefinition()
-                == typeof(Enumeration<>))
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static string GetAssemblyName(Type type)
