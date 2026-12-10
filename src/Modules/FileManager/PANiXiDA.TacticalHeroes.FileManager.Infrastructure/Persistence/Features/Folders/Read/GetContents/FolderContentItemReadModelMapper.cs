@@ -1,9 +1,9 @@
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
-namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.Common;
+namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 
 internal sealed class FolderContentItemReadModelMapper
     : IReadModelMapper<Guid, FolderReadDbModel, FolderContentItemReadModel>

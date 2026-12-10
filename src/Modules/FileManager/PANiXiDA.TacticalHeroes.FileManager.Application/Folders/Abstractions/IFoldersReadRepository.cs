@@ -1,5 +1,5 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 

@@ -60,10 +60,12 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var contents = await ReadContentsAsync(response, ct);
-        contents.Folder.Id.ShouldBe(folder.Id.Value);
-        contents.Folder.Name.ShouldBe("Project");
-        contents.Folder.ParentId.ShouldBe(parent.Id.Value);
-        contents.Folder.ParentName.ShouldBe("Documents");
+        var context = contents.Folder;
+        context.ShouldNotBeNull();
+        context.Id.ShouldBe(folder.Id.Value);
+        context.Name.ShouldBe("Project");
+        context.ParentId.ShouldBe(parent.Id.Value);
+        context.ParentName.ShouldBe("Documents");
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);
@@ -113,9 +115,11 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         if (expected == HttpStatusCode.OK)
         {
             var contents = await ReadContentsAsync(response, ct);
-            contents.Folder.Id.ShouldBe(folder.Id.Value);
-            contents.Folder.ParentId.ShouldBeNull();
-            contents.Folder.ParentName.ShouldBeNull();
+            var context = contents.Folder;
+            context.ShouldNotBeNull();
+            context.Id.ShouldBe(folder.Id.Value);
+            context.ParentId.ShouldBeNull();
+            context.ParentName.ShouldBeNull();
             contents.Contents.TotalCount.ShouldBe(0);
             contents.Contents.Items.ShouldBeEmpty();
         }

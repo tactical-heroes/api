@@ -6,13 +6,13 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
-using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetRootContents;
+using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetContents;
 
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
-namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Read.GetRootContents;
+namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Read.GetContents;
 
-public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
+public sealed class GetContentsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
 {
     private const string ReadOwn = "file-manager.personal-files.read.own";
     private const string ReadAll = "file-manager.personal-files.read.all";
@@ -82,6 +82,8 @@ public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fix
     [InlineData(false, ReadOwn, "", HttpStatusCode.Unauthorized)]
     [InlineData(true, "", "", HttpStatusCode.Forbidden)]
     [InlineData(true, ReadOwn, "?pageSize=201", HttpStatusCode.BadRequest)]
+    [InlineData(true, ReadOwn, "?folderId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData(true, ReadOwn, "?folderId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
     [InlineData(true, ReadOwn, "?fields=TypeDisplayName:asc", HttpStatusCode.BadRequest)]
     public async Task HandleAsync_Should_RejectRequests_When_AccessOrQueryIsInvalid(
         bool authenticated,
@@ -96,6 +98,34 @@ public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fix
         response.StatusCode.ShouldBe(expected);
     }
 
+    [Theory(DisplayName = "Contents should check the requested folder when a folder id is supplied")]
+    [InlineData(true, HttpStatusCode.OK)]
+    [InlineData(false, HttpStatusCode.NotFound)]
+    public async Task HandleAsync_Should_CheckRequestedFolder_When_AFolderIdIsSupplied(
+        bool own,
+        HttpStatusCode expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userId = Guid.NewGuid();
+        var owner = UserId.Create(own ? userId : Guid.NewGuid()).Value;
+        var folder = CreateFolder("Documents", FileType.Personal, owner);
+        var child = folder.CreateChild(FolderName.Create("Notes").Value);
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(folder, child);
+        await db.SaveChangesAsync(ct);
+
+        using var response = await SendAsync(userId, ReadOwn, $"?folderId={folder.Id.Value}");
+
+        response.StatusCode.ShouldBe(expected);
+        if (expected == HttpStatusCode.OK)
+        {
+            var result = await ReadAsync(response, ct);
+            result.Folder?.Id.ShouldBe(folder.Id.Value);
+            result.Contents.Items.ShouldHaveSingleItem().Id.ShouldBe(child.Id.Value);
+        }
+    }
+
     private static Folder CreateFolder(string name, FileType type, UserId? userId)
     {
         return Folder.Create(name: FolderName.Create(name).Value, allowedFileType: type, userId: userId).Value;
@@ -106,11 +136,11 @@ public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fix
         return File.Create(name: FileName.Create(name).Value, type: type, userId: userId).Value;
     }
 
-    private static async Task<GetRootFolderContentsResponse> ReadAsync(
+    private static async Task<GetFolderContentsResponse> ReadAsync(
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var contents = await response.Content.ReadFromJsonAsync<GetRootFolderContentsResponse>(
+        var contents = await response.Content.ReadFromJsonAsync<GetFolderContentsResponse>(
             TestJsonSerializerOptions.Web, cancellationToken);
         contents.ShouldNotBeNull();
         return contents;
@@ -118,7 +148,7 @@ public sealed class GetRootFolderContentsEndpointTests(FunctionalTestFixture fix
 
     private async Task<HttpResponseMessage> SendAsync(Guid? userId, string permissions, string query)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/root/contents{query}");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/contents{query}");
         if (userId is { } caller)
         {
             request.Headers.Add(TestAuthenticationHandler.UserIdHeader, caller.ToString());

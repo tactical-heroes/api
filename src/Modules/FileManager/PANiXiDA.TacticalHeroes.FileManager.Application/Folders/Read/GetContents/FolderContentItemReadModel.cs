@@ -1,4 +1,4 @@
-namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
+namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
 public sealed record FolderContentItemReadModel(
     Guid Id,

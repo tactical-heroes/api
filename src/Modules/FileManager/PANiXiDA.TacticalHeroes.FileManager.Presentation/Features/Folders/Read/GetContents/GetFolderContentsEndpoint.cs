@@ -26,7 +26,7 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
     {
         var result = await mediator.QueryAsync(
             GetFolderContentsMapper.ToQuery(
-                id: id,
+                folderId: id,
                 paginationParameters: paginationParameters,
                 sortingParameters: sortingParameters),
             cancellationToken);

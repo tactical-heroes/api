@@ -1,6 +1,6 @@
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
-namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.Common;
+namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 
 internal sealed partial class FolderContentItemReadModelSorting : IReadModelSorting<FolderContentItemReadModel>
 {

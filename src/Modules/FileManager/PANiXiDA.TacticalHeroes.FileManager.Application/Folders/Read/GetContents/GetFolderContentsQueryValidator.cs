@@ -1,5 +1,3 @@
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
@@ -8,7 +6,7 @@ public sealed class GetFolderContentsQueryValidator : AbstractValidator<GetFolde
 {
     public GetFolderContentsQueryValidator()
     {
-        RuleFor(query => query.Id)
+        RuleFor(query => query.FolderId)
             .MustBeValidDomainValue(FolderId.Create);
 
         RuleFor(query => query.PaginationParameters)
@@ -20,7 +18,15 @@ public sealed class GetFolderContentsQueryValidator : AbstractValidator<GetFolde
             .SetValidator(new FolderContentItemReadModelSortingValidator());
 
         RuleForEach(query => query.SortingParameters.Fields)
-            .ChildRules(FolderContentsSortingRules.ValidateField)
+            .ChildRules(field =>
+            {
+                field.RuleFor(criterion => criterion.Field)
+                    .Must(name => !string.Equals(
+                        name,
+                        nameof(FolderContentItemReadModel.TypeDisplayName),
+                        StringComparison.OrdinalIgnoreCase))
+                    .WithMessage("Use 'type' to sort folder contents by type.");
+            })
             .When(query => query.SortingParameters?.Fields is not null);
     }
 }
