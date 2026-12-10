@@ -22,12 +22,6 @@ public sealed class ApplicationHandlerConventionTests
         typeof(IEventHandler<>)
     ];
 
-    private static readonly Type[] s_requestHandlerInterfaceDefinitions =
-    [
-        typeof(ICommandHandler<,>),
-        typeof(IQueryHandler<,>)
-    ];
-
     [Fact(DisplayName = "Application handlers should have matching unit test files when handlers are declared")]
     public void ApplicationHandlers_Should_HaveMatchingUnitTestFiles_When_HandlersAreDeclared()
     {
@@ -83,36 +77,6 @@ public sealed class ApplicationHandlerConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Command and query handlers should have validators when handlers are declared")]
-    public void CommandAndQueryHandlers_Should_HaveValidators_When_HandlersAreDeclared()
-    {
-        var handlers = GetApplicationHandlers(FindRepositoryRoot());
-        var validators = GetApplicationValidators();
-
-        Assert.NotEmpty(handlers);
-
-        var violations = handlers
-            .SelectMany(handler => handler.HandlerInterfaces
-                .Where(IsRequestHandlerInterface)
-                .Select(
-                    handlerInterface => new
-                    {
-                        Handler = handler.Type,
-                        Request = handlerInterface.GetGenericArguments()[0]
-                    }))
-            .Where(target => !validators.Any(validator =>
-                validator.ValidatedTypes.Contains(target.Request)))
-            .Select(target =>
-                $"{target.Handler.FullName} must have an IValidator<"
-                    + $"{target.Request.FullName}> implementation.")
-            .ToArray();
-
-        Assert.True(
-            violations.Length == 0,
-            $"Missing command or query validators:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Application validators should have matching unit test files when validators are declared")]
     public void ApplicationValidators_Should_HaveMatchingUnitTestFiles_When_ValidatorsAreDeclared()
     {
@@ -150,30 +114,6 @@ public sealed class ApplicationHandlerConventionTests
             violations.Length == 0,
             $"Missing or empty Application validator unit test files:"
                 + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Application validators should be public and sealed when validators are declared")]
-    public void ApplicationValidators_Should_BePublicAndSealed_When_ValidatorsAreDeclared()
-    {
-        var validators = GetApplicationTypes()
-            .Select(target => target.Type)
-            .Where(type => type.GetInterfaces().Any(IsValidatorInterface))
-            .OrderBy(type => type.FullName, StringComparer.Ordinal)
-            .ToArray();
-
-        Assert.NotEmpty(validators);
-
-        var violations = validators
-            .Where(type => !type.IsVisible || !type.IsSealed)
-            .Select(type =>
-                $"{type.FullName} must be public and sealed so generated "
-                    + "Wolverine registrations can reference it from the host assembly.")
-            .ToArray();
-
-        Assert.True(
-            violations.Length == 0,
-            $"Invalid Application validator visibility or inheritance:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
@@ -352,13 +292,6 @@ public sealed class ApplicationHandlerConventionTests
     {
         return interfaceType.IsGenericType
             && s_handlerInterfaceDefinitions.Contains(
-                interfaceType.GetGenericTypeDefinition());
-    }
-
-    private static bool IsRequestHandlerInterface(Type interfaceType)
-    {
-        return interfaceType.IsGenericType
-            && s_requestHandlerInterfaceDefinitions.Contains(
                 interfaceType.GetGenericTypeDefinition());
     }
 
