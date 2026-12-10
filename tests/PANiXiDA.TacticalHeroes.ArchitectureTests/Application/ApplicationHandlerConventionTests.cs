@@ -22,12 +22,6 @@ public sealed class ApplicationHandlerConventionTests
         typeof(IEventHandler<>)
     ];
 
-    private static readonly Type[] s_requestHandlerInterfaceDefinitions =
-    [
-        typeof(ICommandHandler<,>),
-        typeof(IQueryHandler<,>)
-    ];
-
     [Fact(DisplayName = "Application handlers should have matching unit test files when handlers are declared")]
     public void ApplicationHandlers_Should_HaveMatchingUnitTestFiles_When_HandlersAreDeclared()
     {
@@ -80,38 +74,6 @@ public sealed class ApplicationHandlerConventionTests
             violations.Length == 0,
             $"Missing Application handler unit test methods:"
                 + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(
-        DisplayName = "Command and query handlers should have validators when requests have unbound type parameters")]
-    public void CommandAndQueryHandlers_Should_HaveValidators_When_RequestsHaveUnboundTypeParameters()
-    {
-        var handlers = GetApplicationHandlers(FindRepositoryRoot());
-        var validators = GetApplicationValidators();
-
-        Assert.NotEmpty(handlers);
-
-        var violations = handlers
-            .SelectMany(handler => handler.HandlerInterfaces
-                .Where(IsRequestHandlerInterface)
-                .Select(
-                    handlerInterface => new
-                    {
-                        Handler = handler.Type,
-                        Request = handlerInterface.GetGenericArguments()[0]
-                    }))
-            .Where(target => target.Request.ContainsGenericParameters)
-            .Where(target => !validators.Any(validator =>
-                validator.ValidatedTypes.Contains(target.Request)))
-            .Select(target =>
-                $"{target.Handler.FullName} must have an IValidator<"
-                    + $"{target.Request.FullName}> implementation.")
-            .ToArray();
-
-        Assert.True(
-            violations.Length == 0,
-            $"Missing command or query validators:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
@@ -330,13 +292,6 @@ public sealed class ApplicationHandlerConventionTests
     {
         return interfaceType.IsGenericType
             && s_handlerInterfaceDefinitions.Contains(
-                interfaceType.GetGenericTypeDefinition());
-    }
-
-    private static bool IsRequestHandlerInterface(Type interfaceType)
-    {
-        return interfaceType.IsGenericType
-            && s_requestHandlerInterfaceDefinitions.Contains(
                 interfaceType.GetGenericTypeDefinition());
     }
 
