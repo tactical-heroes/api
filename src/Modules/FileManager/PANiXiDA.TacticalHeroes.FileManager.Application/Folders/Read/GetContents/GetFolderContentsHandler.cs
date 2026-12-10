@@ -18,7 +18,7 @@ public sealed class GetFolderContentsHandler(
         CancellationToken cancellationToken)
     {
         return query.FolderId is { } folderId
-            ? GetFolderContentsAsync(folderId, query, cancellationToken)
+            ? GetFolderContentsAsync(folderId: folderId, query: query, cancellationToken: cancellationToken)
             : GetRootContentsAsync(query, cancellationToken);
     }
 
