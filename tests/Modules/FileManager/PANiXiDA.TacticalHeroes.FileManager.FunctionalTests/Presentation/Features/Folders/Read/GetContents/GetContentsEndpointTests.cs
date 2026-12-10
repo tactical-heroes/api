@@ -121,7 +121,9 @@ public sealed class GetContentsEndpointTests(FunctionalTestFixture fixture) : Fu
         if (expected == HttpStatusCode.OK)
         {
             var result = await ReadAsync(response, ct);
-            result.Folder?.Id.ShouldBe(folder.Id.Value);
+            var context = result.Folder;
+            context.ShouldNotBeNull();
+            context.Id.ShouldBe(folder.Id.Value);
             result.Contents.Items.ShouldHaveSingleItem().Id.ShouldBe(child.Id.Value);
         }
     }

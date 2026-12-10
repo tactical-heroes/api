@@ -7,12 +7,16 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read
 [Mapper(IncludedConstructors = MemberVisibility.All)]
 internal static partial class GetFolderContentsMapper
 {
-    [MapPropertyFromSource(nameof(GetFolderContentsQuery.FolderId))]
-    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
-    internal static partial GetFolderContentsQuery ToQuery(
+    internal static GetFolderContentsQuery ToQuery(
         Guid? folderId,
         PaginationParameters paginationParameters,
-        SortingParameters sortingParameters);
+        SortingParameters sortingParameters)
+    {
+        return new GetFolderContentsQuery(
+            FolderId: folderId,
+            PaginationParameters: paginationParameters,
+            SortingParameters: sortingParameters);
+    }
 
     internal static partial GetFolderContentsResponse ToResponse(GetFolderContentsReadModel readModel);
 }
