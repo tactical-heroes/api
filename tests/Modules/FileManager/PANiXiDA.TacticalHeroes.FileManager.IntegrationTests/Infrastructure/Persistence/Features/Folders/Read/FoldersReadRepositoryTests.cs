@@ -625,10 +625,10 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
-        var filter = new FolderContentsReadFilter(
-            FolderId: folder.Id.Value,
-            AllowedFileTypes: ["Avatar"],
-            UserId: null);
+        var filter = new FolderContentsFilter(folder.Id.Value)
+        {
+            AllowedFileTypes = ["Avatar"]
+        };
         var page = await repository.GetContentsPageAsync(
             filter: filter,
             paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
@@ -671,7 +671,11 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         }
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
-        var filter = new FolderContentsReadFilter(FolderId: null, AllowedFileTypes: ["Personal"], UserId: user.Value);
+        var filter = new FolderContentsFilter
+        {
+            AllowedFileTypes = ["Personal"],
+            UserId = user.Value
+        };
 
         var page = await repository.GetContentsPageAsync(
             filter: filter,

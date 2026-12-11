@@ -46,7 +46,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
     }
 
     public async Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
-        FolderContentsReadFilter filter,
+        FolderContentsFilter filter,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
         CancellationToken cancellationToken)

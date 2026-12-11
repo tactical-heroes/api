@@ -28,7 +28,7 @@ public sealed class GetFolderContentsHandlerTests
         repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
         var allowedTypes = new[] { details.AllowedFileType };
         repository.GetContentsPageAsync(
-            Arg.Is<FolderContentsReadFilter>(filter =>
+            Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == details.Id
                     && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
                     && filter.UserId == details.UserId),
@@ -103,7 +103,7 @@ public sealed class GetFolderContentsHandlerTests
         Guid? ownerId = ownOnly ? userId : null;
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         repository.GetContentsPageAsync(
-            Arg.Is<FolderContentsReadFilter>(filter =>
+            Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == null
                     && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
                     && filter.UserId == ownerId),

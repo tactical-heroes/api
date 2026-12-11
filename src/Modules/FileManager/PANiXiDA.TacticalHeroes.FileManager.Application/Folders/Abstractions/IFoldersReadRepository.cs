@@ -14,7 +14,7 @@ public interface IFoldersReadRepository : IReadRepository<Guid>
         CancellationToken cancellationToken);
 
     Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
-        FolderContentsReadFilter filter,
+        FolderContentsFilter filter,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
         CancellationToken cancellationToken);

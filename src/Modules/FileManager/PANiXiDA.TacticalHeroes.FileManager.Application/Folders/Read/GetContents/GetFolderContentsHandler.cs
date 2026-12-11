@@ -18,7 +18,7 @@ public sealed class GetFolderContentsHandler(
         CancellationToken cancellationToken)
     {
         FolderContextReadModel? folder = null;
-        FolderContentsReadFilter filter;
+        FolderContentsFilter filter;
         if (query.Filter.FolderId is { } folderId)
         {
             var details = await foldersReadRepository.GetDetailsByIdAsync(folderId, cancellationToken);
@@ -35,10 +35,11 @@ public sealed class GetFolderContentsHandler(
                 Name: details.Name,
                 ParentId: details.ParentId,
                 ParentName: details.ParentName);
-            filter = new FolderContentsReadFilter(
-                FolderId: details.Id,
-                AllowedFileTypes: [details.AllowedFileType],
-                UserId: details.UserId);
+            filter = new FolderContentsFilter(details.Id)
+            {
+                AllowedFileTypes = [details.AllowedFileType],
+                UserId = details.UserId
+            };
         }
         else
         {
@@ -60,11 +61,11 @@ public sealed class GetFolderContentsHandler(
         return Result.Success(new GetFolderContentsReadModel(folder, page));
     }
 
-    private Result<FolderContentsReadFilter> GetRootFilter()
+    private Result<FolderContentsFilter> GetRootFilter()
     {
         if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
         {
-            return Result.Failure<FolderContentsReadFilter>(Error.Unauthorized("A user account is required."));
+            return Result.Failure<FolderContentsFilter>(Error.Unauthorized("A user account is required."));
         }
 
         var personalType = FileType.Personal.Name;
@@ -86,12 +87,15 @@ public sealed class GetFolderContentsHandler(
 
         if (allowedFileTypes.Count == 0)
         {
-            return Result.Failure<FolderContentsReadFilter>(Error.Forbidden("Access to folders is denied."));
+            return Result.Failure<FolderContentsFilter>(Error.Forbidden("Access to folders is denied."));
         }
 
-        return Result.Success(new FolderContentsReadFilter(
-            FolderId: null,
-            AllowedFileTypes: [.. allowedFileTypes],
-            UserId: personal && !allPersonal ? userId : null));
+        var filter = new FolderContentsFilter
+        {
+            AllowedFileTypes = [.. allowedFileTypes],
+            UserId = personal && !allPersonal ? userId : null
+        };
+
+        return Result.Success(filter);
     }
 }
