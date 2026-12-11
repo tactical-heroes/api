@@ -35,11 +35,10 @@ public sealed class GetFolderContentsHandler(
                 Name: details.Name,
                 ParentId: details.ParentId,
                 ParentName: details.ParentName);
-            filter = new FolderContentsFilter(details.Id)
-            {
-                AllowedFileTypes = [details.AllowedFileType],
-                UserId = details.UserId
-            };
+            filter = new FolderContentsFilter(
+                FolderId: details.Id,
+                AllowedFileTypes: [details.AllowedFileType],
+                UserId: details.UserId);
         }
         else
         {
@@ -90,12 +89,8 @@ public sealed class GetFolderContentsHandler(
             return Result.Failure<FolderContentsFilter>(Error.Forbidden("Access to folders is denied."));
         }
 
-        var filter = new FolderContentsFilter
-        {
-            AllowedFileTypes = [.. allowedFileTypes],
-            UserId = personal && !allPersonal ? userId : null
-        };
-
-        return Result.Success(filter);
+        return Result.Success(new FolderContentsFilter(
+            AllowedFileTypes: [.. allowedFileTypes],
+            UserId: personal && !allPersonal ? userId : null));
     }
 }

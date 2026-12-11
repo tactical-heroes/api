@@ -625,10 +625,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
-        var filter = new FolderContentsFilter(folder.Id.Value)
-        {
-            AllowedFileTypes = ["Avatar"]
-        };
+        var filter = new FolderContentsFilter(FolderId: folder.Id.Value, AllowedFileTypes: ["Avatar"]);
         var page = await repository.GetContentsPageAsync(
             filter: filter,
             paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
@@ -671,11 +668,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         }
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
-        var filter = new FolderContentsFilter
-        {
-            AllowedFileTypes = ["Personal"],
-            UserId = user.Value
-        };
+        var filter = new FolderContentsFilter(AllowedFileTypes: ["Personal"], UserId: user.Value);
 
         var page = await repository.GetContentsPageAsync(
             filter: filter,
@@ -683,6 +676,13 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
             sortingParameters: SortingParameters.None,
             cancellationToken: ct);
 
+        var pageWithoutAllowedTypes = await repository.GetContentsPageAsync(
+            filter: new FolderContentsFilter(),
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        pageWithoutAllowedTypes.Items.ShouldBeEmpty();
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(file.Id.Value);

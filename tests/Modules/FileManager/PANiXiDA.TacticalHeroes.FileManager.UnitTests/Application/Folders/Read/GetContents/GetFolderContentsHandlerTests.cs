@@ -30,6 +30,7 @@ public sealed class GetFolderContentsHandlerTests
         repository.GetContentsPageAsync(
             Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == details.Id
+                    && filter.AllowedFileTypes != null
                     && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
                     && filter.UserId == details.UserId),
             pagination,
@@ -105,6 +106,7 @@ public sealed class GetFolderContentsHandlerTests
         repository.GetContentsPageAsync(
             Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == null
+                    && filter.AllowedFileTypes != null
                     && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
                     && filter.UserId == ownerId),
             pagination,

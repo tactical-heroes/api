@@ -51,7 +51,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         SortingParameters sortingParameters,
         CancellationToken cancellationToken)
     {
-        var types = filter.AllowedFileTypes;
+        var types = filter.AllowedFileTypes ?? [];
         var ownerId = filter.UserId;
         var personalType = FileType.Personal.Name;
         var folders = Query.Where(folder => folder.ParentId == null)
