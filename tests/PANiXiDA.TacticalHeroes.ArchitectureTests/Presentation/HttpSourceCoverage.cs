@@ -28,18 +28,6 @@ internal sealed class HttpSourceCoverage
 
     internal static Task<HttpSourceCoverage> GetAsync() => s_coverage.Value;
 
-    internal bool CoversGroup(Type type) => Find(type)?.IsGroup == true;
-
-    internal bool CoversMapper(Type type) => Find(type)?.IsMapper == true;
-
-    internal bool CoversProperty(Type type, Type contract, string name, bool constant = false)
-    {
-        return Find(type)?.Properties.Any(property =>
-            property.Contract == contract.FullName
-                && property.Name == name
-                && (!constant || property.IsConstant)) == true;
-    }
-
     internal static bool IsAuthoredSource(Document document, SyntaxNode root)
     {
         return document.Project.AssemblyName?.EndsWith(".Presentation", StringComparison.Ordinal) == true
@@ -74,15 +62,24 @@ internal sealed class HttpSourceCoverage
             && !HasGeneratedCodeAttribute(symbol);
     }
 
+    internal bool CoversGroup(Type type) => Find(type)?.IsGroup == true;
+
+    internal bool CoversMapper(Type type) => Find(type)?.IsMapper == true;
+
+    internal bool CoversProperty(Type type, Type contract, string name, bool constant = false)
+    {
+        return Find(type)?.Properties.Any(property =>
+            property.Contract == contract.FullName
+                && property.Name == name
+                && (!constant || property.IsConstant)) == true;
+    }
+
     private static bool IsMarkedGenerated(Document document, SyntaxTree tree)
     {
         var options = document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
         return options.TryGetValue("generated_code", out var generated)
             && string.Equals(generated, "true", StringComparison.OrdinalIgnoreCase);
     }
-
-    private HttpType? Find(Type type) =>
-        _types[(type.Assembly.GetName().Name!, type.FullName!)].SingleOrDefault();
 
     private static async Task<HttpSourceCoverage> CreateAsync() =>
         new(await ProductionSourceDocumentDiscovery.GetItemsAsync(GetDocumentTypesAsync));
@@ -179,6 +176,9 @@ internal sealed class HttpSourceCoverage
         symbol.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() is
             "System.CodeDom.Compiler.GeneratedCodeAttribute"
             or "System.Runtime.CompilerServices.CompilerGeneratedAttribute");
+
+    private HttpType? Find(Type type) =>
+        _types[(type.Assembly.GetName().Name!, type.FullName!)].SingleOrDefault();
 
     private sealed record HttpType(
         string Assembly,

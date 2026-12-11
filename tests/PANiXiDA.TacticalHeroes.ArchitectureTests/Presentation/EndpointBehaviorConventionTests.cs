@@ -180,6 +180,19 @@ internal static class MediatorSourceDiscovery
         return s_analysis.Value;
     }
 
+    internal static bool IsEndpoint(INamedTypeSymbol type)
+    {
+        return type.AllInterfaces.Any(interfaceType =>
+            string.Equals(
+                interfaceType.Name,
+                "IEndpoint",
+                StringComparison.Ordinal)
+                && string.Equals(
+                    interfaceType.ContainingNamespace.ToDisplayString(),
+                    EndpointInterfaceNamespace,
+                    StringComparison.Ordinal));
+    }
+
     private static async Task<MediatorAnalysis>
         CreateAnalysisAsync()
     {
@@ -285,19 +298,6 @@ internal static class MediatorSourceDiscovery
                         target.Operation.Arguments[0].Value,
                         presentationAssemblyName)))
         ];
-    }
-
-    internal static bool IsEndpoint(INamedTypeSymbol type)
-    {
-        return type.AllInterfaces.Any(interfaceType =>
-            string.Equals(
-                interfaceType.Name,
-                "IEndpoint",
-                StringComparison.Ordinal)
-                && string.Equals(
-                    interfaceType.ContainingNamespace.ToDisplayString(),
-                    EndpointInterfaceNamespace,
-                    StringComparison.Ordinal));
     }
 
     private static bool IsPresentationMapperInvocation(
