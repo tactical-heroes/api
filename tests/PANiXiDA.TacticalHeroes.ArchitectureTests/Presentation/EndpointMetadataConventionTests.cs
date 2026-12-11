@@ -75,37 +75,28 @@ public sealed partial class EndpointMetadataConventionTests
         var coverage = await HttpSourceCoverage.GetAsync();
         var endpointGroups =
             PresentationArchitectureConvention.GetEndpointGroups();
-        var violations = endpointGroups
-            .SelectMany(endpointGroup =>
-                s_endpointGroupMetadataPropertyNames
-                    .Where(propertyName => !coverage.CoversProperty(
-                        endpointGroup,
-                        typeof(IEndpointGroup),
-                        propertyName))
-                    .Select(
-                        propertyName => new
-                            {
-                                EndpointGroup = endpointGroup,
-                                Property = endpointGroup.GetProperty(
-                                    propertyName,
-                                    BindingFlags.Instance | BindingFlags.Public),
-                                PropertyName = propertyName
-                            }))
-            .Where(candidate =>
-                candidate.Property is null
-                    || !candidate.Property.CanRead
-                    || candidate.Property.SetMethod is not null)
-            .Select(candidate =>
-                $"{candidate.EndpointGroup.FullName}."
-                    + $"{candidate.PropertyName} must be a get-only public "
-                    + $"property.")
-            .ToArray();
+        var violations = new List<string>();
+        foreach (var group in endpointGroups)
+        {
+            foreach (var propertyName in s_endpointGroupMetadataPropertyNames)
+            {
+                if (coverage.CoversProperty(group, typeof(IEndpointGroup), propertyName))
+                {
+                    continue;
+                }
+
+                var property = group.GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
+                if (property is null || !property.CanRead || property.SetMethod is not null)
+                {
+                    violations.Add($"{group.FullName}.{propertyName} must be a get-only public property.");
+                }
+            }
+        }
 
         Assert.NotEmpty(endpointGroups);
         Assert.True(
-            violations.Length == 0,
-            $"Endpoint group metadata mutability violations:"
-                + $"{Environment.NewLine}"
+            violations.Count == 0,
+            $"Endpoint group metadata mutability violations:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 
