@@ -4,9 +4,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read
 
 internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
 {
-    public string Route { get; } = FoldersEndpoints.IdRoute + "/contents";
+    public string Route { get; } = "/contents";
     public string Name { get; } = "GetFolderContents";
-    public string Summary { get; } = "Get a paginated list of folder contents";
+    public string Summary { get; } = "Get a paginated list of root or folder contents";
 
     public void Map(EndpointMapBuilder builder)
     {
@@ -14,11 +14,12 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
             .Produces<GetFolderContentsResponse>(StatusCodes.Status200OK)
             .ProducesValidationProblem(StatusCodes.Status400BadRequest)
             .Produces(StatusCodes.Status401Unauthorized)
+            .ProducesProblem(StatusCodes.Status403Forbidden)
             .ProducesProblem(StatusCodes.Status404NotFound);
     }
 
     private static async Task<IResult> HandleAsync(
-        Guid id,
+        [AsParameters] GetFolderContentsRequest request,
         [AsParameters] PaginationParameters paginationParameters,
         [AsParameters] SortingParameters sortingParameters,
         IMediator mediator,
@@ -26,7 +27,7 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
     {
         var result = await mediator.QueryAsync(
             GetFolderContentsMapper.ToQuery(
-                folderId: id,
+                request: request,
                 paginationParameters: paginationParameters,
                 sortingParameters: sortingParameters),
             cancellationToken);

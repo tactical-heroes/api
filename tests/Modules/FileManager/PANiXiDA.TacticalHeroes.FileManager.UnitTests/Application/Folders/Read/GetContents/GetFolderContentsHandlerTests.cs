@@ -36,7 +36,9 @@ public sealed class GetFolderContentsHandlerTests
             .Returns(expected);
         var handler = CreateHandler(repository, userId, permission);
 
-        var result = await handler.HandleAsync(new GetFolderContentsQuery(details.Id, pagination, sorting), ct);
+        var query = new GetFolderContentsQuery(new FolderContentsFilter(details.Id), pagination, sorting);
+
+        var result = await handler.HandleAsync(query, ct);
 
         result.IsSuccess.ShouldBeTrue();
         var folder = result.Value.Folder;
@@ -66,7 +68,10 @@ public sealed class GetFolderContentsHandlerTests
             repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
         }
         var handler = CreateHandler(repository, userId, permission);
-        var query = new GetFolderContentsQuery(details.Id, new PaginationParameters(), SortingParameters.None);
+        var query = new GetFolderContentsQuery(
+            new FolderContentsFilter(details.Id),
+            new PaginationParameters(),
+            SortingParameters.None);
 
         var result = await handler.HandleAsync(query, ct);
 
@@ -106,7 +111,7 @@ public sealed class GetFolderContentsHandlerTests
             foldersReadRepository: repository,
             folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
             currentUser: user);
-        var query = new GetFolderContentsQuery(null, pagination, sorting);
+        var query = new GetFolderContentsQuery(new FolderContentsFilter(), pagination, sorting);
 
         var result = await handler.HandleAsync(query, ct);
 
@@ -133,7 +138,10 @@ public sealed class GetFolderContentsHandlerTests
             foldersReadRepository: repository,
             folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
             currentUser: user);
-        var query = new GetFolderContentsQuery(null, new PaginationParameters(), SortingParameters.None);
+        var query = new GetFolderContentsQuery(
+            new FolderContentsFilter(),
+            new PaginationParameters(),
+            SortingParameters.None);
 
         var result = await handler.HandleAsync(query, ct);
 

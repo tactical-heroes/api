@@ -1,4 +1,4 @@
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
@@ -6,8 +6,9 @@ public sealed class GetFolderContentsQueryValidator : AbstractValidator<GetFolde
 {
     public GetFolderContentsQueryValidator()
     {
-        RuleFor(query => query.FolderId)
-            .MustBeValidDomainValue(FolderId.Create);
+        RuleFor(query => query.Filter)
+            .NotNull()
+            .SetValidator(new FolderContentsFilterValidator());
 
         RuleFor(query => query.PaginationParameters)
             .NotNull()

@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read.GetContents;
@@ -10,7 +11,7 @@ public sealed class GetFolderContentsQueryValidatorTests
     public void Validate_Should_RejectSorting_When_FieldIsTheTypeDisplayName(string field)
     {
         var sorting = SortingParameters.Of(new SortField("type"), new SortField(field));
-        var query = new GetFolderContentsQuery(Guid.NewGuid(), new PaginationParameters(1, 20), sorting);
+        var query = new GetFolderContentsQuery(new FolderContentsFilter(), new PaginationParameters(1, 20), sorting);
 
         var result = new GetFolderContentsQueryValidator().Validate(query);
 
@@ -34,7 +35,7 @@ public sealed class GetFolderContentsQueryValidatorTests
             _ => Guid.NewGuid()
         };
         var query = new GetFolderContentsQuery(
-            FolderId: folderId,
+            Filter: new FolderContentsFilter(folderId),
             PaginationParameters: new PaginationParameters(PageNumber: scenario == "page" ? 0 : 1),
             SortingParameters: SortingParameters.Ascending(
                 scenario == "sorting" ? "Status" : nameof(FolderContentItemReadModel.UserId)));
@@ -47,7 +48,7 @@ public sealed class GetFolderContentsQueryValidatorTests
         {
             var property = scenario switch
             {
-                "id" => nameof(query.FolderId),
+                "id" => nameof(query.Filter),
                 "page" => nameof(query.PaginationParameters),
                 _ => nameof(query.SortingParameters)
             };
