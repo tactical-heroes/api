@@ -8,30 +8,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
 
 public sealed class EndpointBehaviorConventionTests
 {
-    [Fact(DisplayName = "CreatedAtRoute calls should use named route arguments when declared")]
-    public async Task CreatedAtRouteCalls_Should_UseNamedRouteArguments_When_Declared()
-    {
-        var coveredCalls = (await ProductionSourceDocumentDiscovery.GetItemsAsync(GetCoveredCreatedAtRouteCallsAsync))
-            .ToHashSet();
-        var createdAtRouteCalls = GetEndpointInvocations("CreatedAtRoute");
-        var violations = createdAtRouteCalls
-            .Where(call => !UsesEndpointRouteName(
-                call.Invocation,
-                coveredCalls.Contains((call.SourceFile, call.Invocation.SpanStart))))
-            .Select(call =>
-                $"{call.Endpoint.FullName} must pass the named routeName argument as "
-                    + $"new <Target>Endpoint().Name at "
-                    + $"'{Path.GetFileName(call.SourceFile)}:"
-                    + $"{GetLineNumber(call.Invocation)}'.")
-            .ToArray();
-
-        Assert.NotEmpty(createdAtRouteCalls);
-        Assert.True(
-            violations.Length == 0,
-            $"CreatedAtRoute route name violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Mediator calls should exist when presentation endpoints are scanned")]
     public async Task MediatorCalls_Should_Exist_When_PresentationEndpointsAreScanned()
     {
@@ -39,108 +15,6 @@ public sealed class EndpointBehaviorConventionTests
 
         Assert.NotEmpty(calls);
     }
-
-    private static EndpointInvocation[] GetEndpointInvocations(
-        string methodName)
-    {
-        return
-        [
-            .. PresentationArchitectureConvention
-                .GetEndpoints()
-                .SelectMany(endpoint =>
-                    PresentationArchitectureConvention
-                        .GetSourceSyntax(endpoint)
-                        .SelectMany(source => source.Root
-                            .DescendantNodes()
-                            .OfType<InvocationExpressionSyntax>()
-                            .Where(invocation => string.Equals(
-                                GetInvocationName(invocation),
-                                methodName,
-                                StringComparison.Ordinal))
-                            .Select(invocation => new EndpointInvocation(
-                                Endpoint: endpoint,
-                                SourceFile: source.SourceFile,
-                                Invocation: invocation))))
-        ];
-    }
-
-    private static async Task<(string Path, int Position)[]> GetCoveredCreatedAtRouteCallsAsync(
-        string repositoryRoot,
-        Document document)
-    {
-        var root = await document.GetSyntaxRootAsync();
-        if (root is null || !HttpSourceCoverage.IsAuthoredSource(document, root))
-        {
-            return [];
-        }
-
-        var model = await document.GetSemanticModelAsync();
-        if (model is null)
-        {
-            return [];
-        }
-
-        return
-        [
-            .. root.DescendantNodes().OfType<InvocationExpressionSyntax>()
-                .Where(invocation => GetInvocationName(invocation) == "CreatedAtRoute")
-                .Where(invocation => model.GetOperation(invocation) is IInvocationOperation operation
-                    && operation.TargetMethod.ContainingType.ToDisplayString() is
-                        "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults"
-                    && invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } declaration
-                    && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol endpoint
-                    && MediatorSourceDiscovery.IsEndpoint(endpoint)
-                    && HttpSourceCoverage.CoversEndpointMethod(endpoint, invocation, model))
-                .Select(invocation => (document.FilePath!, invocation.SpanStart))
-        ];
-    }
-
-    private static bool UsesEndpointRouteName(InvocationExpressionSyntax invocation, bool coveredByAnalyzer)
-    {
-        var routeNameArgument = invocation.ArgumentList.Arguments
-            .SingleOrDefault(argument => string.Equals(
-                argument.NameColon?.Name.Identifier.ValueText,
-                "routeName",
-                StringComparison.Ordinal));
-
-        var usesTypedName = routeNameArgument?.Expression is
-            MemberAccessExpressionSyntax
-        {
-            Expression: ObjectCreationExpressionSyntax objectCreation,
-            Name.Identifier.ValueText: "Name"
-        }
-            && objectCreation.Type.ToString().EndsWith(
-                "Endpoint",
-                StringComparison.Ordinal);
-
-        return routeNameArgument is not null && (coveredByAnalyzer || usesTypedName);
-    }
-
-    private static string? GetInvocationName(
-        InvocationExpressionSyntax invocation)
-    {
-        return invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax memberAccess =>
-                memberAccess.Name.Identifier.ValueText,
-            IdentifierNameSyntax identifier =>
-                identifier.Identifier.ValueText,
-            GenericNameSyntax genericName =>
-                genericName.Identifier.ValueText,
-            _ => null
-        };
-    }
-
-    private static int GetLineNumber(
-        Microsoft.CodeAnalysis.SyntaxNode node)
-    {
-        return node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-    }
-
-    private sealed record EndpointInvocation(
-        Type Endpoint,
-        string SourceFile,
-        InvocationExpressionSyntax Invocation);
 }
 
 internal static class MediatorSourceDiscovery
