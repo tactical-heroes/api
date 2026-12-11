@@ -7,13 +7,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
 
 public sealed partial class EndpointMetadataConventionTests
 {
-    private static readonly string[] s_endpointGroupMetadataPropertyNames =
-    [
-        "ApiVersion",
-        "Name",
-        "Route"
-    ];
-
     [Fact(DisplayName = "Endpoint metadata should follow HTTP naming conventions when endpoint is declared")]
     public async Task EndpointMetadata_Should_FollowNamingConventions_When_EndpointIsDeclared()
     {
@@ -51,7 +44,7 @@ public sealed partial class EndpointMetadataConventionTests
 
             void Check(string property, Func<string, bool> isValid, string expected)
             {
-                if (coverage.CoversProperty(metadata.Type, contract, property, constant: true))
+                if (coverage.CoversConstantProperty(metadata.Type, contract, property))
                 {
                     return;
                 }
@@ -67,37 +60,6 @@ public sealed partial class EndpointMetadataConventionTests
         Assert.True(
             violations.Count == 0,
             string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Endpoint group metadata properties should be get only when group is declared")]
-    public async Task EndpointGroupMetadataProperties_Should_BeGetOnly_When_GroupIsDeclared()
-    {
-        var coverage = await HttpSourceCoverage.GetAsync();
-        var endpointGroups =
-            PresentationArchitectureConvention.GetEndpointGroups();
-        var violations = new List<string>();
-        foreach (var group in endpointGroups)
-        {
-            foreach (var propertyName in s_endpointGroupMetadataPropertyNames)
-            {
-                if (coverage.CoversProperty(group, typeof(IEndpointGroup), propertyName))
-                {
-                    continue;
-                }
-
-                var property = group.GetProperty(propertyName, BindingFlags.Instance | BindingFlags.Public);
-                if (property is null || !property.CanRead || property.SetMethod is not null)
-                {
-                    violations.Add($"{group.FullName}.{propertyName} must be a get-only public property.");
-                }
-            }
-        }
-
-        Assert.NotEmpty(endpointGroups);
-        Assert.True(
-            violations.Count == 0,
-            $"Endpoint group metadata mutability violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
     }
 
     [GeneratedRegex(

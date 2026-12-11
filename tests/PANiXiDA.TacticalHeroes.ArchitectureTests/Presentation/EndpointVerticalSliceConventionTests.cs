@@ -103,11 +103,10 @@ public sealed class EndpointVerticalSliceConventionTests
                     + $"'{expectedTypeName}'.");
         }
 
-        var nameCovered = coverage.CoversProperty(
+        var nameCovered = coverage.CoversConstantProperty(
             endpointGroup,
             typeof(IEndpointGroup),
-            nameof(IEndpointGroup.Name),
-            constant: true);
+            nameof(IEndpointGroup.Name));
         if (!nameCovered)
         {
             var instance = Activator.CreateInstance(endpointGroup, nonPublic: true)

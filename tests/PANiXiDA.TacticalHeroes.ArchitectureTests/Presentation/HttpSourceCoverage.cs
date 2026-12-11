@@ -64,14 +64,12 @@ internal sealed class HttpSourceCoverage
 
     internal bool CoversGroup(Type type) => Find(type)?.IsGroup == true;
 
-    internal bool CoversMapper(Type type) => Find(type)?.IsMapper == true;
-
-    internal bool CoversProperty(Type type, Type contract, string name, bool constant = false)
+    internal bool CoversConstantProperty(Type type, Type contract, string name)
     {
         return Find(type)?.Properties.Any(property =>
             property.Contract == contract.FullName
                 && property.Name == name
-                && (!constant || property.IsConstant)) == true;
+                && property.IsConstant) == true;
     }
 
     private static bool IsMarkedGenerated(Document document, SyntaxTree tree)
@@ -126,8 +124,6 @@ internal sealed class HttpSourceCoverage
             Assembly: assembly,
             Name: type.ToDisplayString(),
             IsGroup: !type.IsAbstract && contracts.Any(contract => contract.Name == nameof(IEndpointGroup)),
-            IsMapper: type.GetAttributes().Any(attribute =>
-                attribute.AttributeClass?.ToDisplayString() == "Riok.Mapperly.Abstractions.MapperAttribute"),
             Properties: properties);
     }
 
@@ -186,7 +182,6 @@ internal sealed class HttpSourceCoverage
         string Assembly,
         string Name,
         bool IsGroup,
-        bool IsMapper,
         HttpProperty[] Properties);
 
     private sealed record HttpProperty(string Contract, string Name, bool IsConstant);
