@@ -83,13 +83,16 @@ public sealed class GetFolderContentsHandlerTests
     }
 
     [Theory(DisplayName = "Root contents should pass the authorized scope when read permissions vary")]
-    [InlineData("file-manager.personal-files.read.own", "Personal", true)]
-    [InlineData("file-manager.personal-files.read.all", "Personal", false)]
-    [InlineData("file-manager.avatars.read", "Avatar", false)]
+    [InlineData("file-manager.personal-files.read.own", "Personal", true, false)]
+    [InlineData("file-manager.personal-files.read.own", "Personal", true, true)]
+    [InlineData("file-manager.personal-files.read.all", "Personal", false, false)]
+    [InlineData("file-manager.personal-files.read.all", "Personal", false, true)]
+    [InlineData("file-manager.avatars.read", "Avatar", false, false)]
     public async Task HandleAsync_Should_PassAuthorizedScope_When_ReadPermissionsVary(
         string permission,
         string type,
-        bool ownOnly)
+        bool ownOnly,
+        bool includeAvatars)
     {
         var ct = TestContext.Current.CancellationToken;
         var user = Substitute.For<ICurrentUser>();
@@ -97,10 +100,15 @@ public sealed class GetFolderContentsHandlerTests
         user.IsAuthenticated.Returns(true);
         user.UserId.Returns(userId);
         user.HasPermission(permission).Returns(true);
+        if (includeAvatars)
+        {
+            user.HasPermission("file-manager.avatars.read").Returns(true);
+        }
+
         var repository = Substitute.For<IFoldersReadRepository>();
         var pagination = new PaginationParameters();
         var sorting = SortingParameters.None;
-        var allowedTypes = new[] { type };
+        string[] allowedTypes = includeAvatars ? [type, "Avatar"] : [type];
         Guid? ownerId = ownOnly ? userId : null;
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         repository.GetContentsPageAsync(
@@ -115,8 +123,7 @@ public sealed class GetFolderContentsHandlerTests
             .Returns(expected);
         var handler = new GetFolderContentsHandler(
             foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
-            currentUser: user);
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
         var query = new GetFolderContentsQuery(new FolderContentsFilter(), pagination, sorting);
 
         var result = await handler.HandleAsync(query, ct);
@@ -142,8 +149,7 @@ public sealed class GetFolderContentsHandlerTests
         var repository = Substitute.For<IFoldersReadRepository>();
         var handler = new GetFolderContentsHandler(
             foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
-            currentUser: user);
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
         var query = new GetFolderContentsQuery(
             new FolderContentsFilter(),
             new PaginationParameters(),
@@ -177,7 +183,6 @@ public sealed class GetFolderContentsHandlerTests
 
         return new GetFolderContentsHandler(
             foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
-            currentUser: user);
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
     }
 }

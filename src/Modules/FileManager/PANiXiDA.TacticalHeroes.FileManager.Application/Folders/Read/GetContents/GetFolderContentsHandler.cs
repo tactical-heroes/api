@@ -1,16 +1,12 @@
-using PANiXiDA.Core.Application.Authentication.Abstractions;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
 public sealed class GetFolderContentsHandler(
     IFoldersReadRepository foldersReadRepository,
-    FolderAccessPolicy folderAccessPolicy,
-    ICurrentUser currentUser)
+    FolderAccessPolicy folderAccessPolicy)
     : IQueryHandler<GetFolderContentsQuery, Result<GetFolderContentsReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFolderContentsReadModel>> HandleAsync(
@@ -42,7 +38,7 @@ public sealed class GetFolderContentsHandler(
         }
         else
         {
-            var rootFilter = GetRootFilter();
+            var rootFilter = folderAccessPolicy.GetRootReadFilter();
             if (rootFilter.IsFailure)
             {
                 return Result.Failure<GetFolderContentsReadModel>(rootFilter.Errors);
@@ -58,39 +54,5 @@ public sealed class GetFolderContentsHandler(
             cancellationToken: cancellationToken);
 
         return Result.Success(new GetFolderContentsReadModel(folder, page));
-    }
-
-    private Result<FolderContentsFilter> GetRootFilter()
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
-        {
-            return Result.Failure<FolderContentsFilter>(Error.Unauthorized("A user account is required."));
-        }
-
-        var personalType = FileType.Personal.Name;
-        var avatarType = FileType.Avatar.Name;
-        var personalFilter = new FoldersFilter(AllowedFileType: personalType);
-        var allPersonal = folderAccessPolicy.CanRead(personalFilter);
-        var personal = allPersonal || folderAccessPolicy.CanRead(personalFilter with { UserId = userId });
-
-        List<string> allowedFileTypes = [];
-        if (personal)
-        {
-            allowedFileTypes.Add(personalType);
-        }
-
-        if (folderAccessPolicy.CanRead(new FoldersFilter(AllowedFileType: avatarType)))
-        {
-            allowedFileTypes.Add(avatarType);
-        }
-
-        if (allowedFileTypes.Count == 0)
-        {
-            return Result.Failure<FolderContentsFilter>(Error.Forbidden("Access to folders is denied."));
-        }
-
-        return Result.Success(new FolderContentsFilter(
-            AllowedFileTypes: [.. allowedFileTypes],
-            UserId: personal && !allPersonal ? userId : null));
     }
 }

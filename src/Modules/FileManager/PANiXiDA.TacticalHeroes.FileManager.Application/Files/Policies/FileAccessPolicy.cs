@@ -39,6 +39,11 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
         return CanRead(filter.Type, filter.UserId);
     }
 
+    public string[] GetReadableTypes(Guid? userId)
+    {
+        return [.. FileType.GetAll().Select(type => type.Name).Where(type => CanRead(type, userId))];
+    }
+
     public bool CanUpdate(File file)
     {
         return CanUpdate(file.Type, file.UserId);
@@ -106,8 +111,7 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
         if (type is null)
         {
-            return CanRead(FileType.Personal.Name, userId)
-                && CanRead(FileType.Avatar.Name, userId: null);
+            return GetReadableTypes(userId).Length == FileType.GetAll().Count;
         }
 
         type = type.Trim();
