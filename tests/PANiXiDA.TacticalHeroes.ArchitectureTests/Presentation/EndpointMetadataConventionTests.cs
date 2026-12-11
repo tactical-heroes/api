@@ -15,8 +15,9 @@ public sealed partial class EndpointMetadataConventionTests
     ];
 
     [Fact(DisplayName = "Endpoint metadata should follow HTTP naming conventions when endpoint is declared")]
-    public void EndpointMetadata_Should_FollowNamingConventions_When_EndpointIsDeclared()
+    public async Task EndpointMetadata_Should_FollowNamingConventions_When_EndpointIsDeclared()
     {
+        var coverage = await HttpSourceCoverage.GetAsync();
         var metadataTypes = ArchitectureDefinition.s_productionAssemblies
             .Where(assembly => assembly.GetName().Name?.EndsWith(
                 ".Presentation",
@@ -40,31 +41,26 @@ public sealed partial class EndpointMetadataConventionTests
         {
             var instance = Activator.CreateInstance(metadata.Type, nonPublic: true)
                 ?? throw new InvalidOperationException($"Could not create '{metadata.Type.FullName}'.");
-            var route = GetMetadata(instance, "Route");
-            var name = GetMetadata(instance, "Name");
-
-            if (!IsValidRoute(route))
+            var contract = metadata.IsEndpoint ? typeof(IEndpoint) : typeof(IEndpointGroup);
+            Check(nameof(IEndpoint.Route), IsValidRoute, "lowercase English kebab-case");
+            Check(nameof(IEndpoint.Name), NamePattern().IsMatch, "one English PascalCase identifier");
+            if (metadata.IsEndpoint)
             {
-                violations.Add(
-                    $"{metadata.Type.FullName}.Route must use lowercase English kebab-case: '{route}'.");
+                Check(nameof(IEndpoint.Summary), SummaryPattern().IsMatch, "English sentence case with single spaces");
             }
 
-            if (!NamePattern().IsMatch(name))
+            void Check(string property, Func<string, bool> isValid, string expected)
             {
-                violations.Add(
-                    $"{metadata.Type.FullName}.Name must be one English PascalCase identifier: '{name}'.");
-            }
+                if (coverage.CoversProperty(metadata.Type, contract, property, constant: true))
+                {
+                    return;
+                }
 
-            if (!metadata.IsEndpoint)
-            {
-                continue;
-            }
-
-            var summary = GetMetadata(instance, "Summary");
-            if (!SummaryPattern().IsMatch(summary))
-            {
-                violations.Add(
-                    $"{metadata.Type.FullName}.Summary must be English sentence case with single spaces: '{summary}'.");
+                var value = GetMetadata(instance, property);
+                if (!isValid(value))
+                {
+                    violations.Add($"{metadata.Type.FullName}.{property} must use {expected}: '{value}'.");
+                }
             }
         }
 
@@ -74,21 +70,27 @@ public sealed partial class EndpointMetadataConventionTests
     }
 
     [Fact(DisplayName = "Endpoint group metadata properties should be get only when group is declared")]
-    public void EndpointGroupMetadataProperties_Should_BeGetOnly_When_GroupIsDeclared()
+    public async Task EndpointGroupMetadataProperties_Should_BeGetOnly_When_GroupIsDeclared()
     {
+        var coverage = await HttpSourceCoverage.GetAsync();
         var endpointGroups =
             PresentationArchitectureConvention.GetEndpointGroups();
         var violations = endpointGroups
             .SelectMany(endpointGroup =>
-                s_endpointGroupMetadataPropertyNames.Select(
-                    propertyName => new
-                    {
-                        EndpointGroup = endpointGroup,
-                        Property = endpointGroup.GetProperty(
-                            propertyName,
-                            BindingFlags.Instance | BindingFlags.Public),
-                        PropertyName = propertyName
-                    }))
+                s_endpointGroupMetadataPropertyNames
+                    .Where(propertyName => !coverage.CoversProperty(
+                        endpointGroup,
+                        typeof(IEndpointGroup),
+                        propertyName))
+                    .Select(
+                        propertyName => new
+                            {
+                                EndpointGroup = endpointGroup,
+                                Property = endpointGroup.GetProperty(
+                                    propertyName,
+                                    BindingFlags.Instance | BindingFlags.Public),
+                                PropertyName = propertyName
+                            }))
             .Where(candidate =>
                 candidate.Property is null
                     || !candidate.Property.CanRead

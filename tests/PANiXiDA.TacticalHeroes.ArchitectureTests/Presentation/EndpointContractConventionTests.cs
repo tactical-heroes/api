@@ -10,15 +10,17 @@ public sealed class EndpointContractConventionTests
     private const string ResponseSuffix = "Response";
 
     [Fact(DisplayName = "Mapperly mappers should end with Mapper when declared")]
-    public void MapperlyMappers_Should_EndWithMapper_When_Declared()
+    public async Task MapperlyMappers_Should_EndWithMapper_When_Declared()
     {
+        var coverage = await HttpSourceCoverage.GetAsync();
         var mappers = PresentationArchitectureConvention
             .GetPresentationTypes(
                 PresentationArchitectureConvention.IsMapperlyMapper);
         var violations = mappers
-            .Where(mapper => !mapper.Name.EndsWith(
-                MapperSuffix,
-                StringComparison.Ordinal))
+            .Where(mapper => !coverage.CoversMapper(mapper)
+                && !mapper.Name.EndsWith(
+                    MapperSuffix,
+                    StringComparison.Ordinal))
             .Select(mapper =>
                 $"{mapper.FullName} must end with '{MapperSuffix}'.")
             .ToArray();

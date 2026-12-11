@@ -1,13 +1,11 @@
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Domain.Abstractions;
-using PANiXiDA.Core.Presentation.Http.Endpoints;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Conventions;
 
 public sealed class TypeSealingConventionTests
 {
     private const string InfrastructureAssemblySuffix = ".Infrastructure";
-    private const string PresentationAssemblySuffix = ".Presentation";
 
     private static readonly Type[] s_repositoryInterfaceDefinitions =
     [
@@ -27,21 +25,6 @@ public sealed class TypeSealingConventionTests
         AssertTypesAreSealed(
             repositoryImplementations,
             "Repository implementations");
-    }
-
-    [Fact(DisplayName = "Endpoints and groups should be sealed when declared")]
-    public void EndpointsAndGroups_Should_BeSealed_When_Declared()
-    {
-        var endpointTypes = GetTypesFromAssemblies(
-            PresentationAssemblySuffix,
-            type =>
-                type is { IsClass: true, IsAbstract: false }
-                    && (typeof(IEndpoint).IsAssignableFrom(type)
-                        || typeof(IEndpointGroup).IsAssignableFrom(type)));
-
-        AssertTypesAreSealed(
-            endpointTypes,
-            "Endpoints and endpoint groups");
     }
 
     private static Type[] GetTypesFromAssemblies(

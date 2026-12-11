@@ -8,14 +8,18 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
 
 public sealed class EndpointBehaviorConventionTests
 {
-    [Fact(DisplayName = "CreatedAtRoute calls should use endpoint names when declared")]
-    public void CreatedAtRouteCalls_Should_UseEndpointNames_When_Declared()
+    [Fact(DisplayName = "CreatedAtRoute calls should use named route arguments when declared")]
+    public async Task CreatedAtRouteCalls_Should_UseNamedRouteArguments_When_Declared()
     {
+        var coveredCalls = (await ProductionSourceDocumentDiscovery.GetItemsAsync(GetCoveredCreatedAtRouteCallsAsync))
+            .ToHashSet();
         var createdAtRouteCalls = GetEndpointInvocations("CreatedAtRoute");
         var violations = createdAtRouteCalls
-            .Where(call => !UsesEndpointRouteName(call.Invocation))
+            .Where(call => !UsesEndpointRouteName(
+                call.Invocation,
+                coveredCalls.Contains((call.SourceFile, call.Invocation.SpanStart))))
             .Select(call =>
-                $"{call.Endpoint.FullName} must pass routeName as "
+                $"{call.Endpoint.FullName} must pass the named routeName argument as "
                     + $"new <Target>Endpoint().Name at "
                     + $"'{Path.GetFileName(call.SourceFile)}:"
                     + $"{GetLineNumber(call.Invocation)}'.")
@@ -34,7 +38,7 @@ public sealed class EndpointBehaviorConventionTests
         var analysis = await MediatorSourceDiscovery
             .GetAnalysisAsync();
         var violations = analysis.MediatorCalls
-            .Where(call => !call.UsesPresentationMapper)
+            .Where(call => !call.CoveredByAnalyzer && !call.UsesPresentationMapper)
             .Select(call =>
                 $"{call.RelativePath}:{call.LineNumber}: "
                     + $"{call.EndpointTypeName}.{call.MethodName} must receive a "
@@ -73,8 +77,36 @@ public sealed class EndpointBehaviorConventionTests
         ];
     }
 
-    private static bool UsesEndpointRouteName(
-        InvocationExpressionSyntax invocation)
+    private static async Task<(string Path, int Position)[]> GetCoveredCreatedAtRouteCallsAsync(
+        string repositoryRoot,
+        Document document)
+    {
+        var root = await document.GetSyntaxRootAsync();
+        if (root is null || !HttpSourceCoverage.IsAuthoredSource(document, root))
+        {
+            return [];
+        }
+
+        var model = await document.GetSemanticModelAsync();
+        if (model is null)
+        {
+            return [];
+        }
+
+        return root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+            .Where(invocation => GetInvocationName(invocation) == "CreatedAtRoute")
+            .Where(invocation => model.GetOperation(invocation) is IInvocationOperation operation
+                && operation.TargetMethod.ContainingType.ToDisplayString() is
+                    "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults"
+                && invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } declaration
+                && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol endpoint
+                && MediatorSourceDiscovery.IsEndpoint(endpoint)
+                && HttpSourceCoverage.CoversEndpointMethod(endpoint, invocation, model))
+            .Select(invocation => (document.FilePath!, invocation.SpanStart))
+            .ToArray();
+    }
+
+    private static bool UsesEndpointRouteName(InvocationExpressionSyntax invocation, bool coveredByAnalyzer)
     {
         var routeNameArgument = invocation.ArgumentList.Arguments
             .SingleOrDefault(argument => string.Equals(
@@ -82,7 +114,7 @@ public sealed class EndpointBehaviorConventionTests
                 "routeName",
                 StringComparison.Ordinal));
 
-        return routeNameArgument?.Expression is
+        var usesTypedName = routeNameArgument?.Expression is
             MemberAccessExpressionSyntax
         {
             Expression: ObjectCreationExpressionSyntax objectCreation,
@@ -91,6 +123,8 @@ public sealed class EndpointBehaviorConventionTests
             && objectCreation.Type.ToString().EndsWith(
                 "Endpoint",
                 StringComparison.Ordinal);
+
+        return routeNameArgument is not null && (coveredByAnalyzer || usesTypedName);
     }
 
     private static string? GetInvocationName(
@@ -198,7 +232,8 @@ internal static class MediatorSourceDiscovery
                     relativePath,
                     presentationAssemblyName,
                     semanticModel,
-                    root))
+                    root,
+                    isAuthored: HttpSourceCoverage.IsAuthoredSource(document, root)))
         ];
     }
 
@@ -206,7 +241,8 @@ internal static class MediatorSourceDiscovery
         string relativePath,
         string presentationAssemblyName,
         SemanticModel semanticModel,
-        SyntaxNode root)
+        SyntaxNode root,
+        bool isAuthored)
     {
         return
         [
@@ -242,13 +278,16 @@ internal static class MediatorSourceDiscovery
                     Position: target.Invocation.SpanStart,
                     EndpointTypeName: target.Endpoint!.ToDisplayString(),
                     MethodName: target.Operation!.TargetMethod.Name,
+                    CoveredByAnalyzer: isAuthored
+                        && target.Operation.Arguments[0].Parameter?.Ordinal == 0
+                        && HttpSourceCoverage.CoversEndpointMethod(target.Endpoint!, target.Invocation, semanticModel),
                     UsesPresentationMapper: IsPresentationMapperInvocation(
                         target.Operation.Arguments[0].Value,
                         presentationAssemblyName)))
         ];
     }
 
-    private static bool IsEndpoint(INamedTypeSymbol type)
+    internal static bool IsEndpoint(INamedTypeSymbol type)
     {
         return type.AllInterfaces.Any(interfaceType =>
             string.Equals(
@@ -298,4 +337,5 @@ internal sealed record MediatorCallSource(
     int Position,
     string EndpointTypeName,
     string MethodName,
+    bool CoveredByAnalyzer,
     bool UsesPresentationMapper);

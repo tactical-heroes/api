@@ -4,7 +4,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
 
 public sealed class EndpointVerticalSliceConventionTests
 {
-    private const string EndpointSuffix = "Endpoint";
     private const string EndpointGroupSuffix = "Endpoints";
     private const string FeaturesNamespaceSegment = "Features";
 
@@ -34,12 +33,13 @@ public sealed class EndpointVerticalSliceConventionTests
     }
 
     [Fact(DisplayName = "Endpoint groups should reside in feature roots and match feature names when declared")]
-    public void EndpointGroups_Should_ResideInFeatureRootsAndMatchFeatureNames_When_Declared()
+    public async Task EndpointGroups_Should_ResideInFeatureRootsAndMatchFeatureNames_When_Declared()
     {
+        var coverage = await HttpSourceCoverage.GetAsync();
         var endpointGroups =
             PresentationArchitectureConvention.GetEndpointGroups();
         var violations = endpointGroups
-            .SelectMany(GetEndpointGroupViolations)
+            .SelectMany(group => GetEndpointGroupViolations(group, coverage))
             .ToArray();
 
         Assert.NotEmpty(endpointGroups);
@@ -64,27 +64,9 @@ public sealed class EndpointVerticalSliceConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Endpoints should end with Endpoint when declared")]
-    public void Endpoints_Should_EndWithEndpoint_When_Declared()
-    {
-        var endpoints = PresentationArchitectureConvention.GetEndpoints();
-        var violations = endpoints
-            .Where(endpoint => !endpoint.Name.EndsWith(
-                EndpointSuffix,
-                StringComparison.Ordinal))
-            .Select(endpoint =>
-                $"{endpoint.FullName} must end with '{EndpointSuffix}'.")
-            .ToArray();
-
-        Assert.NotEmpty(endpoints);
-        Assert.True(
-            violations.Length == 0,
-            $"Endpoint naming violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     private static IEnumerable<string> GetEndpointGroupViolations(
-        Type endpointGroup)
+        Type endpointGroup,
+        HttpSourceCoverage coverage)
     {
         var relativeNamespaceSegments =
             PresentationArchitectureConvention
@@ -108,34 +90,33 @@ public sealed class EndpointVerticalSliceConventionTests
 
         var featureName = relativeNamespaceSegments[1];
         var expectedTypeName = featureName + EndpointGroupSuffix;
-        var instance = Activator.CreateInstance(
-            endpointGroup,
-            nonPublic: true)
-            ?? throw new InvalidOperationException(
-                $"Could not create '{endpointGroup.FullName}'.");
-        var groupName = endpointGroup
-            .GetProperty(nameof(IEndpointGroup.Name))
-            ?.GetValue(instance) as string;
         var violations = new List<string>();
 
-        if (!string.Equals(
-            endpointGroup.Name,
-            expectedTypeName,
-            StringComparison.Ordinal))
+        if (!coverage.CoversGroup(endpointGroup)
+            && !string.Equals(
+                endpointGroup.Name,
+                expectedTypeName,
+                StringComparison.Ordinal))
         {
             violations.Add(
                 $"{endpointGroup.FullName} must be named "
                     + $"'{expectedTypeName}'.");
         }
 
-        if (!string.Equals(
-            groupName,
-            featureName,
-            StringComparison.Ordinal))
+        var nameCovered = coverage.CoversProperty(
+            endpointGroup,
+            typeof(IEndpointGroup),
+            nameof(IEndpointGroup.Name),
+            constant: true);
+        if (!nameCovered)
         {
-            violations.Add(
-                $"{endpointGroup.FullName}.Name must be "
-                    + $"'{featureName}'.");
+            var instance = Activator.CreateInstance(endpointGroup, nonPublic: true)
+                ?? throw new InvalidOperationException($"Could not create '{endpointGroup.FullName}'.");
+            var groupName = endpointGroup.GetProperty(nameof(IEndpointGroup.Name))?.GetValue(instance) as string;
+            if (!string.Equals(groupName, featureName, StringComparison.Ordinal))
+            {
+                violations.Add($"{endpointGroup.FullName}.Name must be '{featureName}'.");
+            }
         }
 
         violations.AddRange(
