@@ -247,6 +247,7 @@ dotnet_diagnostic.RCS1261.severity = warning
 [src/**/*.cs]
 dotnet_analyzer_diagnostic.category-papplication.severity = error
 dotnet_analyzer_diagnostic.category-pdomain.severity = error
+dotnet_analyzer_diagnostic.category-phttp.severity = error
 dotnet_diagnostic.RCS1046.severity = warning
 dotnet_diagnostic.RCS1047.severity = warning
 
