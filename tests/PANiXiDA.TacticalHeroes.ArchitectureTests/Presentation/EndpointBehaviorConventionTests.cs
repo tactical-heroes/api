@@ -93,17 +93,19 @@ public sealed class EndpointBehaviorConventionTests
             return [];
         }
 
-        return root.DescendantNodes().OfType<InvocationExpressionSyntax>()
-            .Where(invocation => GetInvocationName(invocation) == "CreatedAtRoute")
-            .Where(invocation => model.GetOperation(invocation) is IInvocationOperation operation
-                && operation.TargetMethod.ContainingType.ToDisplayString() is
-                    "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults"
-                && invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } declaration
-                && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol endpoint
-                && MediatorSourceDiscovery.IsEndpoint(endpoint)
-                && HttpSourceCoverage.CoversEndpointMethod(endpoint, invocation, model))
-            .Select(invocation => (document.FilePath!, invocation.SpanStart))
-            .ToArray();
+        return
+        [
+            .. root.DescendantNodes().OfType<InvocationExpressionSyntax>()
+                .Where(invocation => GetInvocationName(invocation) == "CreatedAtRoute")
+                .Where(invocation => model.GetOperation(invocation) is IInvocationOperation operation
+                    && operation.TargetMethod.ContainingType.ToDisplayString() is
+                        "Microsoft.AspNetCore.Http.Results" or "Microsoft.AspNetCore.Http.TypedResults"
+                    && invocation.FirstAncestorOrSelf<TypeDeclarationSyntax>() is { } declaration
+                    && model.GetDeclaredSymbol(declaration) is INamedTypeSymbol endpoint
+                    && MediatorSourceDiscovery.IsEndpoint(endpoint)
+                    && HttpSourceCoverage.CoversEndpointMethod(endpoint, invocation, model))
+                .Select(invocation => (document.FilePath!, invocation.SpanStart))
+        ];
     }
 
     private static bool UsesEndpointRouteName(InvocationExpressionSyntax invocation, bool coveredByAnalyzer)

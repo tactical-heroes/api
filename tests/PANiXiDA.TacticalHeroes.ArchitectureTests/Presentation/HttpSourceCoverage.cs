@@ -99,16 +99,18 @@ internal sealed class HttpSourceCoverage
         }
 
         var assembly = document.Project.AssemblyName!;
-        return root.DescendantNodes().OfType<TypeDeclarationSyntax>()
-            .Select(declaration => model.GetDeclaredSymbol(declaration))
-            .OfType<INamedTypeSymbol>()
-            .Where(type => type is { TypeKind: TypeKind.Class, ContainingType: null, Arity: 0 }
-                && type.Locations[0].SourceTree == root.SyntaxTree
-                && !HasGeneratedCodeAttribute(type))
-            .Distinct(SymbolEqualityComparer.Default)
-            .OfType<INamedTypeSymbol>()
-            .Select(type => GetTypeCoverage(assembly, type, model))
-            .ToArray();
+        return
+        [
+            .. root.DescendantNodes().OfType<TypeDeclarationSyntax>()
+                .Select(declaration => model.GetDeclaredSymbol(declaration))
+                .OfType<INamedTypeSymbol>()
+                .Where(type => type is { TypeKind: TypeKind.Class, ContainingType: null, Arity: 0 }
+                    && type.Locations[0].SourceTree == root.SyntaxTree
+                    && !HasGeneratedCodeAttribute(type))
+                .Distinct(SymbolEqualityComparer.Default)
+                .OfType<INamedTypeSymbol>()
+                .Select(type => GetTypeCoverage(assembly, type, model))
+        ];
     }
 
     private static HttpType GetTypeCoverage(string assembly, INamedTypeSymbol type, SemanticModel model)
