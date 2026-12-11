@@ -16,7 +16,6 @@ internal static partial class GetFolderContentsMapper
 
     internal static partial GetFolderContentsResponse ToResponse(GetFolderContentsReadModel readModel);
 
-    [MapperIgnoreTarget(nameof(FolderContentsFilter.AllowedFileTypes))]
-    [MapperIgnoreTarget(nameof(FolderContentsFilter.UserId))]
+    [MapperRequiredMapping(RequiredMappingStrategy.Source)]
     private static partial FolderContentsFilter ToFilter(GetFolderContentsRequest request);
 }
