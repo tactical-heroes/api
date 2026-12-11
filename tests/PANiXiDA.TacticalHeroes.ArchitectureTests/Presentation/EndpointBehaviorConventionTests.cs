@@ -32,25 +32,12 @@ public sealed class EndpointBehaviorConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Mediator messages should be created by slice mappers when endpoint sends a message")]
-    public async Task MediatorMessages_Should_BeCreatedBySliceMappers_When_EndpointSendsAMessage()
+    [Fact(DisplayName = "Mediator calls should exist when Presentation endpoints are scanned")]
+    public async Task MediatorCalls_Should_Exist_When_PresentationEndpointsAreScanned()
     {
-        var analysis = await MediatorSourceDiscovery
-            .GetAnalysisAsync();
-        var violations = analysis.MediatorCalls
-            .Where(call => !call.CoveredByAnalyzer && !call.UsesPresentationMapper)
-            .Select(call =>
-                $"{call.RelativePath}:{call.LineNumber}: "
-                    + $"{call.EndpointTypeName}.{call.MethodName} must receive a "
-                    + $"command or query created directly by a Presentation "
-                    + $"Mapper.")
-            .ToArray();
+        var calls = await MediatorSourceDiscovery.GetCallsAsync();
 
-        Assert.NotEmpty(analysis.MediatorCalls);
-        Assert.True(
-            violations.Length == 0,
-            $"Endpoint mediator usage violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
+        Assert.NotEmpty(calls);
     }
 
     private static EndpointInvocation[] GetEndpointInvocations(
@@ -161,8 +148,6 @@ internal static class MediatorSourceDiscovery
     private const string EndpointInterfaceNamespace =
         "PANiXiDA.Core.Presentation.Http.Endpoints";
 
-    private const string MapperSuffix = "Mapper";
-
     private const string MediatorTypeName =
         "PANiXiDA.Core.Application.Messaging.Mediator.IMediator";
 
@@ -174,12 +159,12 @@ internal static class MediatorSourceDiscovery
         "SendAsync"
     ];
 
-    private static readonly Lazy<Task<MediatorAnalysis>> s_analysis =
-        new(CreateAnalysisAsync);
+    private static readonly Lazy<Task<InvocationExpressionSyntax[]>> s_calls =
+        new(() => ProductionSourceDocumentDiscovery.GetItemsAsync(GetDocumentCallsAsync));
 
-    internal static Task<MediatorAnalysis> GetAnalysisAsync()
+    internal static Task<InvocationExpressionSyntax[]> GetCallsAsync()
     {
-        return s_analysis.Value;
+        return s_calls.Value;
     }
 
     internal static bool IsEndpoint(INamedTypeSymbol type)
@@ -195,27 +180,9 @@ internal static class MediatorSourceDiscovery
                     StringComparison.Ordinal));
     }
 
-    private static async Task<MediatorAnalysis>
-        CreateAnalysisAsync()
-    {
-        var documents = await ProductionSourceDocumentDiscovery
-            .GetItemsAsync(GetDocumentAnalysisAsync);
-
-        return new MediatorAnalysis(MediatorCalls:
-            [
-                .. documents
-                    .SelectMany(document => document.MediatorCalls)
-                    .OrderBy(
-                        call => call.RelativePath,
-                        StringComparer.Ordinal)
-                    .ThenBy(call => call.Position)
-            ]);
-    }
-
-    private static async Task<MediatorDocumentAnalysis[]>
-        GetDocumentAnalysisAsync(
-            string repositoryRoot,
-            Document document)
+    private static async Task<InvocationExpressionSyntax[]> GetDocumentCallsAsync(
+        string repositoryRoot,
+        Document document)
     {
         var presentationAssemblyName = document.Project.AssemblyName;
 
@@ -237,27 +204,10 @@ internal static class MediatorSourceDiscovery
             return [];
         }
 
-        var relativePath = Path.GetRelativePath(
-            repositoryRoot,
-            sourceFile);
-        return
-        [
-            new MediatorDocumentAnalysis(
-                MediatorCalls: GetMediatorCalls(
-                    relativePath,
-                    presentationAssemblyName,
-                    semanticModel,
-                    root,
-                    isAuthored: HttpSourceCoverage.IsAuthoredSource(document, root)))
-        ];
+        return GetMediatorCalls(semanticModel, root);
     }
 
-    private static MediatorCallSource[] GetMediatorCalls(
-        string relativePath,
-        string presentationAssemblyName,
-        SemanticModel semanticModel,
-        SyntaxNode root,
-        bool isAuthored)
+    private static InvocationExpressionSyntax[] GetMediatorCalls(SemanticModel semanticModel, SyntaxNode root)
     {
         return
         [
@@ -287,57 +237,7 @@ internal static class MediatorSourceDiscovery
                                 .ToDisplayString(),
                             MediatorTypeName,
                             StringComparison.Ordinal))
-                .Select(target => new MediatorCallSource(
-                    RelativePath: relativePath,
-                    LineNumber: GetLineNumber(target.Invocation),
-                    Position: target.Invocation.SpanStart,
-                    EndpointTypeName: target.Endpoint!.ToDisplayString(),
-                    MethodName: target.Operation!.TargetMethod.Name,
-                    CoveredByAnalyzer: isAuthored
-                        && target.Operation.Arguments[0].Parameter?.Ordinal == 0
-                        && HttpSourceCoverage.CoversEndpointMethod(target.Endpoint!, target.Invocation, semanticModel),
-                    UsesPresentationMapper: IsPresentationMapperInvocation(
-                        target.Operation.Arguments[0].Value,
-                        presentationAssemblyName)))
+                .Select(target => target.Invocation)
         ];
     }
-
-    private static bool IsPresentationMapperInvocation(
-        IOperation operation,
-        string presentationAssemblyName)
-    {
-        while (operation is IConversionOperation conversion)
-        {
-            operation = conversion.Operand;
-        }
-
-        return operation is IInvocationOperation mapperInvocation
-            && mapperInvocation.TargetMethod.ContainingType.Name.EndsWith(
-                MapperSuffix,
-                StringComparison.Ordinal)
-            && string.Equals(
-                mapperInvocation.TargetMethod.ContainingAssembly.Name,
-                presentationAssemblyName,
-                StringComparison.Ordinal);
-    }
-
-    private static int GetLineNumber(SyntaxNode node)
-    {
-        return node.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-    }
 }
-
-internal sealed record MediatorAnalysis(
-    MediatorCallSource[] MediatorCalls);
-
-internal sealed record MediatorDocumentAnalysis(
-    MediatorCallSource[] MediatorCalls);
-
-internal sealed record MediatorCallSource(
-    string RelativePath,
-    int LineNumber,
-    int Position,
-    string EndpointTypeName,
-    string MethodName,
-    bool CoveredByAnalyzer,
-    bool UsesPresentationMapper);

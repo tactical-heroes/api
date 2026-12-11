@@ -1,8 +1,6 @@
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-using PANiXiDA.Core.Presentation.Http.Endpoints;
-
 using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
@@ -61,8 +59,6 @@ internal sealed class HttpSourceCoverage
             && symbol.PartialImplementationPart is null
             && !HasGeneratedCodeAttribute(symbol);
     }
-
-    internal bool CoversGroup(Type type) => Find(type)?.IsGroup == true;
 
     internal bool CoversConstantProperty(Type type, Type contract, string name)
     {
@@ -123,7 +119,6 @@ internal sealed class HttpSourceCoverage
         return new HttpType(
             Assembly: assembly,
             Name: type.ToDisplayString(),
-            IsGroup: !type.IsAbstract && contracts.Any(contract => contract.Name == nameof(IEndpointGroup)),
             Properties: properties);
     }
 
@@ -181,7 +176,6 @@ internal sealed class HttpSourceCoverage
     private sealed record HttpType(
         string Assembly,
         string Name,
-        bool IsGroup,
         HttpProperty[] Properties);
 
     private sealed record HttpProperty(string Contract, string Name, bool IsConstant);

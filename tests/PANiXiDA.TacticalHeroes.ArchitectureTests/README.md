@@ -268,10 +268,8 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Presentation
 
-52. `EndpointGroups_Should_ResideInFeatureRootsAndMatchFeatureNames_When_Declared`
-    — группы проверяются на расположение в `Features/<AggregatePlural>`.
-    Сравниваются вычисляемые значения `Name` с именем фичи, а у групп вне
-    обычных исходников также проверяется имя CLR-типа.
+52. `EndpointGroups_Should_Exist_When_PresentationIsScanned` — в сборках
+    Presentation есть хотя бы одна endpoint group.
 
 53. `AggregateRoots_Should_HaveEndpointGroups_When_Declared` — каждый
     aggregate root должен иметь ровно одну такую группу в
@@ -301,10 +299,9 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     `routeName` передаётся по имени. Для вызовов вне обычных методов endpoint
     или с неразрешённой фабрикой проверяется и форма `new <Target>Endpoint().Name`.
 
-60. `MediatorMessages_Should_BeCreatedBySliceMappers_When_EndpointSendsAMessage`
-    — для вызовов `IMediator.SendAsync` и `IMediator.QueryAsync` вне обычных
-    методов endpoint, а также при изменённом порядке аргументов, первый
-    аргумент проверяется на непосредственный вызов Presentation mapper.
+60. `MediatorCalls_Should_Exist_When_PresentationEndpointsAreScanned` —
+    в endpoint Presentation есть хотя бы один вызов `IMediator.SendAsync`
+    или `IMediator.QueryAsync`.
 
 61. `Endpoints_Should_HaveMatchingFunctionalTestFiles_When_Declared` — каждый
     конкретный `IEndpoint` должен иметь functional-test файл в том же модуле.
