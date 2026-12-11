@@ -26,10 +26,12 @@ public sealed class GetFolderContentsHandlerTests
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         var repository = Substitute.For<IFoldersReadRepository>();
         repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
+        var allowedTypes = new[] { details.AllowedFileType };
         repository.GetContentsPageAsync(
-            details.Id,
-            details.AllowedFileType,
-            details.UserId,
+            Arg.Is<FolderContentsReadFilter>(filter =>
+                filter.FolderId == details.Id
+                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.UserId == details.UserId),
             pagination,
             sorting,
             ct)
@@ -76,24 +78,17 @@ public sealed class GetFolderContentsHandlerTests
         var result = await handler.HandleAsync(query, ct);
 
         result.ShouldHaveSingleError(ErrorType.NotFound, "Folder was not found.");
-        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(
-            default,
-            default!,
-            default,
-            default!,
-            default!,
-            ct);
+        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
     }
 
     [Theory(DisplayName = "Root contents should pass the authorized scope when read permissions vary")]
-    [InlineData("file-manager.personal-files.read.own", true, false, false)]
-    [InlineData("file-manager.personal-files.read.all", true, false, true)]
-    [InlineData("file-manager.avatars.read", false, true, false)]
+    [InlineData("file-manager.personal-files.read.own", "Personal", true)]
+    [InlineData("file-manager.personal-files.read.all", "Personal", false)]
+    [InlineData("file-manager.avatars.read", "Avatar", false)]
     public async Task HandleAsync_Should_PassAuthorizedScope_When_ReadPermissionsVary(
         string permission,
-        bool personal,
-        bool avatars,
-        bool allUsers)
+        string type,
+        bool ownOnly)
     {
         var ct = TestContext.Current.CancellationToken;
         var user = Substitute.For<ICurrentUser>();
@@ -104,9 +99,18 @@ public sealed class GetFolderContentsHandlerTests
         var repository = Substitute.For<IFoldersReadRepository>();
         var pagination = new PaginationParameters();
         var sorting = SortingParameters.None;
-        var filter = new RootFolderContentsFilter(personal, avatars, allUsers ? null : userId);
+        var allowedTypes = new[] { type };
+        Guid? ownerId = ownOnly ? userId : null;
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
-        repository.GetRootContentsPageAsync(filter, pagination, sorting, ct).Returns(expected);
+        repository.GetContentsPageAsync(
+            Arg.Is<FolderContentsReadFilter>(filter =>
+                filter.FolderId == null
+                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.UserId == ownerId),
+            pagination,
+            sorting,
+            ct)
+            .Returns(expected);
         var handler = new GetFolderContentsHandler(
             foldersReadRepository: repository,
             folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)),
@@ -147,7 +151,7 @@ public sealed class GetFolderContentsHandlerTests
 
         var error = result.Errors.ShouldHaveSingleItem();
         error.Type.ShouldBe(expected);
-        await repository.DidNotReceiveWithAnyArgs().GetRootContentsPageAsync(default!, default!, default!, ct);
+        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
     }
 
     private static FolderDetailsReadModel CreateFolderDetails(string type, Guid ownerId)

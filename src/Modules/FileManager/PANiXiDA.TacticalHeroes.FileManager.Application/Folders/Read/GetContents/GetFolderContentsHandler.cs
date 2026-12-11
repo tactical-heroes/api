@@ -13,76 +13,85 @@ public sealed class GetFolderContentsHandler(
     ICurrentUser currentUser)
     : IQueryHandler<GetFolderContentsQuery, Result<GetFolderContentsReadModel>>, IRequireAuthorization
 {
-    public Task<Result<GetFolderContentsReadModel>> HandleAsync(
+    public async Task<Result<GetFolderContentsReadModel>> HandleAsync(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        return query.Filter.FolderId is { } folderId
-            ? GetFolderContentsAsync(folderId: folderId, query: query, cancellationToken: cancellationToken)
-            : GetRootContentsAsync(query, cancellationToken);
-    }
-
-    private async Task<Result<GetFolderContentsReadModel>> GetFolderContentsAsync(
-        Guid folderId,
-        GetFolderContentsQuery query,
-        CancellationToken cancellationToken)
-    {
-        var details = await foldersReadRepository.GetDetailsByIdAsync(folderId, cancellationToken);
-        if (details is null
-            || !folderAccessPolicy.CanRead(new FoldersFilter(
-                AllowedFileType: details.AllowedFileType,
-                UserId: details.UserId)))
+        FolderContextReadModel? folder = null;
+        FolderContentsReadFilter filter;
+        if (query.Filter.FolderId is { } folderId)
         {
-            return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
+            var details = await foldersReadRepository.GetDetailsByIdAsync(folderId, cancellationToken);
+            if (details is null
+                || !folderAccessPolicy.CanRead(new FoldersFilter(
+                    AllowedFileType: details.AllowedFileType,
+                    UserId: details.UserId)))
+            {
+                return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
+            }
+
+            folder = new FolderContextReadModel(
+                Id: details.Id,
+                Name: details.Name,
+                ParentId: details.ParentId,
+                ParentName: details.ParentName);
+            filter = new FolderContentsReadFilter(
+                FolderId: details.Id,
+                AllowedFileTypes: [details.AllowedFileType],
+                UserId: details.UserId);
+        }
+        else
+        {
+            var rootFilter = GetRootFilter();
+            if (rootFilter.IsFailure)
+            {
+                return Result.Failure<GetFolderContentsReadModel>(rootFilter.Errors);
+            }
+
+            filter = rootFilter.Value;
         }
 
         var page = await foldersReadRepository.GetContentsPageAsync(
-            id: details.Id,
-            allowedFileType: details.AllowedFileType,
-            userId: details.UserId,
-            paginationParameters: query.PaginationParameters,
-            sortingParameters: query.SortingParameters,
-            cancellationToken: cancellationToken);
-
-        var folder = new FolderContextReadModel(
-            Id: details.Id,
-            Name: details.Name,
-            ParentId: details.ParentId,
-            ParentName: details.ParentName);
-
-        return Result.Success(new GetFolderContentsReadModel(folder, page));
-    }
-
-    private async Task<Result<GetFolderContentsReadModel>> GetRootContentsAsync(
-        GetFolderContentsQuery query,
-        CancellationToken cancellationToken)
-    {
-        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
-        {
-            return Result.Failure<GetFolderContentsReadModel>(
-                Error.Unauthorized("A user account is required."));
-        }
-
-        var personalFilter = new FoldersFilter(AllowedFileType: FileType.Personal.Name);
-        var allPersonal = folderAccessPolicy.CanRead(personalFilter);
-        var personal = allPersonal || folderAccessPolicy.CanRead(personalFilter with { UserId = userId });
-        var avatars = folderAccessPolicy.CanRead(new FoldersFilter(AllowedFileType: FileType.Avatar.Name));
-        if (!personal && !avatars)
-        {
-            return Result.Failure<GetFolderContentsReadModel>(
-                Error.Forbidden("Access to folders is denied."));
-        }
-
-        var filter = new RootFolderContentsFilter(
-            IncludePersonal: personal,
-            IncludeAvatars: avatars,
-            UserId: allPersonal ? null : userId);
-        var page = await foldersReadRepository.GetRootContentsPageAsync(
             filter: filter,
             paginationParameters: query.PaginationParameters,
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFolderContentsReadModel(Folder: null, Contents: page));
+        return Result.Success(new GetFolderContentsReadModel(folder, page));
+    }
+
+    private Result<FolderContentsReadFilter> GetRootFilter()
+    {
+        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
+        {
+            return Result.Failure<FolderContentsReadFilter>(Error.Unauthorized("A user account is required."));
+        }
+
+        var personalType = FileType.Personal.Name;
+        var avatarType = FileType.Avatar.Name;
+        var personalFilter = new FoldersFilter(AllowedFileType: personalType);
+        var allPersonal = folderAccessPolicy.CanRead(personalFilter);
+        var personal = allPersonal || folderAccessPolicy.CanRead(personalFilter with { UserId = userId });
+
+        List<string> allowedFileTypes = [];
+        if (personal)
+        {
+            allowedFileTypes.Add(personalType);
+        }
+
+        if (folderAccessPolicy.CanRead(new FoldersFilter(AllowedFileType: avatarType)))
+        {
+            allowedFileTypes.Add(avatarType);
+        }
+
+        if (allowedFileTypes.Count == 0)
+        {
+            return Result.Failure<FolderContentsReadFilter>(Error.Forbidden("Access to folders is denied."));
+        }
+
+        return Result.Success(new FolderContentsReadFilter(
+            FolderId: null,
+            AllowedFileTypes: [.. allowedFileTypes],
+            UserId: personal && !allPersonal ? userId : null));
     }
 }

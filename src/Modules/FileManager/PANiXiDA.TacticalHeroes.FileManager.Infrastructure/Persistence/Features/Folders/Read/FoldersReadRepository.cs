@@ -45,47 +45,26 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 cancellationToken: cancellationToken);
     }
 
-    public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
-        Guid id,
-        string allowedFileType,
-        Guid? userId,
+    public async Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
+        FolderContentsReadFilter filter,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
         CancellationToken cancellationToken)
     {
-        var parent = Query.Where(folder =>
-            folder.Id == id && folder.AllowedFileType == allowedFileType && folder.UserId == userId);
-
-        return GetPagedResultAsync<
-            FolderContentItemReadModel,
-            FolderContentItemReadModelMapper,
-            FolderContentItemReadModelSorting>(
-                query: parent,
-                paginationParameters: paginationParameters,
-                sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
-                cancellationToken: cancellationToken);
-    }
-
-    public async Task<PaginationResult<FolderContentItemReadModel>> GetRootContentsPageAsync(
-        RootFolderContentsFilter filter,
-        PaginationParameters paginationParameters,
-        SortingParameters sortingParameters,
-        CancellationToken cancellationToken)
-    {
-        var personal = FileType.Personal.Name;
-        var avatar = FileType.Avatar.Name;
+        var types = filter.AllowedFileTypes;
         var ownerId = filter.UserId;
-        var includePersonal = filter.IncludePersonal;
+        var personalType = FileType.Personal.Name;
         var folders = Query.Where(folder => folder.ParentId == null)
-            .Where(folder =>
-                (includePersonal && folder.AllowedFileType == personal && (ownerId == null || folder.UserId == ownerId))
-                    || (filter.IncludeAvatars && folder.AllowedFileType == avatar));
+            .Where(folder => types.Contains(folder.AllowedFileType)
+                && (ownerId == null || folder.AllowedFileType != personalType || folder.UserId == ownerId));
         var files = _files.Where(file => file.FolderId == null)
-            .Where(file =>
-                (includePersonal && file.Type == personal && (ownerId == null || file.UserId == ownerId))
-                    || (filter.IncludeAvatars && file.Type == avatar));
+            .Where(file => types.Contains(file.Type)
+                && (ownerId == null || file.Type != personalType || file.UserId == ownerId));
 
-        var query = FolderContentItemReadModelMapper.ProjectTo(folders, files);
+        var query = filter.FolderId is { } folderId
+            ? FolderContentItemReadModelMapper.ProjectTo(Query.Where(folder =>
+                folder.Id == folderId && types.Contains(folder.AllowedFileType) && folder.UserId == ownerId))
+            : FolderContentItemReadModelMapper.ProjectTo(folders, files);
         var sorted = FolderContentItemReadModelSorting.ApplySorting(
             query, FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters));
         var totalCount = await query.LongCountAsync(cancellationToken);

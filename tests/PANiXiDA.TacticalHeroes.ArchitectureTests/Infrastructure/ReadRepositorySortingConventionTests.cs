@@ -216,6 +216,9 @@ public sealed class ReadRepositorySortingConventionTests
                 return UsesOperation(awaited.Operation, model, declaration, semanticModel, matches);
             case IConversionOperation conversion:
                 return UsesOperation(conversion.Operand, model, declaration, semanticModel, matches);
+            case IConditionalOperation conditional:
+                return UsesOperation(conditional.WhenTrue, model, declaration, semanticModel, matches)
+                    && UsesOperation(conditional.WhenFalse, model, declaration, semanticModel, matches);
             case ILocalReferenceOperation local:
                 var value = declaration.DescendantNodes()
                     .Where(node => node.SpanStart < local.Syntax.SpanStart)
