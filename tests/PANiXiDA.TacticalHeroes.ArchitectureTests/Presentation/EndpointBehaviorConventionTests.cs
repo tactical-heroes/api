@@ -32,7 +32,7 @@ public sealed class EndpointBehaviorConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Mediator calls should exist when Presentation endpoints are scanned")]
+    [Fact(DisplayName = "Mediator calls should exist when presentation endpoints are scanned")]
     public async Task MediatorCalls_Should_Exist_When_PresentationEndpointsAreScanned()
     {
         var calls = await MediatorSourceDiscovery.GetCallsAsync();

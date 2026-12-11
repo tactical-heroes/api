@@ -27,7 +27,7 @@ public sealed class EndpointVerticalSliceConventionTests
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Endpoint groups should exist when Presentation is scanned")]
+    [Fact(DisplayName = "Endpoint groups should exist when presentation is scanned")]
     public void EndpointGroups_Should_Exist_When_PresentationIsScanned()
     {
         var endpointGroups = PresentationArchitectureConvention.GetEndpointGroups();
