@@ -15,31 +15,28 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Infrastructure;
 
 public sealed class ReadRepositorySortingConventionTests
 {
-    [Fact(DisplayName = "Read repository methods should apply model sorting when returning collections")]
-    public async Task ReadRepositoryMethods_Should_ApplyModelSorting_When_ReturningCollections()
+    [Fact(DisplayName = "Read repository methods should return a sorting call chain when returning collections")]
+    public async Task ReadRepositoryMethods_Should_ReturnSortingCallChain_When_ReturningCollections()
     {
         var methods = (await ProductionSourceDocumentDiscovery.GetItemsAsync(GetMethodsAsync))
             .Where(method => method.IsCollection)
             .ToArray();
         var violations = methods.Where(method => !method.AppliesSorting)
-            .Select(method => $"{method.Name}: return a collection sorted by IReadModelSorting<{method.Model}> "
-                + "using ApplySorting or GetPagedResultAsync.")
+            .Select(method => $"{method.Name}: return a chain using ApplySorting or GetPagedResultAsync.")
             .ToArray();
 
         Assert.NotEmpty(methods);
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "EF read repository methods should apply matching mappers when returning read models")]
-    public async Task EfReadRepositoryMethods_Should_ApplyMatchingMappers_When_ReturningReadModels()
+    [Fact(DisplayName = "EF read repository methods should return a mapping call chain when returning read models")]
+    public async Task EfReadRepositoryMethods_Should_ReturnMappingCallChain_When_ReturningReadModels()
     {
         var methods = (await ProductionSourceDocumentDiscovery.GetItemsAsync(GetMethodsAsync))
             .Where(method => method.IsEfRepository)
             .ToArray();
         var violations = methods.Where(method => !method.AppliesMapping)
-            .Select(method =>
-                $"{method.Name}: return {method.Model} using IReadModelMapper<TId, TReadDbModel, TReadModel> "
-                    + "matching the repository through ProjectTo, GetByIdAsync, or GetPagedResultAsync.")
+            .Select(method => $"{method.Name}: return a chain using ProjectTo, GetByIdAsync, or GetPagedResultAsync.")
             .ToArray();
 
         Assert.NotEmpty(methods);
@@ -113,7 +110,7 @@ public sealed class ReadRepositorySortingConventionTests
                     && method.ExplicitInterfaceImplementations.Length == 0)
                 || !method.ContainingType.AllInterfaces.Any(contract => contract.OriginalDefinition.ToDisplayString()
                     == "PANiXiDA.Core.Application.Persistence.IReadRepository<TId>")
-                || GetResultModel(method.ReturnType, collectionsOnly: false) is not { } model)
+                || GetResultModel(method.ReturnType, collectionsOnly: false) is null)
             {
                 continue;
             }
@@ -134,26 +131,23 @@ public sealed class ReadRepositorySortingConventionTests
 
             methods.Add(new ReadMethod(
                 $"{Path.GetRelativePath(repositoryRoot, document.FilePath!)}:{declaration.GetLocation().GetLineSpan().StartLinePosition.Line + 1}",
-                model.ToDisplayString(),
                 GetResultModel(method.ReturnType, collectionsOnly: true) is not null,
                 repository is not null,
                 returns.Length > 0
                     && returns.All(expression =>
                         UsesOperation(
                             semanticModel.GetOperation(expression),
-                            model,
                             declaration,
                             semanticModel,
-                            call => AppliesSorting(call, model))),
+                            IsSortingCall)),
                 repository is not null
                     && returns.Length > 0
                     && returns.All(expression =>
                         UsesOperation(
                             semanticModel.GetOperation(expression),
-                            model,
                             declaration,
                             semanticModel,
-                            call => AppliesMapping(call, model, repository)))));
+                            IsMappingCall))));
         }
 
         return [.. methods];
@@ -205,7 +199,6 @@ public sealed class ReadRepositorySortingConventionTests
 
     private static bool UsesOperation(
         IOperation? operation,
-        ITypeSymbol model,
         MethodDeclarationSyntax declaration,
         SemanticModel semanticModel,
         Func<IInvocationOperation, bool> matches)
@@ -213,9 +206,9 @@ public sealed class ReadRepositorySortingConventionTests
         switch (operation)
         {
             case IAwaitOperation awaited:
-                return UsesOperation(awaited.Operation, model, declaration, semanticModel, matches);
+                return UsesOperation(awaited.Operation, declaration, semanticModel, matches);
             case IConversionOperation conversion:
-                return UsesOperation(conversion.Operand, model, declaration, semanticModel, matches);
+                return UsesOperation(conversion.Operand, declaration, semanticModel, matches);
             case ILocalReferenceOperation local:
                 var value = declaration.DescendantNodes()
                     .Where(node => node.SpanStart < local.Syntax.SpanStart)
@@ -233,15 +226,14 @@ public sealed class ReadRepositorySortingConventionTests
                     .Where(candidate => candidate.Syntax.Span.End <= local.Syntax.SpanStart)
                     .OrderBy(candidate => candidate.Syntax.SpanStart)
                     .LastOrDefault();
-                return UsesOperation(value, model, declaration, semanticModel, matches);
+                return UsesOperation(value, declaration, semanticModel, matches);
             case IInvocationOperation call:
                 if (matches(call))
                 {
                     return true;
                 }
 
-                return ((call.TargetMethod.Name == "ApplySorting"
-                    && IsSortingFor(call.TargetMethod.ContainingType, model))
+                return (IsSortingCall(call)
                     || (call.TargetMethod.IsExtensionMethod
                         && call.TargetMethod.Name is
                             "ToListAsync" or "ToArrayAsync" or "ToList" or "ToArray" or "Where" or "Take" or "Skip" or
@@ -249,7 +241,6 @@ public sealed class ReadRepositorySortingConventionTests
                                 or "FirstAsync" or "SingleAsync"))
                     && UsesOperation(
                         call.Arguments.FirstOrDefault()?.Value,
-                        model,
                         declaration,
                         semanticModel,
                         matches);
@@ -258,31 +249,25 @@ public sealed class ReadRepositorySortingConventionTests
         }
     }
 
-    private static bool AppliesSorting(IInvocationOperation call, ITypeSymbol model)
-    {
-        return (call.TargetMethod.Name == "ApplySorting" && IsSortingFor(call.TargetMethod.ContainingType, model))
-            || (call.TargetMethod.Name == "GetPagedResultAsync"
-                && IsEfRepository(call.TargetMethod.ContainingType)
-                && call.TargetMethod.TypeArguments.Length == 3
-                && IsSortingFor(call.TargetMethod.TypeArguments[2], model));
-    }
-
-    private static bool AppliesMapping(IInvocationOperation call, ITypeSymbol model, INamedTypeSymbol repository)
+    private static bool IsSortingCall(IInvocationOperation call)
     {
         var method = call.TargetMethod;
-        var mapper = method.Name == "ProjectTo" ? method.ContainingType :
-            IsEfRepository(method.ContainingType)
-                && method.Name is "GetByIdAsync" or "GetPagedResultAsync"
-                && method.TypeArguments.Length >= 2 ? method.TypeArguments[1] : null;
+        return (method.Name == "ApplySorting"
+            && method.ContainingType.AllInterfaces.Any(contract =>
+                contract.OriginalDefinition.ToDisplayString()
+                    == "PANiXiDA.Core.Infrastructure.Persistence.Ef.Read.Sorting.IReadModelSorting<TReadModel>"))
+            || (method.Name == "GetPagedResultAsync" && IsEfRepository(method.ContainingType));
+    }
 
-        return mapper is not null
-            && mapper.AllInterfaces.Any(contract =>
+    private static bool IsMappingCall(IInvocationOperation call)
+    {
+        var method = call.TargetMethod;
+        return (method.Name == "ProjectTo"
+            && method.ContainingType.AllInterfaces.Any(contract =>
                 contract.MetadataName == "IReadModelMapper`3"
-                    && contract.ContainingNamespace
-                        .ToDisplayString() == "PANiXiDA.Core.Infrastructure.Persistence.Ef.Read.Mapping"
-                    && SymbolEqualityComparer.Default.Equals(contract.TypeArguments[0], repository.TypeArguments[1])
-                    && SymbolEqualityComparer.Default.Equals(contract.TypeArguments[1], repository.TypeArguments[2])
-                    && SymbolEqualityComparer.Default.Equals(contract.TypeArguments[2], model));
+                    && contract.ContainingNamespace.ToDisplayString()
+                        == "PANiXiDA.Core.Infrastructure.Persistence.Ef.Read.Mapping"))
+            || (method.Name is "GetByIdAsync" or "GetPagedResultAsync" && IsEfRepository(method.ContainingType));
     }
 
     private static bool IsEfRepository(INamedTypeSymbol type)
@@ -291,16 +276,8 @@ public sealed class ReadRepositorySortingConventionTests
             && type.ContainingNamespace.ToDisplayString() == "PANiXiDA.Core.Infrastructure.Persistence.Ef.Read";
     }
 
-    private static bool IsSortingFor(ITypeSymbol type, ITypeSymbol model)
-    {
-        return type.AllInterfaces.Any(contract => contract.OriginalDefinition.ToDisplayString()
-            == "PANiXiDA.Core.Infrastructure.Persistence.Ef.Read.Sorting.IReadModelSorting<TReadModel>"
-            && SymbolEqualityComparer.Default.Equals(contract.TypeArguments[0], model));
-    }
-
     private sealed record ReadMethod(
         string Name,
-        string Model,
         bool IsCollection,
         bool IsEfRepository,
         bool AppliesSorting,

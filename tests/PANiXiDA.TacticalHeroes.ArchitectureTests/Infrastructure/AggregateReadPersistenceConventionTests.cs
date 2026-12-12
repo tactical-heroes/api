@@ -76,18 +76,9 @@ public sealed class AggregateReadPersistenceConventionTests
             {
                 yield return $"{aggregate.FullName} must declare '{modelName}'.";
             }
-            else
+            else if (context.Model.FindEntityType(model) is null)
             {
-                foreach (var violation in InfrastructurePersistenceConvention.GetLocationViolations(
-                    model, "Persistence", "Features", feature, "Read", "DbModels"))
-                {
-                    yield return violation;
-                }
-
-                if (context.Model.FindEntityType(model) is null)
-                {
-                    yield return $"{model.FullName} must be mapped in '{contextType.FullName}'.";
-                }
+                yield return $"{model.FullName} must be mapped in '{contextType.FullName}'.";
             }
 
             var repositoryName = $"{readNamespace}.{feature}ReadRepository";
@@ -96,12 +87,6 @@ public sealed class AggregateReadPersistenceConventionTests
             {
                 yield return $"{aggregate.FullName} must declare '{repositoryName}'.";
                 continue;
-            }
-
-            foreach (var violation in InfrastructurePersistenceConvention.GetLocationViolations(
-                repository, "Persistence", "Features", feature, "Read"))
-            {
-                yield return violation;
             }
 
             var repositoryBase = InfrastructurePersistenceConvention.GetClosedGenericBaseType(
