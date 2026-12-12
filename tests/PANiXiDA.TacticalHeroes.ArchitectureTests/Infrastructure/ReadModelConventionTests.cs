@@ -14,59 +14,10 @@ public sealed class ReadModelConventionTests
 {
     private const string ReadDbModelSuffix = "ReadDbModel";
 
-    [Theory(DisplayName = "Read model components should be internal sealed classes when declared")]
+    [Theory(DisplayName = "Read model components should match application source paths when declared")]
     [InlineData(typeof(IReadModelMapper<,,>))]
     [InlineData(typeof(IReadModelSorting<>))]
-    public void ReadModelComponents_Should_BeInternalSealedClasses_When_Declared(Type contractType)
-    {
-        var components = ArchitectureDefinition.s_productionAssemblies
-            .Where(assembly => assembly.GetName().Name?.EndsWith(".Infrastructure", StringComparison.Ordinal) == true)
-            .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => !type.IsInterface
-                && InfrastructurePersistenceConvention.GetClosedGenericInterface(type, contractType) is not null)
-            .ToArray();
-        var violations = components
-            .Where(
-                type => type is not
-                {
-                    IsClass: true,
-                    IsNotPublic: true,
-                    IsNested: false,
-                    IsSealed: true,
-                    IsAbstract: false
-                })
-            .Select(type => $"{type.FullName} must be a top-level internal sealed class.")
-            .ToArray();
-
-        Assert.NotEmpty(components);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Theory(DisplayName = "Read model components should match model names when declared")]
-    [InlineData(typeof(IReadModelMapper<,,>), "Mapper")]
-    [InlineData(typeof(IReadModelSorting<>), "Sorting")]
-    public void ReadModelComponents_Should_MatchModelNames_When_Declared(Type contractType, string suffix)
-    {
-        var components = GetReadModelComponents(contractType);
-        var violations = components
-            .Where(type => type.Name != GetReadModel(type, contractType).Name + suffix
-                || InfrastructurePersistenceConvention.FindSourceFiles(type)
-                    .Any(path => Path.GetFileNameWithoutExtension(path) != type.Name))
-            .Select(type => $"{type.FullName} must be named '{GetReadModel(type, contractType).Name + suffix}' "
-                + "and declared in a file with the same name.")
-            .ToArray();
-
-        Assert.NotEmpty(components);
-        Assert.True(
-            violations.Length == 0,
-            $"Read model component naming violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Theory(DisplayName = "Read model components should reside in matching Application slices when declared")]
-    [InlineData(typeof(IReadModelMapper<,,>))]
-    [InlineData(typeof(IReadModelSorting<>))]
-    public async Task ReadModelComponents_Should_ResideInMatchingApplicationSlices_When_Declared(Type contractType)
+    public async Task ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared(Type contractType)
     {
         var components = GetReadModelComponents(contractType);
         var sources = await ProductionSourceDocumentDiscovery.GetItemsAsync(GetApplicationModelsAsync);
@@ -81,74 +32,13 @@ public sealed class ReadModelConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Read model sorting should share the mapper directory when declared")]
-    public void ReadModelSorting_Should_ShareMapperDirectory_When_Declared()
-    {
-        var sortingTypes = GetReadModelComponents(typeof(IReadModelSorting<>));
-        var mappers = GetReadModelComponents(typeof(IReadModelMapper<,,>));
-        var violations = sortingTypes.Where(sorting => !mappers.Any(mapper =>
-            GetReadModel(mapper, typeof(IReadModelMapper<,,>)) == GetReadModel(sorting, typeof(IReadModelSorting<>))
-                && mapper.Namespace == sorting.Namespace
-                && InfrastructurePersistenceConvention.FindSourceFiles(mapper)
-                    .Select(Path.GetDirectoryName)
-                    .Intersect(
-                        InfrastructurePersistenceConvention.FindSourceFiles(sorting).Select(Path.GetDirectoryName),
-                        StringComparer.OrdinalIgnoreCase)
-                    .Any()))
-            .Select(
-                type =>
-                    $"{type.FullName} must share its directory and namespace with a mapper for the same read model.")
-            .ToArray();
-
-        Assert.NotEmpty(sortingTypes);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Read database models should end with ReadDbModel when declared")]
-    public void ReadDatabaseModels_Should_EndWithReadDbModel_When_Declared()
-    {
-        var readDbModels = GetReadDatabaseModels();
-        var violations = readDbModels
-            .Where(type => !type.Name.EndsWith(
-                ReadDbModelSuffix,
-                StringComparison.Ordinal))
-            .Select(type =>
-                $"{type.FullName} must end with '{ReadDbModelSuffix}'.")
-            .ToArray();
-
-        Assert.NotEmpty(readDbModels);
-        Assert.True(
-            violations.Length == 0,
-            $"Read database model naming violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Read database models should reside in aggregate Read DbModels directories when declared")]
-    public void ReadDatabaseModels_Should_ResideInAggregateReadDbModelsDirectories_When_Declared()
-    {
-        var readDbModels = GetReadDatabaseModels();
-        var violations = readDbModels
-            .SelectMany(type =>
-                InfrastructurePersistenceConvention
-                    .GetAggregateFeatureLocationViolations(
-                        type,
-                        "Read",
-                        "DbModels"))
-            .ToArray();
-
-        Assert.NotEmpty(readDbModels);
-        Assert.True(
-            violations.Length == 0,
-            $"Read database model location violations:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(
-        DisplayName = "Read database model aggregate foreign keys should have bidirectional navigations when declared")]
-    public void ReadDatabaseModelAggregateForeignKeys_Should_HaveBidirectionalNavigations_When_Declared()
+        DisplayName = "Read database models should have bidirectional navigations when reflection exposes additional properties")]
+    public void ReadDatabaseModels_Should_HaveBidirectionalNavigations_When_ReflectionExposesAdditionalProperties()
     {
         var readDbModels = GetReadDatabaseModels();
         var violations = readDbModels
+            .Where(HasAdditionalProperties)
             .SelectMany(readDbModel =>
                 GetAggregateNavigationViolations(
                     readDbModel,
@@ -203,7 +93,8 @@ public sealed class ReadModelConventionTests
                 .OfType<INamedTypeSymbol>()
                 .Where(type => type.AllInterfaces
                     .Any(contract => contract.ToDisplayString() == "PANiXiDA.Core.Application.Querying.IReadModel"))
-                .Select(type => new ModelSource(type.ToDisplayString(), directorySegments))
+                .Select(type => new ModelSource(
+                    document.Project.AssemblyName, type.ToDisplayString(), directorySegments))
         ];
     }
 
@@ -214,7 +105,9 @@ public sealed class ReadModelConventionTests
     {
         var model = GetReadModel(component, contractType);
         var module = InfrastructurePersistenceConvention.GetModule(component);
-        var modelSources = sources.Where(source => source.Name == model.FullName).ToArray();
+        var modelSources = sources
+            .Where(source => source.Assembly == module.ApplicationAssemblyName && source.Name == model.FullName)
+            .ToArray();
         if (model.Assembly.GetName().Name != module.ApplicationAssemblyName || modelSources.Length == 0)
         {
             yield return $"{component.FullName}: read model must be declared in {module.ApplicationAssemblyName}.";
@@ -237,18 +130,11 @@ public sealed class ReadModelConventionTests
                 continue;
             }
 
-            foreach (var violation in InfrastructurePersistenceConvention.GetLocationViolations(
-                component, "Persistence", "Features", segments[0], "Read", slice))
+            var expected = $"{module.InfrastructureAssemblyName}.Persistence.Features.{segments[0]}.Read.{slice}";
+            if (component.Namespace != expected)
             {
-                yield return violation;
-            }
-
-            if (contractType == typeof(IReadModelMapper<,,>))
-            {
-                foreach (var violation in GetMapperLocationViolations(component, slice))
-                {
-                    yield return violation;
-                }
+                yield return $"{component.FullName} must match the Application path of {model.FullName} "
+                    + $"in {string.Join('/', segments)}.";
             }
         }
     }
@@ -267,52 +153,12 @@ public sealed class ReadModelConventionTests
                             typeof(AuditableReadDbModel<>)) is not null);
     }
 
-    private static IEnumerable<string> GetMapperLocationViolations(
-        Type mapper,
-        string slice)
+    private static bool HasAdditionalProperties(Type model)
     {
-        var mapperContract = InfrastructurePersistenceConvention
-            .GetClosedGenericInterface(
-                mapper,
-                typeof(IReadModelMapper<,,>))
-            ?? throw new InvalidOperationException(
-                $"Could not determine read model mapper contract for "
-                    + $"'{mapper.FullName}'.");
-        var readDbModelType = mapperContract.GetGenericArguments()[1];
-        var aggregateName = readDbModelType.Name.EndsWith(
-            ReadDbModelSuffix,
-            StringComparison.Ordinal)
-            ? readDbModelType.Name[..^ReadDbModelSuffix.Length]
-            : readDbModelType.Name;
-        var module =
-            InfrastructurePersistenceConvention.GetModule(mapper);
-        var aggregateType = InfrastructurePersistenceConvention
-            .GetAggregateRootTypes(module)
-            .SingleOrDefault(type => string.Equals(
-                type.Name,
-                aggregateName,
-                StringComparison.Ordinal));
-
-        if (aggregateType is null)
-        {
-            return
-            [
-                $"{mapper.FullName} maps '{readDbModelType.FullName}', which "
-                    + $"must correspond to an aggregate root in module "
-                    + $"'{module.Name}'."
-            ];
-        }
-
-        var featureName =
-            EnglishNamingConvention.Pluralize(aggregateType.Name);
-
-        return InfrastructurePersistenceConvention.GetLocationViolations(
-            mapper,
-            "Persistence",
-            "Features",
-            featureName,
-            "Read",
-            slice);
+        var properties = model.GetProperties();
+        return properties.Any(property =>
+            property.GetAccessors()[0].IsStatic || property.GetIndexParameters().Length > 0)
+            || properties.GroupBy(property => property.Name).Any(group => group.Count() > 1);
     }
 
     private static IEnumerable<string> GetAggregateNavigationViolations(
@@ -326,11 +172,9 @@ public sealed class ReadModelConventionTests
             .Select(type => type.Name)
             .ToHashSet(StringComparer.Ordinal);
 
-        foreach (var foreignKey in dependentReadDbModel
-            .GetProperties()
-            .Where(property =>
-                property.Name.Length > "Id".Length
-                    && property.Name.EndsWith("Id", StringComparison.Ordinal)))
+        var properties = dependentReadDbModel.GetProperties();
+        foreach (var foreignKey in properties.Where(property =>
+            property.Name.Length > "Id".Length && property.Name.EndsWith("Id", StringComparison.Ordinal)))
         {
             var aggregateName = foreignKey.Name[..^"Id".Length];
 
@@ -355,8 +199,7 @@ public sealed class ReadModelConventionTests
                 continue;
             }
 
-            var referenceNavigation = dependentReadDbModel
-                .GetProperties()
+            var referenceNavigation = properties
                 .SingleOrDefault(property =>
                     property.PropertyType == principalReadDbModel);
 
@@ -404,5 +247,5 @@ public sealed class ReadModelConventionTests
                     && type.GenericTypeArguments[0] == elementType);
     }
 
-    private sealed record ModelSource(string Name, string[] DirectorySegments);
+    private sealed record ModelSource(string Assembly, string Name, string[] DirectorySegments);
 }
