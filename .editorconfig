@@ -252,16 +252,6 @@ dotnet_analyzer_diagnostic.category-phttp.severity = error
 dotnet_diagnostic.RCS1046.severity = warning
 dotnet_diagnostic.RCS1047.severity = warning
 
-[tools/PANiXiDA.TacticalHeroes.Ef.Migrator/**.cs]
-dotnet_analyzer_diagnostic.category-pef.severity = error
-
-# Include checked-in Infrastructure sources even under Generated or with a .g.cs suffix.
-[src/Modules/*/*.Infrastructure/**.cs]
-generated_code = false
-
-[src/Modules/*/*.Infrastructure/obj/**.cs]
-generated_code = true
-
 [**/Migrations/**.cs]
 generated_code = true
 dotnet_diagnostic.IDE0005.severity = none
