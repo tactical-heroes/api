@@ -77,6 +77,28 @@ public sealed class FolderAccessPolicy(ICurrentUser currentUser, FileAccessPolic
         return fileAccessPolicy.CanRead(new FilesFilter(Type: filter.AllowedFileType, UserId: filter.UserId));
     }
 
+    public Result<FolderContentsFilter> GetRootReadFilter()
+    {
+        if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)
+        {
+            return Result.Failure<FolderContentsFilter>(Error.Unauthorized("A user account is required."));
+        }
+
+        var allowedFileTypes = fileAccessPolicy.GetReadableTypes(userId);
+        if (allowedFileTypes.Length == 0)
+        {
+            return Result.Failure<FolderContentsFilter>(Error.Forbidden("Access to folders is denied."));
+        }
+
+        var personalType = FileType.Personal.Name;
+        var ownPersonal = allowedFileTypes.Contains(personalType)
+            && !CanRead(new FoldersFilter(AllowedFileType: personalType));
+
+        return Result.Success(new FolderContentsFilter(
+            AllowedFileTypes: allowedFileTypes,
+            UserId: ownPersonal ? userId : null));
+    }
+
     public Result<FoldersFilter> ApplyReadRestrictions(FoldersFilter filter)
     {
         if (!currentUser.IsAuthenticated || currentUser.UserId is not { } userId)

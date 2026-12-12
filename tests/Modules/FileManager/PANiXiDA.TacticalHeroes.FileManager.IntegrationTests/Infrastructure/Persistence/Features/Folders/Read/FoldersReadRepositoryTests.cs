@@ -625,17 +625,19 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
+        var filter = new FolderContentsFilter(FolderId: folder.Id.Value, AllowedFileTypes: ["Avatar"]);
         var page = await repository.GetContentsPageAsync(
-            id: folder.Id.Value,
-            allowedFileType: "Avatar",
-            userId: null,
+            filter: filter,
             paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
             sortingParameters: SortingParameters.Descending(nameof(FolderContentItemReadModel.Name)),
             cancellationToken: ct);
-        var denied = await repository.GetContentsPageAsync(
-            id: folder.Id.Value,
-            allowedFileType: "Personal",
-            userId: Guid.NewGuid(),
+        var wrongType = await repository.GetContentsPageAsync(
+            filter: filter with { AllowedFileTypes = ["Personal"] },
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+        var wrongOwner = await repository.GetContentsPageAsync(
+            filter: filter with { UserId = Guid.NewGuid() },
             paginationParameters: new PaginationParameters(),
             sortingParameters: SortingParameters.None,
             cancellationToken: ct);
@@ -646,8 +648,46 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         item.Id.ShouldBe(file.Id.Value);
         item.IsFolder.ShouldBeFalse();
         item.ContentType.ShouldBeNull();
-        denied.TotalCount.ShouldBe(0);
-        denied.Items.ShouldBeEmpty();
+        wrongType.TotalCount.ShouldBe(0);
+        wrongType.Items.ShouldBeEmpty();
+        wrongOwner.TotalCount.ShouldBe(0);
+        wrongOwner.Items.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "Root contents page should include loose files when no folders exist")]
+    public async Task GetContentsPageAsync_Should_IncludeLooseFiles_When_NoFoldersExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = UserId.Create(Guid.NewGuid()).Value;
+        var file = File.Create(name: FileName.Create("Root.txt").Value, type: FileType.Personal, userId: user).Value;
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+            db.Add(file);
+            await db.SaveChangesAsync(ct);
+        }
+        await using var readScope = Fixture.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+        var filter = new FolderContentsFilter(AllowedFileTypes: ["Personal"], UserId: user.Value);
+
+        var page = await repository.GetContentsPageAsync(
+            filter: filter,
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        var pageWithoutAllowedTypes = await repository.GetContentsPageAsync(
+            filter: new FolderContentsFilter(),
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        pageWithoutAllowedTypes.Items.ShouldBeEmpty();
+        page.TotalCount.ShouldBe(1);
+        var item = page.Items.ShouldHaveSingleItem();
+        item.Id.ShouldBe(file.Id.Value);
+        item.UserId.ShouldBe(user.Value);
+        item.IsFolder.ShouldBeFalse();
     }
 
     private static Folder CreateFolder()

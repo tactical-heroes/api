@@ -15,28 +15,45 @@ public sealed class GetFolderContentsHandler(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        var details = await foldersReadRepository.GetDetailsByIdAsync(query.Id, cancellationToken);
-        if (details is null
-            || !folderAccessPolicy.CanRead(new FoldersFilter(
-                AllowedFileType: details.AllowedFileType,
-                UserId: details.UserId)))
+        FolderContextReadModel? folder = null;
+        FolderContentsFilter filter;
+        if (query.Filter.FolderId is { } folderId)
         {
-            return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
+            var details = await foldersReadRepository.GetDetailsByIdAsync(folderId, cancellationToken);
+            if (details is null
+                || !folderAccessPolicy.CanRead(new FoldersFilter(
+                    AllowedFileType: details.AllowedFileType,
+                    UserId: details.UserId)))
+            {
+                return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
+            }
+
+            folder = new FolderContextReadModel(
+                Id: details.Id,
+                Name: details.Name,
+                ParentId: details.ParentId,
+                ParentName: details.ParentName);
+            filter = new FolderContentsFilter(
+                FolderId: details.Id,
+                AllowedFileTypes: [details.AllowedFileType],
+                UserId: details.UserId);
+        }
+        else
+        {
+            var rootFilter = folderAccessPolicy.GetRootReadFilter();
+            if (rootFilter.IsFailure)
+            {
+                return Result.Failure<GetFolderContentsReadModel>(rootFilter.Errors);
+            }
+
+            filter = rootFilter.Value;
         }
 
         var page = await foldersReadRepository.GetContentsPageAsync(
-            id: details.Id,
-            allowedFileType: details.AllowedFileType,
-            userId: details.UserId,
+            filter: filter,
             paginationParameters: query.PaginationParameters,
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
-
-        var folder = new FolderContextReadModel(
-            Id: details.Id,
-            Name: details.Name,
-            ParentId: details.ParentId,
-            ParentName: details.ParentName);
 
         return Result.Success(new GetFolderContentsReadModel(folder, page));
     }

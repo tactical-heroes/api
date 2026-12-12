@@ -57,13 +57,20 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             userId: ownerId,
             permission: ReadOwn,
             query: "?pageNumber=2&pageSize=3&fields=Type:asc&fields=Name:desc");
+        using var legacyRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/{folder.Id.Value}/contents");
+        legacyRequest.Headers.Add(TestAuthenticationHandler.UserIdHeader, ownerId.ToString());
+        legacyRequest.Headers.Add(TestAuthenticationHandler.PermissionsHeader, ReadOwn);
+        using var legacyResponse = await Fixture.Client.SendAsync(legacyRequest, ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        legacyResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var contents = await ReadContentsAsync(response, ct);
-        contents.Folder.Id.ShouldBe(folder.Id.Value);
-        contents.Folder.Name.ShouldBe("Project");
-        contents.Folder.ParentId.ShouldBe(parent.Id.Value);
-        contents.Folder.ParentName.ShouldBe("Documents");
+        var context = contents.Folder;
+        context.ShouldNotBeNull();
+        context.Id.ShouldBe(folder.Id.Value);
+        context.Name.ShouldBe("Project");
+        context.ParentId.ShouldBe(parent.Id.Value);
+        context.ParentName.ShouldBe("Documents");
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);
@@ -113,9 +120,11 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         if (expected == HttpStatusCode.OK)
         {
             var contents = await ReadContentsAsync(response, ct);
-            contents.Folder.Id.ShouldBe(folder.Id.Value);
-            contents.Folder.ParentId.ShouldBeNull();
-            contents.Folder.ParentName.ShouldBeNull();
+            var context = contents.Folder;
+            context.ShouldNotBeNull();
+            context.Id.ShouldBe(folder.Id.Value);
+            context.ParentId.ShouldBeNull();
+            context.ParentName.ShouldBeNull();
             contents.Contents.TotalCount.ShouldBe(0);
             contents.Contents.Items.ShouldBeEmpty();
         }
@@ -139,12 +148,112 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         response.StatusCode.ShouldBe(expected);
     }
 
+    [Theory(DisplayName = "Root contents should scope the page when read permissions vary")]
+    [InlineData(ReadOwn, true, false, false)]
+    [InlineData(ReadAll, true, true, false)]
+    [InlineData(ReadAvatars, false, false, true)]
+    [InlineData(ReadOwn + "," + ReadAvatars, true, false, true)]
+    [InlineData(ReadAll + "," + ReadAvatars, true, true, true)]
+    public async Task HandleAsync_Should_ScopePage_When_ReadPermissionsVary(
+        string permissions,
+        bool includeOwn,
+        bool includeOther,
+        bool includeAvatars)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = UserId.Create(Guid.NewGuid()).Value;
+        var otherUser = UserId.Create(Guid.NewGuid()).Value;
+        var ownFolder = CreateFolder("Zulu", FileType.Personal, user);
+        var otherFolder = CreateFolder("Mike", FileType.Personal, otherUser);
+        var avatarFolder = CreateFolder("Alpha", FileType.Avatar, userId: null);
+        var ownFile = CreateFile("Zebra.txt", FileType.Personal, user);
+        var otherFile = CreateFile("Map.txt", FileType.Personal, otherUser);
+        var avatarFile = CreateFile("Avatar.webp", FileType.Avatar, userId: null);
+        var nestedFolder = ownFolder.CreateChild(FolderName.Create("ZZZ").Value);
+        var nestedFile = CreateFile("ZZZ.txt", FileType.Personal, user);
+        nestedFile.MoveTo(ownFolder).IsSuccess.ShouldBeTrue();
+        (bool Include, Guid Id, Guid? UserId, bool IsFolder)[] entries =
+        [
+            (includeOwn, ownFolder.Id.Value, user.Value, true),
+            (includeOther, otherFolder.Id.Value, otherUser.Value, true),
+            (includeAvatars, avatarFolder.Id.Value, null, true),
+            (includeOwn, ownFile.Id.Value, user.Value, false),
+            (includeOther, otherFile.Id.Value, otherUser.Value, false),
+            (includeAvatars, avatarFile.Id.Value, null, false)
+        ];
+        var expected = entries.Where(item => item.Include).ToArray();
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(ownFolder, otherFolder, avatarFolder, ownFile, otherFile, avatarFile, nestedFolder, nestedFile);
+        await db.SaveChangesAsync(ct);
+
+        using var firstResponse = await SendAsync(
+            id: null,
+            userId: user.Value,
+            permission: permissions,
+            query: "?pageSize=1&fields=Name:desc");
+        using var nextResponse = await SendAsync(
+            id: null,
+            userId: user.Value,
+            permission: permissions,
+            query: "?pageNumber=2&pageSize=1&fields=Name:desc");
+        using var fullResponse = await SendAsync(
+            id: null,
+            userId: user.Value,
+            permission: permissions,
+            query: "?pageSize=10&fields=Name:desc");
+
+        firstResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        fullResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var first = await ReadContentsAsync(firstResponse, ct);
+        var next = await ReadContentsAsync(nextResponse, ct);
+        var full = await ReadContentsAsync(fullResponse, ct);
+        first.Folder.ShouldBeNull();
+        first.Contents.TotalCount.ShouldBe(expected.Length);
+        first.Contents.Items.ShouldHaveSingleItem().Id.ShouldBe(expected[0].Id);
+        next.Contents.TotalCount.ShouldBe(expected.Length);
+        next.Contents.PageNumber.ShouldBe(2);
+        next.Contents.Items.ShouldHaveSingleItem().Id.ShouldBe(expected[1].Id);
+        full.Contents.TotalCount.ShouldBe(expected.Length);
+        full.Contents.Items.Select(item => (item.Id, item.UserId, item.IsFolder))
+            .ShouldBe(expected.Select(item => (item.Id, item.UserId, item.IsFolder)));
+    }
+
+    [Theory(DisplayName = "Root contents should reject requests when access or query is invalid")]
+    [InlineData(false, ReadOwn, "", HttpStatusCode.Unauthorized)]
+    [InlineData(true, "", "", HttpStatusCode.Forbidden)]
+    [InlineData(true, ReadOwn, "?folderId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData(true, ReadOwn, "?fields=TypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequests_When_AccessOrQueryIsInvalid(
+        bool authenticated,
+        string permissions,
+        string query,
+        HttpStatusCode expected)
+    {
+        Guid? userId = authenticated ? Guid.NewGuid() : null;
+
+        using var response = await SendAsync(id: null, userId: userId, permission: permissions, query: query);
+
+        response.StatusCode.ShouldBe(expected);
+    }
+
     private static Folder CreateFolder(FileType type, Guid ownerId)
     {
         return Folder.Create(
             name: FolderName.Create("Documents").Value,
             allowedFileType: type,
             userId: type == FileType.Personal ? UserId.Create(ownerId).Value : null).Value;
+    }
+
+    private static Folder CreateFolder(string name, FileType type, UserId? userId)
+    {
+        return Folder.Create(name: FolderName.Create(name).Value, allowedFileType: type, userId: userId).Value;
+    }
+
+    private static File CreateFile(string name, FileType type, UserId? userId)
+    {
+        return File.Create(name: FileName.Create(name).Value, type: type, userId: userId).Value;
     }
 
     private static async Task<GetFolderContentsResponse> ReadContentsAsync(
@@ -157,9 +266,15 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         return contents;
     }
 
-    private async Task<HttpResponseMessage> SendAsync(Guid id, Guid? userId, string permission, string query = "")
+    private async Task<HttpResponseMessage> SendAsync(Guid? id, Guid? userId, string permission, string query = "")
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/{id}/contents{query}");
+        if (id is { } folderId)
+        {
+            var separator = query.Length == 0 ? "?" : "&";
+            query = $"{query}{separator}folderId={folderId}";
+        }
+
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/contents{query}");
         if (userId is { } caller)
         {
             request.Headers.Add(TestAuthenticationHandler.UserIdHeader, caller.ToString());

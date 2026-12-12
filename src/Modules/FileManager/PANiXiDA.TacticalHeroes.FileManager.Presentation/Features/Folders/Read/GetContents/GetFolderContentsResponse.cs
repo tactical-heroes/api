@@ -1,5 +1,5 @@
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetContents;
 
 public sealed record GetFolderContentsResponse(
-    FolderContextResponse Folder,
+    FolderContextResponse? Folder,
     PaginationResult<FolderContentItemResponse> Contents);

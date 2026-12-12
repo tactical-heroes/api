@@ -9,6 +9,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetDetails;
@@ -22,6 +23,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         IFoldersReadRepository
 {
     private readonly DatabaseFacade _database = dbContext.Database;
+    private readonly IQueryable<FileReadDbModel> _files = dbContext.Set<FileReadDbModel>().AsNoTracking();
 
     public Task<PaginationResult<FolderListItemReadModel>> GetPageAsync(
         FoldersFilter filter,
@@ -44,24 +46,31 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
     }
 
     public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
-        Guid id,
-        string allowedFileType,
-        Guid? userId,
+        FolderContentsFilter filter,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
         CancellationToken cancellationToken)
     {
-        var parent = Query.Where(folder =>
-            folder.Id == id && folder.AllowedFileType == allowedFileType && folder.UserId == userId);
+        var types = filter.AllowedFileTypes ?? [];
+        var ownerId = filter.UserId;
+        var personalType = FileType.Personal.Name;
+        var folders = Query.Where(folder => folder.ParentId == null)
+            .Where(folder => types.Contains(folder.AllowedFileType)
+                && (ownerId == null || folder.AllowedFileType != personalType || folder.UserId == ownerId));
+        var files = _files.Where(file => file.FolderId == null)
+            .Where(file => types.Contains(file.Type)
+                && (ownerId == null || file.Type != personalType || file.UserId == ownerId));
 
-        return GetPagedResultAsync<
-            FolderContentItemReadModel,
-            FolderContentItemReadModelMapper,
-            FolderContentItemReadModelSorting>(
-                query: parent,
-                paginationParameters: paginationParameters,
-                sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
-                cancellationToken: cancellationToken);
+        var query = filter.FolderId is { } folderId
+            ? FolderContentItemReadModelMapper.ProjectTo(Query.Where(folder =>
+                folder.Id == folderId && types.Contains(folder.AllowedFileType) && folder.UserId == ownerId))
+            : FolderContentItemReadModelMapper.ProjectTo(folders, files);
+
+        return GetPagedResultAsync<FolderContentItemReadModel, FolderContentItemReadModelSorting>(
+            query: query,
+            paginationParameters: paginationParameters,
+            sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
+            cancellationToken: cancellationToken);
     }
 
     public Task<FolderDetailsReadModel?> GetDetailsByIdAsync(Guid id, CancellationToken cancellationToken)

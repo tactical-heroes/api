@@ -6,5 +6,6 @@ public sealed record FolderContentItemReadModel(
     bool IsFolder,
     string Type,
     string TypeDisplayName,
+    Guid? UserId,
     string? ContentType,
     long? Size) : IReadModel;

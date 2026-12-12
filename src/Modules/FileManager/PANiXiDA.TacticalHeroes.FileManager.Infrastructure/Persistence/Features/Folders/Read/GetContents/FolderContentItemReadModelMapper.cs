@@ -1,5 +1,6 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
@@ -9,9 +10,19 @@ internal sealed class FolderContentItemReadModelMapper
 {
     public static IQueryable<FolderContentItemReadModel> ProjectTo(IQueryable<FolderReadDbModel> query)
     {
-        var folders = query
-            .SelectMany(parent => parent.Children.Where(child =>
-                child.AllowedFileType == parent.AllowedFileType && child.UserId == parent.UserId))
+        var folders = query.SelectMany(parent => parent.Children.Where(child =>
+            child.AllowedFileType == parent.AllowedFileType && child.UserId == parent.UserId));
+        var files = query.SelectMany(parent => parent.Files.Where(file =>
+            file.Type == parent.AllowedFileType && file.UserId == parent.UserId));
+
+        return ProjectTo(folders, files);
+    }
+
+    public static IQueryable<FolderContentItemReadModel> ProjectTo(
+        IQueryable<FolderReadDbModel> folders,
+        IQueryable<FileReadDbModel> files)
+    {
+        var folderItems = folders
             .Select(
                 folder => new
                 {
@@ -19,12 +30,11 @@ internal sealed class FolderContentItemReadModelMapper
                     folder.Name,
                     IsFolder = true,
                     Type = folder.AllowedFileType,
+                    folder.UserId,
                     ContentType = (string?)null,
                     Size = (long?)null
                 });
-        var files = query
-            .SelectMany(parent => parent.Files.Where(file =>
-                file.Type == parent.AllowedFileType && file.UserId == parent.UserId))
+        var fileItems = files
             .Select(
                 file => new
                 {
@@ -32,17 +42,19 @@ internal sealed class FolderContentItemReadModelMapper
                     file.Name,
                     IsFolder = false,
                     file.Type,
+                    file.UserId,
                     file.ContentType,
                     file.Size
                 });
 
-        return folders.Concat(files)
+        return folderItems.Concat(fileItems)
             .Select(item => new FolderContentItemReadModel(
                 Id: item.Id,
                 Name: item.Name,
                 IsFolder: item.IsFolder,
                 Type: item.Type,
                 TypeDisplayName: FileType.FromName(name: item.Type).DisplayName,
+                UserId: item.UserId,
                 ContentType: item.ContentType,
                 Size: item.Size));
     }
