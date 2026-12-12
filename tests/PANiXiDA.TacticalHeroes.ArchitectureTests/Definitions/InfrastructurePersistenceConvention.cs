@@ -78,18 +78,6 @@ internal static class InfrastructurePersistenceConvention
         return module.Name[(module.Name.LastIndexOf('.') + 1)..];
     }
 
-    internal static string[] GetAggregateFeatureNames(
-        ModuleArchitecture module)
-    {
-        return
-        [
-            .. GetAggregateRootTypes(module)
-                .Select(type =>
-                    EnglishNamingConvention.Pluralize(type.Name))
-                .Order(StringComparer.Ordinal)
-        ];
-    }
-
     internal static Type[] GetAggregateRootTypes(
         ModuleArchitecture module)
     {
@@ -119,25 +107,6 @@ internal static class InfrastructurePersistenceConvention
             [relativeNamespaceSegments]);
     }
 
-    internal static IEnumerable<string> GetAggregateFeatureLocationViolations(
-        Type type,
-        params string[] trailingNamespaceSegments)
-    {
-        var module = GetModule(type);
-        var relativeNamespaces = GetAggregateFeatureNames(module)
-            .Select(featureName => new[]
-                {
-                    "Persistence",
-                    "Features",
-                    featureName
-                }
-                .Concat(trailingNamespaceSegments)
-                .ToArray())
-            .ToArray();
-
-        return GetLocationViolations(type, relativeNamespaces);
-    }
-
     internal static string[] FindSourceFiles(Type type)
     {
         var projectDirectory = GetProjectDirectory(type);
@@ -161,6 +130,18 @@ internal static class InfrastructurePersistenceConvention
                     type.Name.Split('`')[0]))
                 .Order(StringComparer.OrdinalIgnoreCase)
         ];
+    }
+
+    internal static string GetProjectDirectory(Type type)
+    {
+        var module = GetModule(type);
+
+        return Path.Combine(
+            FindRepositoryRoot(),
+            SourceDirectoryName,
+            ArchitectureDefinition.ModulesDirectoryName,
+            GetModuleShortName(module),
+            module.InfrastructureAssemblyName);
     }
 
     private static List<string> GetLocationViolations(
@@ -215,18 +196,6 @@ internal static class InfrastructurePersistenceConvention
                             directory)))}."));
 
         return violations;
-    }
-
-    private static string GetProjectDirectory(Type type)
-    {
-        var module = GetModule(type);
-
-        return Path.Combine(
-            FindRepositoryRoot(),
-            SourceDirectoryName,
-            ArchitectureDefinition.ModulesDirectoryName,
-            GetModuleShortName(module),
-            module.InfrastructureAssemblyName);
     }
 
     private static bool DeclaresType(

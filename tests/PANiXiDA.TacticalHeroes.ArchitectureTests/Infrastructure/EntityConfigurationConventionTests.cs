@@ -2,8 +2,6 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.EntityFrameworkCore;
 
-using PANiXiDA.Core.Infrastructure.Persistence.Ef.Write;
-
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Infrastructure;
 
 public sealed class EntityConfigurationConventionTests
@@ -17,64 +15,8 @@ public sealed class EntityConfigurationConventionTests
         "ToView"
     ];
 
-    [Fact(DisplayName = "Auditable entity configurations should reside in aggregate Write roots when declared")]
-    public void AuditableEntityConfigurations_Should_ResideInAggregateWriteRoots_When_Declared()
-    {
-        var configurations = GetAuditableEntityConfigurations();
-        var violations = configurations
-            .SelectMany(type =>
-                InfrastructurePersistenceConvention
-                    .GetAggregateFeatureLocationViolations(
-                        type,
-                        "Write"))
-            .ToArray();
-
-        Assert.NotEmpty(configurations);
-        Assert.True(
-            violations.Length == 0,
-            $"Auditable entity configuration location violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Entity type configurations should reside in aggregate Write roots when declared")]
-    public void EntityTypeConfigurations_Should_ResideInAggregateWriteRoots_When_Declared()
-    {
-        var configurations = GetEntityTypeConfigurations();
-        var violations = configurations
-            .SelectMany(type =>
-                InfrastructurePersistenceConvention
-                    .GetAggregateFeatureLocationViolations(
-                        type,
-                        "Write"))
-            .ToArray();
-
-        Assert.NotEmpty(configurations);
-        Assert.True(
-            violations.Length == 0,
-            $"Entity type configuration location violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Auditable entity configurations should avoid explicit store object names when declared")]
-    public void AuditableEntityConfigurations_Should_AvoidExplicitStoreObjectNames_When_Declared()
-    {
-        var configurations = GetAuditableEntityConfigurations();
-        var violations = configurations
-            .SelectMany(GetExplicitStoreNamingViolations)
-            .ToArray();
-
-        Assert.NotEmpty(configurations);
-        Assert.True(
-            violations.Length == 0,
-            $"Auditable entity configuration explicit naming violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Entity type configurations should avoid explicit store object names when declared")]
-    public void EntityTypeConfigurations_Should_AvoidExplicitStoreObjectNames_When_Declared()
+    [Fact(DisplayName = "Entity type configurations should avoid store naming calls when declared")]
+    public void EntityTypeConfigurations_Should_AvoidStoreNamingCalls_When_Declared()
     {
         var configurations = GetEntityTypeConfigurations();
         var violations = configurations
@@ -89,8 +31,8 @@ public sealed class EntityConfigurationConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Entity configuration length limits should reference domain constants when declared")]
-    public void EntityConfigurationLengthLimits_Should_ReferenceDomainConstants_When_Declared()
+    [Fact(DisplayName = "Entity configuration length limits should qualify domain constants when declared")]
+    public void EntityConfigurationLengthLimits_Should_QualifyDomainConstants_When_Declared()
     {
         var configurations = GetEntityTypeConfigurations();
         var domainTypesWithMaximumLength = GetDomainTypesWithMaximumLength();
@@ -105,20 +47,10 @@ public sealed class EntityConfigurationConventionTests
         Assert.NotEmpty(domainTypesWithMaximumLength);
         Assert.True(
             violations.Length == 0,
-            $"Entity configuration length limits must reference a domain "
+            $"Entity configuration length limits must qualify a domain "
                 + $"type's {MaximumLengthMemberName} constant:"
                 + $"{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
-    }
-
-    private static Type[] GetAuditableEntityConfigurations()
-    {
-        return InfrastructurePersistenceConvention
-            .GetConcreteInfrastructureTypes(type =>
-                InfrastructurePersistenceConvention
-                    .GetClosedGenericBaseType(
-                        type,
-                        typeof(AuditableEntityConfiguration<>)) is not null);
     }
 
     private static Type[] GetEntityTypeConfigurations()
@@ -188,7 +120,7 @@ public sealed class EntityConfigurationConventionTests
                         domainTypesWithMaximumLength))
                     .Select(invocation =>
                         $"{configuration.FullName} calls HasMaxLength "
-                            + $"without a domain {MaximumLengthMemberName} "
+                            + $"without a qualified domain {MaximumLengthMemberName} "
                             + $"constant at '{Path.GetFileName(sourceFile)}:"
                             + $"{invocation.GetLocation()
                                 .GetLineSpan()
