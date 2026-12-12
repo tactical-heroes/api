@@ -45,7 +45,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
                 cancellationToken: cancellationToken);
     }
 
-    public async Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
+    public Task<PaginationResult<FolderContentItemReadModel>> GetContentsPageAsync(
         FolderContentsFilter filter,
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters,
@@ -65,15 +65,12 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
             ? FolderContentItemReadModelMapper.ProjectTo(Query.Where(folder =>
                 folder.Id == folderId && types.Contains(folder.AllowedFileType) && folder.UserId == ownerId))
             : FolderContentItemReadModelMapper.ProjectTo(folders, files);
-        var sorted = FolderContentItemReadModelSorting.ApplySorting(
-            query, FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters));
-        var totalCount = await query.LongCountAsync(cancellationToken);
-        var items = await ApplyPagination(sorted, paginationParameters).ToListAsync(cancellationToken);
-        return PaginationResult<FolderContentItemReadModel>.Create(
-            items: items,
-            pageNumber: paginationParameters.PageNumber,
-            pageSize: paginationParameters.PageSize,
-            totalCount: totalCount);
+
+        return GetPagedResultAsync<FolderContentItemReadModel, FolderContentItemReadModelSorting>(
+            query: query,
+            paginationParameters: paginationParameters,
+            sortingParameters: FolderContentItemReadModelSorting.WithFoldersFirst(sortingParameters),
+            cancellationToken: cancellationToken);
     }
 
     public Task<FolderDetailsReadModel?> GetDetailsByIdAsync(Guid id, CancellationToken cancellationToken)
