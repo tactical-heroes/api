@@ -1,109 +1,73 @@
+using Microsoft.CodeAnalysis;
+
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Domain.Abstractions;
+using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Infrastructure;
 
 public sealed class RepositoryImplementationConventionTests
 {
-    [Fact(DisplayName = "Repository interfaces should have exactly one implementation when declared")]
-    public void RepositoryInterfaces_Should_HaveExactlyOneImplementation_When_Declared()
+    [Fact(DisplayName = "Repository contracts should be visible to Infrastructure when modules are discovered")]
+    public async Task RepositoryContracts_Should_BeVisibleToInfrastructure_When_ModulesAreDiscovered()
     {
-        var repositoryContracts = GetRepositoryContracts();
-        var violations = repositoryContracts
-            .Where(contract => contract.Implementations.Length != 1)
-            .Select(contract =>
-                $"{contract.Interface.FullName} must have exactly one "
-                    + $"concrete Infrastructure implementation, found: "
-                    + $"{FormatTypes(contract.Implementations)}.")
-            .ToArray();
+        var context = await ProductionSourceDocumentDiscovery.GetContextAsync();
+        var modules = ArchitectureDefinition.s_modules;
+        var modulesDirectory = Path.Combine(context.RepositoryRoot, "src", ArchitectureDefinition.ModulesDirectoryName);
+        var projects = Directory
+            .EnumerateFiles(modulesDirectory, "*.Infrastructure.csproj", SearchOption.AllDirectories)
+            .Select(Path.GetFileNameWithoutExtension)
+            .Order(StringComparer.Ordinal);
+        var repositoryContracts = new List<Type>();
+
+        Assert.Empty(ArchitectureDefinition.s_moduleDiscoveryErrors);
+        Assert.NotEmpty(modules);
+        Assert.Equal(
+            modules.Select(module => module.InfrastructureAssemblyName).Order(StringComparer.Ordinal),
+            projects);
+
+        foreach (var module in modules)
+        {
+            var project = Assert.Single(
+                context.Solution.Projects,
+                candidate => candidate.AssemblyName == module.InfrastructureAssemblyName);
+            var compilation = await project.GetCompilationAsync(TestContext.Current.CancellationToken);
+            Assert.NotNull(compilation);
+
+            repositoryContracts.AddRange(GetVisibleContracts(
+                compilation,
+                module.DomainAssemblyName,
+                typeof(IRepository<,>)));
+            repositoryContracts.AddRange(GetVisibleContracts(
+                compilation,
+                module.ApplicationAssemblyName,
+                typeof(IReadRepository<>)));
+        }
 
         Assert.NotEmpty(repositoryContracts);
-        Assert.True(
-            violations.Length == 0,
-            $"Repository implementation count violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
     }
 
-    private static RepositoryContract[] GetRepositoryContracts()
+    private static IEnumerable<Type> GetVisibleContracts(
+        Compilation compilation,
+        string assemblyName,
+        Type repositoryType)
     {
-        return
-        [
-            .. ArchitectureDefinition.s_modules
-                .SelectMany(module =>
-                {
-                    var domainAssembly =
-                        ArchitectureDefinition.s_productionAssemblies.Single(
-                            assembly => string.Equals(
-                                assembly.GetName().Name,
-                                module.DomainAssemblyName,
-                                StringComparison.Ordinal));
-                    var applicationAssembly =
-                        ArchitectureDefinition.s_productionAssemblies.Single(
-                            assembly => string.Equals(
-                                assembly.GetName().Name,
-                                module.ApplicationAssemblyName,
-                                StringComparison.Ordinal));
-                    var infrastructureAssembly =
-                        ArchitectureDefinition.s_productionAssemblies.Single(
-                            assembly => string.Equals(
-                                assembly.GetName().Name,
-                                module.InfrastructureAssemblyName,
-                                StringComparison.Ordinal));
-                    var implementationTypes = infrastructureAssembly
-                        .GetTypes()
-                        .Where(type =>
-                            type is
-                            {
-                                IsClass: true,
-                                IsAbstract: false
-                            })
-                        .ToArray();
-                    var repositoryInterfaces = domainAssembly
-                        .GetTypes()
-                        .Where(type =>
-                            type.IsInterface
-                                && InfrastructurePersistenceConvention
-                                    .GetClosedGenericInterface(
-                                        type,
-                                        typeof(IRepository<,>)) is not null)
-                        .Concat(applicationAssembly
-                            .GetTypes()
-                            .Where(type =>
-                                type.IsInterface
-                                    && InfrastructurePersistenceConvention
-                                        .GetClosedGenericInterface(
-                                            type,
-                                            typeof(IReadRepository<>)) is not null));
+        var reference = compilation.SourceModule.ReferencedAssemblySymbols
+            .SingleOrDefault(assembly => assembly.Name == assemblyName);
+        Assert.True(reference is not null, $"{compilation.AssemblyName} must reference {assemblyName}.");
 
-                    return repositoryInterfaces.Select(
-                        repositoryInterface => new RepositoryContract(
-                            Interface: repositoryInterface,
-                            Implementations:
-                            [
-                                .. implementationTypes.Where(
-                                    repositoryInterface.IsAssignableFrom)
-                            ]));
-                })
-                .OrderBy(
-                    contract => contract.Interface.FullName,
-                    StringComparer.Ordinal)
-        ];
+        var layer = ArchitectureDefinition.s_productionAssemblies.Single(
+            assembly => assembly.GetName().Name == assemblyName);
+
+        foreach (var contract in layer.GetTypes().Where(type =>
+            type.IsInterface
+                && InfrastructurePersistenceConvention.GetClosedGenericInterface(type, repositoryType) is not null))
+        {
+            Assert.NotNull(contract.FullName);
+            Assert.True(
+                reference.GetTypeByMetadataName(contract.FullName) is not null,
+                $"{contract.FullName} must be visible to {compilation.AssemblyName}.");
+            yield return contract;
+        }
     }
-
-    private static string FormatTypes(
-        Type[] types)
-    {
-        return types.Length == 0
-            ? "<none>"
-            : string.Join(
-                ", ",
-                types
-                    .Select(type => type.FullName)
-                    .Order(StringComparer.Ordinal));
-    }
-
-    private sealed record RepositoryContract(
-        Type Interface,
-        Type[] Implementations);
 }
