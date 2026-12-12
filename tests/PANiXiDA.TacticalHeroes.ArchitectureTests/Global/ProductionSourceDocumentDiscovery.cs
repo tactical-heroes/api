@@ -29,6 +29,11 @@ internal static class ProductionSourceDocumentDiscovery
         "Migrations"
     ];
 
+    internal static Task<ProductionSourceContext> GetContextAsync()
+    {
+        return s_context.Value;
+    }
+
     internal static Task<T[]> GetAuthorItemsAsync<T>(
         Func<string, Document, Task<T[]>> getDocumentItemsAsync)
     {
@@ -49,7 +54,7 @@ internal static class ProductionSourceDocumentDiscovery
         Func<string, Document, Task<T[]>> getDocumentItemsAsync,
         IReadOnlyCollection<string> sourceRootDirectoryNames)
     {
-        var context = await s_context.Value;
+        var context = await GetContextAsync();
         var items = new List<T>();
 
         foreach (var project in context.Solution.Projects

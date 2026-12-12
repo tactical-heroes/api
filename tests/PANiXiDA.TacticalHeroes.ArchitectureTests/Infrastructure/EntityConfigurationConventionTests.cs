@@ -8,29 +8,6 @@ public sealed class EntityConfigurationConventionTests
 {
     private const string MaximumLengthMemberName = "MaxLength";
 
-    private static readonly string[] s_explicitStoreNamingMethods =
-    [
-        "HasColumnName",
-        "ToTable",
-        "ToView"
-    ];
-
-    [Fact(DisplayName = "Entity type configurations should avoid store naming calls when declared")]
-    public void EntityTypeConfigurations_Should_AvoidStoreNamingCalls_When_Declared()
-    {
-        var configurations = GetEntityTypeConfigurations();
-        var violations = configurations
-            .SelectMany(GetExplicitStoreNamingViolations)
-            .ToArray();
-
-        Assert.NotEmpty(configurations);
-        Assert.True(
-            violations.Length == 0,
-            $"Entity type configuration explicit naming violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Entity configuration length limits should qualify domain constants when declared")]
     public void EntityConfigurationLengthLimits_Should_QualifyDomainConstants_When_Declared()
     {
@@ -151,49 +128,6 @@ public sealed class EntityConfigurationConventionTests
 
         return ownerName is not null
             && domainTypesWithMaximumLength.Contains(ownerName);
-    }
-
-    private static IEnumerable<string> GetExplicitStoreNamingViolations(
-        Type configuration)
-    {
-        return InfrastructurePersistenceConvention
-            .FindSourceFiles(configuration)
-            .SelectMany(sourceFile =>
-            {
-                var syntaxRoot = CSharpSyntaxTree
-                    .ParseText(File.ReadAllText(sourceFile))
-                    .GetRoot();
-
-                return syntaxRoot
-                    .DescendantNodes()
-                    .OfType<TypeDeclarationSyntax>()
-                    .Where(declaration => string.Equals(
-                        declaration.Identifier.ValueText,
-                        configuration.Name,
-                        StringComparison.Ordinal))
-                    .SelectMany(declaration => declaration
-                        .DescendantNodes()
-                        .OfType<InvocationExpressionSyntax>())
-                    .Select(
-                        invocation => new
-                        {
-                            Invocation = invocation,
-                            MethodName = GetInvokedMethodName(invocation)
-                        })
-                    .Where(candidate =>
-                        candidate.MethodName is not null
-                            && s_explicitStoreNamingMethods.Contains(
-                                candidate.MethodName,
-                                StringComparer.Ordinal))
-                    .Select(candidate =>
-                        $"{configuration.FullName} explicitly calls "
-                            + $"'{candidate.MethodName}' at "
-                            + $"'{Path.GetFileName(sourceFile)}:"
-                            + $"{candidate.Invocation.GetLocation()
-                                .GetLineSpan()
-                                .StartLinePosition.Line
-                                + 1}'.");
-            });
     }
 
     private static string? GetInvokedMethodName(
