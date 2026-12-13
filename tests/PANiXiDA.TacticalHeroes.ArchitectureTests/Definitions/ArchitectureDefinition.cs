@@ -1,11 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-using ArchUnitNET.Domain;
-using ArchUnitNET.Loader;
-
-using static ArchUnitNET.Fluent.ArchRuleDefinition;
-
 using ReflectionAssembly = System.Reflection.Assembly;
 using ReflectionAssemblyName = System.Reflection.AssemblyName;
 
@@ -26,23 +21,9 @@ internal static class ArchitectureDefinition
 
     internal static readonly IReadOnlyCollection<ReflectionAssembly> s_productionAssemblies;
 
-    internal static readonly Architecture s_architecture;
-
     internal static readonly IReadOnlyCollection<ModuleArchitecture> s_modules;
 
     internal static readonly IReadOnlyCollection<string> s_moduleDiscoveryErrors;
-
-    internal static readonly IObjectProvider<IType> s_domainLayer;
-
-    internal static readonly IObjectProvider<IType> s_contractsLayer;
-
-    internal static readonly IObjectProvider<IType> s_applicationLayer;
-
-    internal static readonly IObjectProvider<IType> s_infrastructureLayer;
-
-    internal static readonly IObjectProvider<IType> s_presentationLayer;
-
-    internal static readonly IObjectProvider<IType> s_hostLayer;
 
     private static readonly IReadOnlyCollection<string> s_productionAssemblyNames;
 
@@ -59,59 +40,14 @@ internal static class ArchitectureDefinition
 
         s_moduleDiscoveryResult = DiscoverModules(s_productionAssemblyNames);
 
-        s_architecture = new ArchLoader().LoadAssemblies([.. s_productionAssemblies]).Build();
-
         s_modules = s_moduleDiscoveryResult.Modules;
 
         s_moduleDiscoveryErrors = s_moduleDiscoveryResult.Errors;
-
-        s_domainLayer = Types().That().ResideInAssemblyMatching(DomainAssemblyNamePattern).As("Domain layer");
-
-        s_contractsLayer = Types().That().ResideInAssemblyMatching(ContractsAssemblyNamePattern).As("Contracts layer");
-
-        s_applicationLayer = Types().That().ResideInAssemblyMatching(ApplicationAssemblyNamePattern)
-            .As("Application layer");
-
-        s_infrastructureLayer = Types().That().ResideInAssemblyMatching(InfrastructureAssemblyNamePattern)
-            .As("Infrastructure layer");
-
-        s_presentationLayer = Types().That().ResideInAssemblyMatching(PresentationAssemblyNamePattern)
-            .As("Presentation layer");
-
-        s_hostLayer = Types().That().ResideInAssemblyMatching(AssemblyNamePattern(HostLayerSuffix)).As("Host layer");
     }
-
-    internal static string DomainAssemblyNamePattern =>
-        AssemblyNamePattern(DomainLayerSuffix);
-
-    internal static string ContractsAssemblyNamePattern =>
-        AssemblyNamePattern(ContractsLayerSuffix);
-
-    internal static string ApplicationAssemblyNamePattern =>
-        AssemblyNamePattern(ApplicationLayerSuffix);
-
-    internal static string InfrastructureAssemblyNamePattern =>
-        AssemblyNamePattern(InfrastructureLayerSuffix);
-
-    internal static string PresentationAssemblyNamePattern =>
-        AssemblyNamePattern(PresentationLayerSuffix);
 
     internal static string IncludeNamespaceSegment(string namespaceSegment)
     {
         return $".*\\.{Regex.Escape(namespaceSegment)}(\\..*)?$";
-    }
-
-    internal static IObjectProvider<IType> TypesInAssembly(string assemblyName)
-    {
-        return Types()
-            .That()
-            .ResideInAssemblyMatching(
-                $"^{Regex.Escape(assemblyName)}(,.*)?$");
-    }
-
-    private static string AssemblyNamePattern(string suffix)
-    {
-        return $".*{Regex.Escape(suffix)}(,.*)?$";
     }
 
     private static ReflectionAssembly[] LoadProductionAssemblies()
