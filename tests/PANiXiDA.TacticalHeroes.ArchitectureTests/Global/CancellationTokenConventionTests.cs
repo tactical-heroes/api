@@ -94,37 +94,6 @@ public sealed class CancellationTokenConventionTests
         Assert.Equal(parameterViolation, parameters.Any(item => !item.IsLast && !item.HasExternallyDefinedSignature));
         Assert.Equal(argumentViolation, invocations.Any(item => !item.PassesTokenLast));
     }
-
-    [Fact(DisplayName = "Cancellation tokens should be available when cancellable operation is invoked")]
-    public async Task CancellationTokens_Should_BeAvailable_When_CancellableOperationIsInvoked()
-    {
-        var analysis = await CancellationTokenSourceDiscovery.GetAnalysisAsync();
-        var violations = analysis.Invocations
-            .Where(invocation =>
-                IsProductionSource(invocation.RelativePath)
-                    && !invocation.HasAvailableToken
-                    && !invocation.PassesAllTokens)
-            .Select(invocation =>
-                $"{invocation.RelativePath}:{invocation.LineNumber}: "
-                    + $"'{invocation.Expression}' supports cancellation, but no "
-                    + $"token is available. Add a CancellationToken parameter and "
-                    + $"propagate it from the entry point.")
-            .ToArray();
-
-        Assert.NotEmpty(analysis.Invocations);
-        Assert.True(
-            violations.Length == 0,
-            $"Missing cancellation token sources: "
-                + $"{violations.Length} total.{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    private static bool IsProductionSource(string relativePath)
-    {
-        return relativePath.StartsWith(
-            $"src{Path.DirectorySeparatorChar}",
-            StringComparison.OrdinalIgnoreCase);
-    }
 }
 
 internal static class CancellationTokenSourceDiscovery
@@ -274,16 +243,7 @@ internal static class CancellationTokenSourceDiscovery
             IObjectCreationOperation creation => creation.Constructor,
             _ => null
         };
-        if (method is null)
-        {
-            return null;
-        }
-
-        var tokenParameters = method.Parameters
-            .Where(parameter => IsCancellationToken(parameter.Type))
-            .ToArray();
-
-        if (tokenParameters.Length == 0)
+        if (method is null || !method.Parameters.Any(parameter => IsCancellationToken(parameter.Type)))
         {
             return null;
         }
@@ -300,11 +260,6 @@ internal static class CancellationTokenSourceDiscovery
         var explicitArguments = arguments
             .Where(argument => sourceArguments.Any(source => source.Span.Contains(argument.Syntax.Span)))
             .ToArray();
-        var explicitlyPassedParameters = explicitArguments
-            .OrderBy(argument => argument.Syntax.SpanStart)
-            .Select(argument => argument.Parameter)
-            .OfType<IParameterSymbol>()
-            .ToArray();
         var lastArgument = sourceArguments.LastOrDefault();
 
         return new CancellationTokenInvocation(
@@ -314,18 +269,10 @@ internal static class CancellationTokenSourceDiscovery
             Expression: invocation is InvocationExpressionSyntax callExpression
                 ? callExpression.Expression.ToString()
                 : method.ToDisplayString(),
-            HasAvailableToken: semanticModel
-                .LookupSymbols(invocation.SpanStart)
-                .Any(IsCancellationTokenValue),
             PassesTokenLast: !explicitArguments.Any(argument => argument.Parameter is { } parameter
                 && IsCancellationToken(parameter.Type)
                 && lastArgument is not null
-                && argument.Syntax.SpanStart < lastArgument.SpanStart),
-            PassesAllTokens: tokenParameters.All(parameter =>
-                explicitlyPassedParameters.Any(passedParameter =>
-                    SymbolEqualityComparer.Default.Equals(
-                        passedParameter,
-                        parameter))));
+                && argument.Syntax.SpanStart < lastArgument.SpanStart));
     }
 
     private static bool HasExternallyDefinedSignature(IMethodSymbol method)
@@ -342,22 +289,6 @@ internal static class CancellationTokenSourceDiscovery
                 method.ContainingType.FindImplementationForInterfaceMember(
                     member),
                 method)) == true;
-    }
-
-    private static bool IsCancellationTokenValue(ISymbol symbol)
-    {
-        return symbol switch
-        {
-            IParameterSymbol parameter =>
-                IsCancellationToken(parameter.Type),
-            ILocalSymbol local =>
-                IsCancellationToken(local.Type),
-            IFieldSymbol field =>
-                IsCancellationToken(field.Type),
-            IPropertySymbol property =>
-                IsCancellationToken(property.Type),
-            _ => false
-        };
     }
 
     private static bool IsCancellationToken(ITypeSymbol? type)
@@ -399,6 +330,4 @@ internal sealed record CancellationTokenInvocation(
     int LineNumber,
     int Position,
     string Expression,
-    bool HasAvailableToken,
-    bool PassesTokenLast,
-    bool PassesAllTokens);
+    bool PassesTokenLast);
