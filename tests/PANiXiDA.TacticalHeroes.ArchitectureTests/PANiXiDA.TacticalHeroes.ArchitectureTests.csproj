@@ -11,8 +11,8 @@
         <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
         <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
         <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+        <PackageReference Include="PANiXiDA.Core.ArchitectureTests" PrivateAssets="all" />
         <PackageReference Include="PANiXiDA.Core.Infrastructure.Persistence.Ef" />
-        <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
         <PackageReference Include="xunit.v3" />
     </ItemGroup>
 
@@ -21,7 +21,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Using Include="ArchUnitNET.xUnitV3" />
         <Using Include="PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions" />
         <Using Include="Xunit" />
     </ItemGroup>
