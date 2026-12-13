@@ -6,37 +6,25 @@ using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
-
-using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Deferred.ReconcileVersions;
 
 public sealed class ReconcileFileVersionsHandlerTests
 {
-    private readonly IFilesRepository _files = Substitute.For<IFilesRepository>();
+    private readonly IFilesReadRepository _files = Substitute.For<IFilesReadRepository>();
     private readonly IFileStorage _storage = Substitute.For<IFileStorage>();
-    private readonly File _file = File.Create(FileName.Create("avatar.png").Value, FileType.Avatar, null).Value;
-    private readonly ReconcileFileVersionsCommand _command;
-
-    public ReconcileFileVersionsHandlerTests()
-    {
-        _file.CompleteUpload(
-            FileContentType.Create("text/plain").Value,
-            FileSize.Create(4).Value,
-            FileVersionId.Create("active").Value);
-        _command = new ReconcileFileVersionsCommand(_file.Id.Value, _file.StorageKey.Value, Guid.NewGuid());
-    }
+    private readonly ReconcileFileVersionsCommand _command = new(Guid.NewGuid(), "avatar/file", Guid.NewGuid());
 
     [Fact(DisplayName = "Version check should remove only replays when the same link is reused")]
     public async Task HandleAsync_Should_RemoveOnlyReplays_When_TheSameLinkIsReused()
     {
         var ct = TestContext.Current.CancellationToken;
         var active = Metadata("active");
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_file);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(_ => new FileVersionReadModel("active"));
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(active);
         _storage.GetMetadataAsync(_command.StorageKey, ct).Returns(Metadata("a"), Metadata("z"), active);
 
@@ -53,7 +41,8 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_Stop_When_ALaterUploadBecomesCurrent()
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_file);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(new FileVersionReadModel("active"));
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(Metadata("active"));
         _storage.GetMetadataAsync(_command.StorageKey, ct)
             .Returns(Metadata("replay"), Metadata("new", Guid.NewGuid()));
@@ -72,20 +61,8 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_PreserveContent_When_TheReservationChanges(string? next)
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(
-            _ => _file,
-            _ =>
-            {
-                if (next is null)
-                {
-                    return null;
-                }
-
-                var attempt = _file.BeginContentUpdate().Value;
-                var version = FileVersionId.Create(next).Value;
-                _file.CompleteContentUpdate(attempt, _file.ContentType!, _file.Size!, version);
-                return _file;
-            });
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(new FileVersionReadModel("active"), next is null ? null : new FileVersionReadModel(next));
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(Metadata("active"));
         _storage.GetMetadataAsync(_command.StorageKey, ct).Returns(Metadata("replay"));
 
@@ -95,10 +72,15 @@ public sealed class ReconcileFileVersionsHandlerTests
         await _storage.DidNotReceive().DeleteAsync(_command.StorageKey, Arg.Any<string>(), ct);
     }
 
-    [Fact(DisplayName = "Version check should skip storage when no ready version exists")]
-    public async Task HandleAsync_Should_SkipStorage_When_NoReadyVersionExists()
+    [Theory(DisplayName = "Version check should skip storage when no valid ready version exists")]
+    [InlineData(null)]
+    [InlineData("null")]
+    [InlineData("")]
+    public async Task HandleAsync_Should_SkipStorage_When_NoValidReadyVersionExists(string? versionId)
     {
         var ct = TestContext.Current.CancellationToken;
+        FileVersionReadModel? version = versionId is null ? null : new FileVersionReadModel(versionId);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct).Returns(version);
 
         var result = await CreateHandler().HandleAsync(_command, ct);
 
@@ -116,7 +98,8 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_PreserveContent_When_StorageEvidenceIsIncomplete(string scenario)
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_file);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(new FileVersionReadModel("active"));
         FileMetadata? current = scenario switch
         {
             "missing-head" => null,
@@ -148,7 +131,8 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_AvoidRepeatedDeletes_When_StorageReturnsAStaleVersion()
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_file);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(new FileVersionReadModel("active"));
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(Metadata("active"));
         _storage.GetMetadataAsync(_command.StorageKey, ct).Returns(Metadata("replay"));
 
@@ -162,7 +146,8 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_AllowRetry_When_DeletionFails()
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_file);
+        _files.GetReadyVersionAsync(_command.FileId, _command.StorageKey, ct)
+            .Returns(new FileVersionReadModel("active"));
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(Metadata("active"));
         _storage.GetMetadataAsync(_command.StorageKey, ct).Returns(Metadata("replay"));
         _storage.DeleteAsync(_command.StorageKey, "replay", ct).ThrowsAsync(new IOException());

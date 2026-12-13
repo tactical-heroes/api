@@ -2,10 +2,13 @@ using Microsoft.EntityFrameworkCore;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.Common;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.GetList;
@@ -37,6 +40,17 @@ public sealed class FilesReadRepository(FileManagerReadDbContext dbContext)
     public Task<FileDetailsReadModel?> GetDetailsByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return GetByIdAsync<FileDetailsReadModel, FileDetailsReadModelMapper>(id, cancellationToken);
+    }
+
+    public Task<FileVersionReadModel?> GetReadyVersionAsync(
+        Guid id,
+        string storageKey,
+        CancellationToken cancellationToken)
+    {
+        var query = Query.Where(file =>
+            file.Id == id && file.StorageKey == storageKey && file.Status == FileStatus.Ready.Name);
+
+        return FileVersionReadModelMapper.ProjectTo(query).SingleOrDefaultAsync(cancellationToken);
     }
 
     private static IQueryable<FileReadDbModel> ApplyFilter(
