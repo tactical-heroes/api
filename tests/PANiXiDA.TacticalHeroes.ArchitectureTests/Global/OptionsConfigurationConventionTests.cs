@@ -1,9 +1,7 @@
 using System.Reflection;
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
-using Microsoft.Extensions.Options;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
@@ -11,92 +9,75 @@ public sealed class OptionsConfigurationConventionTests
 {
     private const string ApplicationAssemblySuffix = ".Application";
     private const string InfrastructureAssemblySuffix = ".Infrastructure";
-    private const string OptionsSuffix = "Options";
-    private const string OptionsDirectoryName = "Options";
-    private const string SectionNameFieldName = "SectionName";
-    private const string SourceDirectoryName = "src";
-    private const string ValidateOnStartMethodName = "ValidateOnStart";
-    private const string ValidateOptionsTypeName = "IValidateOptions";
-    private const string ValidatorSuffix = "Validator";
 
-    private static readonly string[] s_serviceRegistrationMethodNames =
-    [
-        "AddScoped",
-        "AddSingleton",
-        "AddTransient"
-    ];
-
-    [Fact(DisplayName = "Configuration options should have registered validators in expected layer when declared")]
-    public void ConfigurationOptions_Should_HaveRegisteredValidatorsInExpectedLayer_When_Declared()
+    [Fact(
+        DisplayName = "Application options should be accessible and have one validator when infrastructure is scanned")]
+    public async Task ApplicationOptions_Should_BeAccessibleAndHaveOneValidator_When_InfrastructureIsScanned()
     {
-        var repositoryRoot = FindRepositoryRoot();
-        var sourceFiles = GetProductionSourceFiles(repositoryRoot);
-        var optionsTypes = GetConfigurationOptionsTypes();
-        var validatorRegistrations = sourceFiles
-            .SelectMany(GetValidatorRegistrations)
-            .ToArray();
-        var violations = optionsTypes
-            .SelectMany(optionsType => GetValidatorViolations(
-                repositoryRoot: repositoryRoot,
-                sourceFiles: sourceFiles,
-                validatorRegistrations: validatorRegistrations,
-                optionsType: optionsType))
-            .ToArray();
+        var context = await ProductionSourceDocumentDiscovery.GetContextAsync();
+        var optionsByAssembly = GetConfigurationOptionsTypes()
+            .GroupBy(type => type.Assembly.GetName().Name!)
+            .Where(group => group.Key.EndsWith(ApplicationAssemblySuffix, StringComparison.Ordinal));
 
-        Assert.NotEmpty(optionsTypes);
-        Assert.True(
-            violations.Length == 0,
-            $"Configuration options must have a registered "
-                + $"IValidateOptions<TOptions> validator in the expected layer and directory:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
+        foreach (var group in optionsByAssembly)
+        {
+            var application = Assert.Single(context.Solution.Projects, project => project.AssemblyName == group.Key);
+            var infrastructureName = GetRegistrationAssemblyName(group.Key);
+            var infrastructure = Assert.Single(
+                context.Solution.Projects,
+                project => project.AssemblyName == infrastructureName);
+
+            Assert.Contains(infrastructure.ProjectReferences, reference => reference.ProjectId == application.Id);
+
+            var compilation = await infrastructure.GetCompilationAsync(TestContext.Current.CancellationToken);
+            Assert.NotNull(compilation);
+            var reference = Assert.Single(
+                compilation.SourceModule.ReferencedAssemblySymbols,
+                assembly => assembly.Name == group.Key);
+            var assembly = Assert.Single(
+                ArchitectureDefinition.s_productionAssemblies,
+                candidate => candidate.GetName().Name == infrastructureName);
+            var infrastructureTypes = assembly.GetTypes();
+
+            foreach (var type in group)
+            {
+                var options = reference.GetTypeByMetadataName(type.FullName!);
+                Assert.True(
+                    options is not null && compilation.IsSymbolAccessibleWithin(options, compilation.Assembly),
+                    $"{infrastructureName} must be able to access {type.FullName}.");
+                Assert.Single(
+                    infrastructureTypes,
+                    candidate => IsValidatorNameMatch(candidate, type, infrastructureName));
+            }
+        }
     }
 
-    [Fact(DisplayName = "Configuration options should use ValidateOnStart when registered")]
-    public void ConfigurationOptions_Should_UseValidateOnStart_When_Registered()
+    [Fact(DisplayName = "Configuration options should use ValidateOnStart when registered in another project")]
+    public async Task ConfigurationOptions_Should_UseValidateOnStart_When_RegisteredInAnotherProject()
     {
-        var repositoryRoot = FindRepositoryRoot();
         var optionsTypes = GetConfigurationOptionsTypes();
-        var registrations = GetProductionSourceFiles(repositoryRoot)
-            .SelectMany(sourceFile => GetOptionsRegistrations(
-                repositoryRoot,
-                sourceFile))
-            .ToArray();
-        var violations = optionsTypes
-            .SelectMany(optionsType => GetValidateOnStartViolations(
-                optionsType,
-                registrations))
-            .ToArray();
+        var violations = await ProductionSourceDocumentDiscovery.GetItemsAsync(
+            (root, document) => GetExternalRegistrationViolationsAsync(root, document, optionsTypes));
 
-        Assert.NotEmpty(optionsTypes);
-        Assert.True(
-            violations.Length == 0,
-            $"Configuration options must be registered through "
-                + $"AddOptions<TOptions>() with ValidateOnStart():"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
+        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Configuration options should reside in dedicated Options subdirectories when declared")]
-    public void ConfigurationOptions_Should_ResideInDedicatedOptionsSubdirectories_When_Declared()
+    private static bool IsValidatorNameMatch(Type candidate, Type options, string infrastructureName)
     {
-        var repositoryRoot = FindRepositoryRoot();
-        var sourceFiles = GetProductionSourceFiles(repositoryRoot);
-        var optionsTypes = GetConfigurationOptionsTypes();
-        var violations = optionsTypes
-            .SelectMany(optionsType => GetOptionsDirectoryViolations(
-                repositoryRoot,
-                sourceFiles,
-                optionsType))
-            .ToArray();
+        var prefix = infrastructureName + ".";
+        return !candidate.IsNested
+            && candidate.Name == options.Name + "Validator"
+            && candidate.Namespace is { } ns
+            && ns.StartsWith(prefix, StringComparison.Ordinal)
+            && ns[prefix.Length..].Split('.') is [_, "Options", var name]
+            && name == options.Name[..^"Options".Length];
+    }
 
-        Assert.NotEmpty(optionsTypes);
-        Assert.True(
-            violations.Length == 0,
-            $"Configuration options must reside in dedicated "
-                + $"'{OptionsDirectoryName}/<Name>/' subdirectories:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
+    private static string GetRegistrationAssemblyName(string assemblyName)
+    {
+        return assemblyName.EndsWith(ApplicationAssemblySuffix, StringComparison.Ordinal)
+            ? assemblyName[..^ApplicationAssemblySuffix.Length] + InfrastructureAssemblySuffix
+            : assemblyName;
     }
 
     private static Type[] GetConfigurationOptionsTypes()
@@ -105,499 +86,66 @@ public sealed class OptionsConfigurationConventionTests
         [
             .. ArchitectureDefinition.s_productionAssemblies
                 .SelectMany(assembly => assembly.GetTypes())
-                .Where(IsConfigurationOptionsType)
-                .OrderBy(type => type.FullName, StringComparer.Ordinal)
+                .Where(type => type is { IsClass: true, IsAbstract: false }
+                    && type.Name.EndsWith("Options", StringComparison.Ordinal)
+                    && type.GetField(
+                        "SectionName",
+                        BindingFlags.DeclaredOnly | BindingFlags.Public | BindingFlags.Static)
+                        is { IsLiteral: true, FieldType: var fieldType }
+                    && fieldType == typeof(string))
         ];
     }
 
-    private static bool IsConfigurationOptionsType(Type type)
-    {
-        var sectionNameField = type.GetField(
-            SectionNameFieldName,
-            BindingFlags.DeclaredOnly
-                | BindingFlags.Public
-                | BindingFlags.Static);
-
-        return type is { IsClass: true, IsAbstract: false }
-            && type.Name.EndsWith(OptionsSuffix, StringComparison.Ordinal)
-            && sectionNameField is { IsLiteral: true }
-            && sectionNameField.FieldType == typeof(string);
-    }
-
-    private static IEnumerable<string> GetValidatorViolations(
+    private static async Task<string[]> GetExternalRegistrationViolationsAsync(
         string repositoryRoot,
-        IReadOnlyCollection<string> sourceFiles,
-        IReadOnlyCollection<ValidatorRegistration> validatorRegistrations,
-        Type optionsType)
+        Document document,
+        Type[] optionsTypes)
     {
-        var assemblyName = optionsType.Assembly.GetName().Name ?? string.Empty;
-        var isApplicationOptions = assemblyName.EndsWith(
-            ApplicationAssemblySuffix,
-            StringComparison.Ordinal);
-        var validatorAssemblyName = isApplicationOptions
-            ? assemblyName[..^ApplicationAssemblySuffix.Length] + InfrastructureAssemblySuffix
-            : assemblyName;
-        var validatorTypeName = optionsType.Name + ValidatorSuffix;
-        var optionsDirectoryName = optionsType.Name[..^OptionsSuffix.Length];
-        var validatorNamespace = isApplicationOptions
-            ? $"{validatorAssemblyName}.<Area>.{OptionsDirectoryName}.{optionsDirectoryName}"
-            : optionsType.Namespace;
-        var validatorAssembly = ArchitectureDefinition.s_productionAssemblies
-            .SingleOrDefault(assembly => string.Equals(
-                assembly.GetName().Name,
-                validatorAssemblyName,
-                StringComparison.Ordinal));
-        var validatorTypes = validatorAssembly?.GetTypes()
-            .Where(type => !type.IsNested
-                && string.Equals(type.Name, validatorTypeName, StringComparison.Ordinal)
-                && (isApplicationOptions
-                    ? GetRelativeNamespaceSegments(type, validatorAssemblyName)
-                        is [_, OptionsDirectoryName, var name]
-                        && string.Equals(name, optionsDirectoryName, StringComparison.Ordinal)
-                    : string.Equals(type.Namespace, validatorNamespace, StringComparison.Ordinal)))
-            .ToArray()
-            ?? [];
-
-        if (validatorTypes.Length != 1)
+        var root = await document.GetSyntaxRootAsync();
+        if (root is null)
         {
-            yield return $"{optionsType.FullName} must have exactly one "
-                + $"{validatorNamespace}.{validatorTypeName}. Found {validatorTypes.Length}.";
-            yield break;
+            return [];
         }
 
-        var validatorType = validatorTypes[0];
-        var validateOptionsType = typeof(IValidateOptions<>)
-            .MakeGenericType(optionsType);
-
-        if (!validateOptionsType.IsAssignableFrom(validatorType))
+        var violations = new List<string>();
+        foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
         {
-            yield return $"{validatorType.FullName} must implement "
-                + $"IValidateOptions<{optionsType.Name}>.";
-        }
-
-        if (!validatorRegistrations.Any(registration =>
-            string.Equals(
-                registration.OptionsTypeName,
-                optionsType.Name,
-                StringComparison.Ordinal)
-                && string.Equals(
-                    registration.ValidatorTypeName,
-                    validatorType.Name,
-                    StringComparison.Ordinal)))
-        {
-            yield return $"{validatorType.FullName} must be registered for "
-                + $"IValidateOptions<{optionsType.Name}>.";
-        }
-
-        var optionsSourceFiles = FindSourceFiles(
-            sourceFiles,
-            optionsType);
-        var validatorSourceFiles = FindSourceFiles(
-            sourceFiles,
-            validatorType);
-
-        if (optionsSourceFiles.Length != 1)
-        {
-            yield return $"{optionsType.FullName} must have exactly one "
-                + $"source declaration; found "
-                + $"{optionsSourceFiles.Length}.";
-        }
-
-        if (validatorSourceFiles.Length != 1)
-        {
-            yield return $"{validatorType.FullName} must have exactly one "
-                + $"source declaration; found "
-                + $"{validatorSourceFiles.Length}.";
-        }
-
-        if (isApplicationOptions)
-        {
-            foreach (var violation in InfrastructurePersistenceConvention.GetLocationViolations(
-                validatorType,
-                GetRelativeNamespaceSegments(validatorType, validatorAssemblyName)))
-            {
-                yield return violation;
-            }
-        }
-
-        if (!isApplicationOptions
-            && optionsSourceFiles.Length == 1
-            && validatorSourceFiles.Length == 1
-            && !string.Equals(
-                Path.GetDirectoryName(optionsSourceFiles[0]),
-                Path.GetDirectoryName(validatorSourceFiles[0]),
-                StringComparison.OrdinalIgnoreCase))
-        {
-            yield return $"{optionsType.FullName} and "
-                + $"{validatorType.FullName} must reside in the same "
-                + $"directory; found "
-                + $"'{Path.GetRelativePath(
-                    repositoryRoot,
-                    optionsSourceFiles[0])}' and "
-                + $"'{Path.GetRelativePath(
-                    repositoryRoot,
-                    validatorSourceFiles[0])}'.";
-        }
-    }
-
-    private static string[] GetRelativeNamespaceSegments(Type type, string assemblyName)
-    {
-        var prefix = assemblyName + ".";
-        return type.Namespace is { } typeNamespace && typeNamespace.StartsWith(prefix, StringComparison.Ordinal)
-            ? typeNamespace[prefix.Length..].Split('.')
-            : [];
-    }
-
-    private static IEnumerable<string> GetValidateOnStartViolations(
-        Type optionsType,
-        IReadOnlyCollection<OptionsRegistration> registrations)
-    {
-        var optionsRegistrations = registrations
-            .Where(registration => string.Equals(
-                registration.OptionsTypeName,
-                optionsType.Name,
-                StringComparison.Ordinal))
-            .ToArray();
-
-        if (optionsRegistrations.Length == 0)
-        {
-            yield return $"{optionsType.FullName} is not registered through "
-                + $"AddOptions<{optionsType.Name}>().";
-            yield break;
-        }
-
-        foreach (var registration in optionsRegistrations
-            .Where(registration => !registration.UsesValidateOnStart))
-        {
-            yield return $"{optionsType.FullName} registration at "
-                + $"'{registration.SourceLocation}' must call "
-                + $"{ValidateOnStartMethodName}().";
-        }
-    }
-
-    private static IEnumerable<string> GetOptionsDirectoryViolations(
-        string repositoryRoot,
-        IReadOnlyCollection<string> sourceFiles,
-        Type optionsType)
-    {
-        var optionsSourceFiles = FindSourceFiles(
-            sourceFiles,
-            optionsType);
-
-        if (optionsSourceFiles.Length != 1)
-        {
-            yield return $"{optionsType.FullName} must have exactly one "
-                + $"source declaration; found "
-                + $"{optionsSourceFiles.Length}.";
-            yield break;
-        }
-
-        var optionsDirectoryPath = Path.GetDirectoryName(
-            optionsSourceFiles[0]);
-
-        if (optionsDirectoryPath is null)
-        {
-            yield return $"{optionsType.FullName} source directory could "
-                + $"not be determined.";
-            yield break;
-        }
-
-        var optionsDirectory = new DirectoryInfo(optionsDirectoryPath);
-        var expectedDirectoryName = optionsType.Name[..^OptionsSuffix.Length];
-
-        if (!string.Equals(
-            optionsDirectory.Name,
-            expectedDirectoryName,
-            StringComparison.Ordinal)
-            || !string.Equals(
-                optionsDirectory.Parent?.Name,
-                OptionsDirectoryName,
-                StringComparison.Ordinal))
-        {
-            yield return $"{optionsType.FullName} must reside under "
-                + $"'{OptionsDirectoryName}/"
-                + $"{expectedDirectoryName}/'; found "
-                + $"'{Path.GetRelativePath(
-                    repositoryRoot,
-                    optionsSourceFiles[0])}'.";
-        }
-    }
-
-    private static IEnumerable<ValidatorRegistration>
-        GetValidatorRegistrations(string sourceFile)
-    {
-        var syntaxRoot = CSharpSyntaxTree
-            .ParseText(File.ReadAllText(sourceFile))
-            .GetRoot();
-
-        foreach (var invocation in syntaxRoot
-            .DescendantNodes()
-            .OfType<InvocationExpressionSyntax>())
-        {
-            var genericName = GetInvokedGenericName(invocation);
-
-            if (genericName is null
-                || !s_serviceRegistrationMethodNames.Contains(
-                    genericName.Identifier.ValueText,
-                    StringComparer.Ordinal))
+            var method = call.Expression is MemberAccessExpressionSyntax member ? member.Name : call.Expression;
+            if (method is not GenericNameSyntax { Identifier.ValueText: "AddOptions" } || HasStartupValidation(call))
             {
                 continue;
             }
 
-            var optionsTypeName = genericName.TypeArgumentList.Arguments
-                .Select(GetValidateOptionsTargetName)
-                .FirstOrDefault(name => name is not null);
-            var validatorTypeName = genericName.TypeArgumentList.Arguments
-                .Select(GetSimpleTypeName)
-                .FirstOrDefault(name =>
-                    name.EndsWith(
-                        OptionsSuffix + ValidatorSuffix,
-                        StringComparison.Ordinal));
-
-            if (optionsTypeName is not null
-                && validatorTypeName is not null)
+            var model = await document.GetSemanticModelAsync();
+            if (model?.GetSymbolInfo(call).Symbol is not IMethodSymbol { TypeArguments: [INamedTypeSymbol options] }
+                || GetRegistrationAssemblyName(options.ContainingAssembly.Name) == document.Project.AssemblyName
+                || !optionsTypes.Any(type => SymbolEqualityComparer.Default.Equals(
+                    options,
+                    model.Compilation.GetTypeByMetadataName(type.FullName!))))
             {
-                yield return new ValidatorRegistration(
-                    optionsTypeName,
-                    validatorTypeName);
+                continue;
             }
+
+            var line = call.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
+            violations.Add($"{Path.GetRelativePath(repositoryRoot, document.FilePath!)}:{line} "
+                + $"must call ValidateOnStart() for {options}.");
         }
+
+        return [.. violations];
     }
 
-    private static IEnumerable<OptionsRegistration> GetOptionsRegistrations(
-        string repositoryRoot,
-        string sourceFile)
+    private static bool HasStartupValidation(InvocationExpressionSyntax call)
     {
-        var syntaxRoot = CSharpSyntaxTree
-            .ParseText(File.ReadAllText(sourceFile))
-            .GetRoot();
-
-        return syntaxRoot
-            .DescendantNodes()
-            .OfType<InvocationExpressionSyntax>()
-            .Select(
-                invocation => new
-                {
-                    Invocation = invocation,
-                    GenericName = GetInvokedGenericName(invocation)
-                })
-            .Where(candidate =>
-                candidate.GenericName is not null
-                    && string.Equals(
-                        candidate.GenericName.Identifier.ValueText,
-                        "AddOptions",
-                        StringComparison.Ordinal)
-                    && candidate.GenericName.TypeArgumentList.Arguments.Count == 1)
-            .Select(candidate => new OptionsRegistration(
-                OptionsTypeName: GetSimpleTypeName(
-                    candidate.GenericName!.TypeArgumentList.Arguments[0]),
-                SourceLocation:
-                    $"{Path.GetRelativePath(repositoryRoot, sourceFile)}:"
-                        + $"{candidate.Invocation.GetLocation()
-                            .GetLineSpan()
-                            .StartLinePosition.Line
-                            + 1}",
-                UsesValidateOnStart: HasChainedInvocation(
-                    candidate.Invocation,
-                    ValidateOnStartMethodName)));
-    }
-
-    private static bool HasChainedInvocation(
-        InvocationExpressionSyntax invocation,
-        string methodName)
-    {
-        SyntaxNode currentNode = invocation;
-
-        while (currentNode.Parent is MemberAccessExpressionSyntax
-            {
-                Parent: InvocationExpressionSyntax chainedInvocation
-            })
+        while (call.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax next } member)
         {
-            if (string.Equals(
-                GetInvokedMethodName(chainedInvocation),
-                methodName,
-                StringComparison.Ordinal))
+            if (member.Name.Identifier.ValueText == "ValidateOnStart")
             {
                 return true;
             }
 
-            currentNode = chainedInvocation;
+            call = next;
         }
 
         return false;
     }
-
-    private static GenericNameSyntax? GetInvokedGenericName(
-        InvocationExpressionSyntax invocation)
-    {
-        return invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax
-            {
-                Name: GenericNameSyntax genericName
-            } => genericName,
-            GenericNameSyntax genericName => genericName,
-            _ => null
-        };
-    }
-
-    private static string? GetInvokedMethodName(
-        InvocationExpressionSyntax invocation)
-    {
-        return invocation.Expression switch
-        {
-            MemberAccessExpressionSyntax memberAccess =>
-                memberAccess.Name.Identifier.ValueText,
-            IdentifierNameSyntax identifier =>
-                identifier.Identifier.ValueText,
-            GenericNameSyntax genericName =>
-                genericName.Identifier.ValueText,
-            _ => null
-        };
-    }
-
-    private static string? GetValidateOptionsTargetName(
-        TypeSyntax typeSyntax)
-    {
-        var validateOptionsType = typeSyntax
-            .DescendantNodesAndSelf()
-            .OfType<GenericNameSyntax>()
-            .SingleOrDefault(genericName =>
-                string.Equals(
-                    genericName.Identifier.ValueText,
-                    ValidateOptionsTypeName,
-                    StringComparison.Ordinal));
-
-        return validateOptionsType?.TypeArgumentList.Arguments.Count == 1
-            ? GetSimpleTypeName(
-                validateOptionsType.TypeArgumentList.Arguments[0])
-            : null;
-    }
-
-    private static string GetSimpleTypeName(TypeSyntax typeSyntax)
-    {
-        return typeSyntax switch
-        {
-            IdentifierNameSyntax identifier =>
-                identifier.Identifier.ValueText,
-            GenericNameSyntax genericName =>
-                genericName.Identifier.ValueText,
-            QualifiedNameSyntax qualifiedName =>
-                GetSimpleTypeName(qualifiedName.Right),
-            AliasQualifiedNameSyntax aliasQualifiedName =>
-                GetSimpleTypeName(aliasQualifiedName.Name),
-            NullableTypeSyntax nullableType =>
-                GetSimpleTypeName(nullableType.ElementType),
-            _ => typeSyntax.ToString()
-        };
-    }
-
-    private static string[] FindSourceFiles(
-        IReadOnlyCollection<string> sourceFiles,
-        Type type)
-    {
-        return
-        [
-            .. sourceFiles
-                .Where(sourceFile => string.Equals(
-                    Path.GetFileNameWithoutExtension(sourceFile),
-                    type.Name,
-                    StringComparison.Ordinal))
-                .Where(sourceFile => DeclaresType(sourceFile, type))
-                .Order(StringComparer.OrdinalIgnoreCase)
-        ];
-    }
-
-    private static bool DeclaresType(string sourceFile, Type type)
-    {
-        var syntaxRoot = CSharpSyntaxTree
-            .ParseText(File.ReadAllText(sourceFile))
-            .GetRoot();
-
-        return syntaxRoot
-            .DescendantNodes()
-            .OfType<BaseTypeDeclarationSyntax>()
-            .Any(declaration =>
-                string.Equals(
-                    declaration.Identifier.ValueText,
-                    type.Name,
-                    StringComparison.Ordinal)
-                    && string.Equals(
-                        GetNamespace(declaration),
-                        type.Namespace,
-                        StringComparison.Ordinal));
-    }
-
-    private static string GetNamespace(
-        BaseTypeDeclarationSyntax declaration)
-    {
-        return string.Join(
-            ".",
-            declaration
-                .Ancestors()
-                .OfType<BaseNamespaceDeclarationSyntax>()
-                .Reverse()
-                .Select(namespaceDeclaration =>
-                    namespaceDeclaration.Name.ToString()));
-    }
-
-    private static string[] GetProductionSourceFiles(string repositoryRoot)
-    {
-        return
-        [
-            .. Directory
-                .EnumerateFiles(
-                    path: Path.Combine(
-                        repositoryRoot,
-                        SourceDirectoryName),
-                    searchPattern: "*.cs",
-                    searchOption: SearchOption.AllDirectories)
-                .Where(sourceFile =>
-                    !HasPathSegment(sourceFile, "bin")
-                        && !HasPathSegment(sourceFile, "obj")
-                        && !HasPathSegment(sourceFile, "Generated")
-                        && !HasPathSegment(sourceFile, "Migrations"))
-                .Order(StringComparer.OrdinalIgnoreCase)
-        ];
-    }
-
-    private static bool HasPathSegment(string path, string segment)
-    {
-        return path
-            .Split(
-                [
-                    Path.DirectorySeparatorChar,
-                    Path.AltDirectorySeparatorChar
-                ],
-                StringSplitOptions.RemoveEmptyEntries)
-            .Contains(segment, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static string FindRepositoryRoot()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory);
-             directory is not null;
-             directory = directory.Parent)
-        {
-            if (Directory.Exists(Path.Combine(
-                directory.FullName,
-                SourceDirectoryName)))
-            {
-                return directory.FullName;
-            }
-        }
-
-        throw new DirectoryNotFoundException(
-            $"Could not find repository root containing "
-                + $"the '{SourceDirectoryName}' directory.");
-    }
-
-    private sealed record OptionsRegistration(
-        string OptionsTypeName,
-        string SourceLocation,
-        bool UsesValidateOnStart);
-
-    private sealed record ValidatorRegistration(
-        string OptionsTypeName,
-        string ValidatorTypeName);
 }

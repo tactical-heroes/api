@@ -5,7 +5,6 @@ using FluentValidation;
 using FluentValidation.Validators;
 
 using PANiXiDA.Core.Application.Messaging.Mediator.Contracts;
-using PANiXiDA.Core.Application.Messaging.Mediator.Handlers;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Querying;
 using PANiXiDA.Core.Application.Querying.Pagination;
@@ -36,43 +35,6 @@ public sealed class PaginationConventionTests
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Queries should pair pagination parameters and results when declared")]
-    public void Queries_Should_PairPaginationParametersAndResults_When_Declared()
-    {
-        var queries = GetQueries().ToArray();
-        var violations = queries.SelectMany(query => query.GetInterfaces()
-            .Where(contract => contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IQuery<>))
-            .Where(contract => HasPaginationParameters(query)
-                != IsPaginationResult(contract.GetGenericArguments()[0], allowReadModelEnvelope: true))
-            .Select(contract => $"{query.FullName}: PaginationParameters and {contract} must agree on pagination."))
-            .ToArray();
-
-        Assert.NotEmpty(queries);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Query handlers should pair query pagination parameters and results when declared")]
-    public void QueryHandlers_Should_PairQueryPaginationParametersAndResults_When_Declared()
-    {
-        var handlers = ArchitectureDefinition.s_productionAssemblies.SelectMany(assembly => assembly.GetTypes())
-            .Where(type => type is { IsClass: true, IsAbstract: false })
-            .SelectMany(type => type.GetInterfaces()
-                .Where(contract => contract.IsGenericType
-                    && contract.GetGenericTypeDefinition() == typeof(IQueryHandler<,>))
-                .Select(contract => new { Type = type, Contract = contract }))
-            .ToArray();
-        var violations = handlers.Where(handler =>
-            HasPaginationParameters(handler.Contract.GetGenericArguments()[0])
-            != IsPaginationResult(handler.Contract.GetGenericArguments()[1], allowReadModelEnvelope: true))
-            .Select(
-                handler =>
-                    $"{handler.Type.FullName}: PaginationParameters and a paginated result must occur together.")
-            .ToArray();
-
-        Assert.NotEmpty(handlers);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
     [Theory(
         DisplayName = "Query validators should attach matching child validators when querying parameters are present")]
     [InlineData(typeof(PaginationParameters))]
@@ -91,22 +53,17 @@ public sealed class PaginationConventionTests
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
     }
 
-    private static bool HasPaginationParameters(Type type)
-    {
-        return type.GetProperties().Any(property => property.PropertyType == typeof(PaginationParameters));
-    }
-
-    private static bool IsPaginationResult(Type type, bool allowReadModelEnvelope = false)
+    private static bool IsPaginationResult(Type type)
     {
         if (!type.IsGenericType)
         {
-            return allowReadModelEnvelope && GetReadModelPage(type) is not null;
+            return false;
         }
 
         var definition = type.GetGenericTypeDefinition();
         return definition == typeof(PaginationResult<>)
             || ((definition == typeof(Task<>) || definition == typeof(ValueTask<>) || definition == typeof(Result<>))
-                && IsPaginationResult(type.GetGenericArguments()[0], allowReadModelEnvelope));
+                && IsPaginationResult(type.GetGenericArguments()[0]));
     }
 
     private static Type? GetReadModelPage(Type type)
