@@ -625,17 +625,19 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
+        var filter = new FolderContentsFilter(FolderId: folder.Id.Value, AllowedFileTypes: ["Avatar"]);
         var page = await repository.GetContentsPageAsync(
-            id: folder.Id.Value,
-            allowedFileType: "Avatar",
-            userId: null,
+            filter: filter,
             paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
             sortingParameters: SortingParameters.Descending(nameof(FolderContentItemReadModel.Name)),
             cancellationToken: ct);
-        var denied = await repository.GetContentsPageAsync(
-            id: folder.Id.Value,
-            allowedFileType: "Personal",
-            userId: Guid.NewGuid(),
+        var wrongType = await repository.GetContentsPageAsync(
+            filter: filter with { AllowedFileTypes = ["Personal"] },
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+        var wrongOwner = await repository.GetContentsPageAsync(
+            filter: filter with { UserId = Guid.NewGuid() },
             paginationParameters: new PaginationParameters(),
             sortingParameters: SortingParameters.None,
             cancellationToken: ct);
@@ -646,8 +648,86 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         item.Id.ShouldBe(file.Id.Value);
         item.IsFolder.ShouldBeFalse();
         item.ContentType.ShouldBeNull();
-        denied.TotalCount.ShouldBe(0);
-        denied.Items.ShouldBeEmpty();
+        wrongType.TotalCount.ShouldBe(0);
+        wrongType.Items.ShouldBeEmpty();
+        wrongOwner.TotalCount.ShouldBe(0);
+        wrongOwner.Items.ShouldBeEmpty();
+    }
+
+    [Theory(DisplayName = "Folder contents should be hidden when the parent changes after authorization")]
+    [InlineData("deleted")]
+    [InlineData("owner")]
+    [InlineData("type")]
+    public async Task GetContentsPageAsync_Should_HideEntries_When_TheParentChangesAfterAuthorization(string change)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = UserId.Create(Guid.NewGuid()).Value;
+        var folder = Folder.Create(FolderName.Create("Documents").Value, FileType.Personal, owner).Value;
+        var child = folder.CreateChild(FolderName.Create("Reports").Value);
+        var file = File.Create(FileName.Create("Report.txt").Value, FileType.Personal, owner).Value;
+        file.MoveTo(folder).IsSuccess.ShouldBeTrue();
+        var folderId = folder.Id.Value;
+        var filter = new FolderContentsFilter(folderId, [folder.AllowedFileType.Name], owner.Value);
+        var pagination = new PaginationParameters();
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(folder, child, file);
+        await db.SaveChangesAsync(ct);
+        var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+        var before = await repository.GetContentsPageAsync(filter, pagination, SortingParameters.None, ct);
+        before.TotalCount.ShouldBe(2);
+
+        FormattableString update = change switch
+        {
+            "deleted" => $"UPDATE file_manager.folders SET deleted_at = {DateTime.UnixEpoch} WHERE id = {folderId}",
+            "owner" => $"UPDATE file_manager.folders SET user_id = {Guid.NewGuid()} WHERE id = {folderId}",
+            _ => $"""
+                UPDATE file_manager.folders
+                SET allowed_file_type = {FileType.Avatar.Name}, user_id = NULL
+                WHERE id = {folderId}
+                """
+        };
+        await db.Database.ExecuteSqlInterpolatedAsync(update, ct);
+        var after = await repository.GetContentsPageAsync(filter, pagination, SortingParameters.None, ct);
+
+        after.TotalCount.ShouldBe(0);
+        after.Items.ShouldBeEmpty();
+    }
+
+    [Fact(DisplayName = "Root contents page should include loose files when no folders exist")]
+    public async Task GetContentsPageAsync_Should_IncludeLooseFiles_When_NoFoldersExist()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = UserId.Create(Guid.NewGuid()).Value;
+        var file = File.Create(name: FileName.Create("Root.txt").Value, type: FileType.Personal, userId: user).Value;
+        await using (var scope = Fixture.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+            db.Add(file);
+            await db.SaveChangesAsync(ct);
+        }
+        await using var readScope = Fixture.CreateScope();
+        var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+        var filter = new FolderContentsFilter(AllowedFileTypes: ["Personal"], UserId: user.Value);
+
+        var page = await repository.GetContentsPageAsync(
+            filter: filter,
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        var pageWithoutAllowedTypes = await repository.GetContentsPageAsync(
+            filter: new FolderContentsFilter(),
+            paginationParameters: new PaginationParameters(),
+            sortingParameters: SortingParameters.None,
+            cancellationToken: ct);
+
+        pageWithoutAllowedTypes.Items.ShouldBeEmpty();
+        page.TotalCount.ShouldBe(1);
+        var item = page.Items.ShouldHaveSingleItem();
+        item.Id.ShouldBe(file.Id.Value);
+        item.UserId.ShouldBe(user.Value);
+        item.IsFolder.ShouldBeFalse();
     }
 
     private static Folder CreateFolder()

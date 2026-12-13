@@ -2,6 +2,7 @@ using PANiXiDA.Core.Application.Authentication.Abstractions;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
@@ -25,23 +26,30 @@ public sealed class GetFolderContentsHandlerTests
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         var repository = Substitute.For<IFoldersReadRepository>();
         repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
+        var allowedTypes = new[] { details.AllowedFileType };
         repository.GetContentsPageAsync(
-            details.Id,
-            details.AllowedFileType,
-            details.UserId,
+            Arg.Is<FolderContentsFilter>(filter =>
+                filter.FolderId == details.Id
+                    && filter.AllowedFileTypes != null
+                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.UserId == details.UserId),
             pagination,
             sorting,
             ct)
             .Returns(expected);
         var handler = CreateHandler(repository, userId, permission);
 
-        var result = await handler.HandleAsync(new GetFolderContentsQuery(details.Id, pagination, sorting), ct);
+        var query = new GetFolderContentsQuery(new FolderContentsFilter(details.Id), pagination, sorting);
+
+        var result = await handler.HandleAsync(query, ct);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Folder.Id.ShouldBe(details.Id);
-        result.Value.Folder.Name.ShouldBe(details.Name);
-        result.Value.Folder.ParentId.ShouldBe(details.ParentId);
-        result.Value.Folder.ParentName.ShouldBe(details.ParentName);
+        var folder = result.Value.Folder;
+        folder.ShouldNotBeNull();
+        folder.Id.ShouldBe(details.Id);
+        folder.Name.ShouldBe(details.Name);
+        folder.ParentId.ShouldBe(details.ParentId);
+        folder.ParentName.ShouldBe(details.ParentName);
         result.Value.Contents.ShouldBeSameAs(expected);
     }
 
@@ -63,18 +71,95 @@ public sealed class GetFolderContentsHandlerTests
             repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
         }
         var handler = CreateHandler(repository, userId, permission);
-        var query = new GetFolderContentsQuery(details.Id, new PaginationParameters(), SortingParameters.None);
+        var query = new GetFolderContentsQuery(
+            new FolderContentsFilter(details.Id),
+            new PaginationParameters(),
+            SortingParameters.None);
 
         var result = await handler.HandleAsync(query, ct);
 
         result.ShouldHaveSingleError(ErrorType.NotFound, "Folder was not found.");
-        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(
-            default,
-            default!,
-            default,
-            default!,
-            default!,
-            ct);
+        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
+    }
+
+    [Theory(DisplayName = "Root contents should pass the authorized scope when read permissions vary")]
+    [InlineData("file-manager.personal-files.read.own", "Personal", true, false)]
+    [InlineData("file-manager.personal-files.read.own", "Personal", true, true)]
+    [InlineData("file-manager.personal-files.read.all", "Personal", false, false)]
+    [InlineData("file-manager.personal-files.read.all", "Personal", false, true)]
+    [InlineData("file-manager.avatars.read", "Avatar", false, false)]
+    public async Task HandleAsync_Should_PassAuthorizedScope_When_ReadPermissionsVary(
+        string permission,
+        string type,
+        bool ownOnly,
+        bool includeAvatars)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Substitute.For<ICurrentUser>();
+        var userId = Guid.NewGuid();
+        user.IsAuthenticated.Returns(true);
+        user.UserId.Returns(userId);
+        user.HasPermission(permission).Returns(true);
+        if (includeAvatars)
+        {
+            user.HasPermission("file-manager.avatars.read").Returns(true);
+        }
+
+        var repository = Substitute.For<IFoldersReadRepository>();
+        var pagination = new PaginationParameters();
+        var sorting = SortingParameters.None;
+        string[] allowedTypes = includeAvatars ? [type, "Avatar"] : [type];
+        Guid? ownerId = ownOnly ? userId : null;
+        var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
+        repository.GetContentsPageAsync(
+            Arg.Is<FolderContentsFilter>(filter =>
+                filter.FolderId == null
+                    && filter.AllowedFileTypes != null
+                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.UserId == ownerId),
+            pagination,
+            sorting,
+            ct)
+            .Returns(expected);
+        var handler = new GetFolderContentsHandler(
+            foldersReadRepository: repository,
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+        var query = new GetFolderContentsQuery(new FolderContentsFilter(), pagination, sorting);
+
+        var result = await handler.HandleAsync(query, ct);
+
+        result.IsSuccess.ShouldBeTrue();
+        result.Value.Folder.ShouldBeNull();
+        result.Value.Contents.ShouldBeSameAs(expected);
+    }
+
+    [Theory(DisplayName = "Root contents should reject access when the caller lacks identity or permission")]
+    [InlineData(false, false, ErrorType.Unauthorized)]
+    [InlineData(true, false, ErrorType.Unauthorized)]
+    [InlineData(true, true, ErrorType.Forbidden)]
+    public async Task HandleAsync_Should_RejectAccess_When_TheCallerLacksIdentityOrPermission(
+        bool authenticated,
+        bool hasUserId,
+        ErrorType expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var user = Substitute.For<ICurrentUser>();
+        user.IsAuthenticated.Returns(authenticated);
+        user.UserId.Returns(hasUserId ? Guid.NewGuid() : (Guid?)null);
+        var repository = Substitute.For<IFoldersReadRepository>();
+        var handler = new GetFolderContentsHandler(
+            foldersReadRepository: repository,
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+        var query = new GetFolderContentsQuery(
+            new FolderContentsFilter(),
+            new PaginationParameters(),
+            SortingParameters.None);
+
+        var result = await handler.HandleAsync(query, ct);
+
+        var error = result.Errors.ShouldHaveSingleItem();
+        error.Type.ShouldBe(expected);
+        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
     }
 
     private static FolderDetailsReadModel CreateFolderDetails(string type, Guid ownerId)
@@ -96,6 +181,8 @@ public sealed class GetFolderContentsHandlerTests
         user.UserId.Returns(userId);
         user.HasPermission(permission).Returns(true);
 
-        return new GetFolderContentsHandler(repository, new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+        return new GetFolderContentsHandler(
+            foldersReadRepository: repository,
+            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
     }
 }
