@@ -35,7 +35,7 @@
         <PackageVersion Include="PANiXiDA.Core.Infrastructure.Storage.S3" Version="1.5.1" />
         <PackageVersion Include="PANiXiDA.Core.Presentation.Http" Version="7.0.8" />
         <PackageVersion Include="PANiXiDA.Core.Presentation.Scalar" Version="1.0.10" />
-        <PackageVersion Include="PANiXiDA.Core.Presentation.SignalR" Version="1.0.14" />
+        <PackageVersion Include="PANiXiDA.Core.Presentation.SignalR" Version="1.0.16" />
         <PackageVersion Include="PANiXiDA.Core.ResultPattern" Version="1.0.4" />
         <PackageVersion Include="PANiXiDA.Core.SpecificationPattern" Version="1.0.3" />
         <PackageVersion Include="PANiXiDA.Core.Ef.Migrator" Version="1.0.6" />
