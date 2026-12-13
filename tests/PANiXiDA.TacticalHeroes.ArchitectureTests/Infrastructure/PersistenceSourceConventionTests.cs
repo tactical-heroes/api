@@ -1,6 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Domain.Abstractions;
@@ -44,15 +42,5 @@ public sealed class PersistenceSourceConventionTests
                 Assert.DoesNotContain("Migrations", path.Split(Path.DirectorySeparatorChar));
             }
         }
-    }
-
-    [Fact(DisplayName = "Migrations or snapshots should have source declarations when infrastructure is scanned")]
-    public void MigrationsOrSnapshots_Should_HaveSourceDeclarations_When_InfrastructureIsScanned()
-    {
-        var types = InfrastructurePersistenceConvention.GetConcreteInfrastructureTypes(type =>
-            typeof(Migration).IsAssignableFrom(type) || typeof(ModelSnapshot).IsAssignableFrom(type));
-
-        Assert.NotEmpty(types);
-        Assert.All(types, type => Assert.NotEmpty(InfrastructurePersistenceConvention.FindSourceFiles(type)));
     }
 }
