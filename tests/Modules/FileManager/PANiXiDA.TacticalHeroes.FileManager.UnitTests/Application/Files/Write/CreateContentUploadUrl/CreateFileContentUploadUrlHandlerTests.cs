@@ -78,6 +78,7 @@ public sealed class CreateFileContentUploadUrlHandlerTests
         signedMetadata.ShouldNotBeNull();
         signedMetadata.ShouldHaveSingleItem().ShouldBe(new KeyValuePair<string, string>(
             FileMetadataNames.OperationAttemptId, file.OperationAttemptId.Value.ToString()));
+        _scheduler.ReceivedCalls().ShouldHaveSingleItem();
         await _scheduler.Received(1).ScheduleAtAsync(
             new ReconcileFileVersionsCommand(file.Id.Value, file.StorageKey.Value, file.OperationAttemptId.Value),
             upload.ExpiresAt.AddMinutes(15),
@@ -223,7 +224,7 @@ public sealed class CreateFileContentUploadUrlHandlerTests
     {
         return new CreateFileContentUploadUrlHandler(
             _files,
-            new FileUploadUrlService(_storage, _scheduler, new FileVersionReconciliationOptions()),
+            new FileUploadUrlService(_storage, _scheduler, new FileVersionReconciliationOptions { CheckCount = 1 }),
             new FileAccessPolicy(_user));
     }
 }

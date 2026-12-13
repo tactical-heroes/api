@@ -16,8 +16,6 @@ public sealed class FileUploadUrlService(
     IScheduler scheduler,
     FileVersionReconciliationOptions options)
 {
-    private const int CheckCount = 3;
-
     public async Task<PresignedUploadUrl> CreateAsync(
         File file,
         FileContentType contentType,
@@ -40,7 +38,7 @@ public sealed class FileUploadUrlService(
             StorageKey: file.StorageKey.Value,
             OperationAttemptId: attemptId.Value);
         var deliverAt = upload.ExpiresAt.Add(options.InitialDelay);
-        for (var check = 0; check < CheckCount; check++)
+        for (var check = 0; check < options.CheckCount; check++)
         {
             await scheduler.ScheduleAtAsync(
                 command: command,

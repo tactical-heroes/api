@@ -8,6 +8,11 @@ public sealed class FileVersionReconciliationOptionsValidator : IValidateOptions
 {
     public ValidateOptionsResult Validate(string? name, FileVersionReconciliationOptions options)
     {
+        if (options.CheckCount <= 0)
+        {
+            return ValidateOptionsResult.Fail("File version reconciliation check count must be positive.");
+        }
+
         return options.InitialDelay > TimeSpan.Zero && options.RecheckInterval > TimeSpan.Zero
             ? ValidateOptionsResult.Success
             : ValidateOptionsResult.Fail("File version reconciliation delays must be positive.");

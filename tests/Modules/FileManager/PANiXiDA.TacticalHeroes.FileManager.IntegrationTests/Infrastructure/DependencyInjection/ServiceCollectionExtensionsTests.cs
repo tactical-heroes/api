@@ -82,11 +82,14 @@ public sealed class ServiceCollectionExtensionsTests(IntegrationTestFixture fixt
         options.ShouldBeSameAs(provider.GetRequiredService<IOptions<FileRelocationOptions>>().Value);
     }
 
-    [Theory(DisplayName = "Version checks should validate delays when configuration varies")]
-    [InlineData("00:01:00", "00:10:00", true)]
-    [InlineData("00:00:00", "00:10:00", false)]
-    [InlineData("00:01:00", "-01:00:00", false)]
-    public void AddInfrastructure_Should_ValidateDelays_When_ConfigurationVaries(
+    [Theory(DisplayName = "Version checks should validate settings when configuration varies")]
+    [InlineData(2, "00:01:00", "00:10:00", true)]
+    [InlineData(0, "00:01:00", "00:10:00", false)]
+    [InlineData(-1, "00:01:00", "00:10:00", false)]
+    [InlineData(2, "00:00:00", "00:10:00", false)]
+    [InlineData(2, "00:01:00", "-01:00:00", false)]
+    public void AddInfrastructure_Should_ValidateSettings_When_ConfigurationVaries(
+        int checkCount,
         string initialDelay,
         string interval,
         bool valid)
@@ -95,6 +98,8 @@ public sealed class ServiceCollectionExtensionsTests(IntegrationTestFixture fixt
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["ConnectionStrings:PostgreSqlConnectionString"] = Fixture.ConnectionString,
+                [$"{FileVersionReconciliationOptions.SectionName}:CheckCount"] =
+                    checkCount.ToString(CultureInfo.InvariantCulture),
                 [$"{FileVersionReconciliationOptions.SectionName}:InitialDelay"] = initialDelay,
                 [$"{FileVersionReconciliationOptions.SectionName}:RecheckInterval"] = interval
             })
@@ -114,6 +119,7 @@ public sealed class ServiceCollectionExtensionsTests(IntegrationTestFixture fixt
 
         validator.Validate();
         var options = provider.GetRequiredService<FileVersionReconciliationOptions>();
+        options.CheckCount.ShouldBe(checkCount);
         options.InitialDelay.ShouldBe(TimeSpan.FromMinutes(1));
         options.RecheckInterval.ShouldBe(TimeSpan.FromMinutes(10));
     }
