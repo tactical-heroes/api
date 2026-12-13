@@ -658,7 +658,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
     [InlineData("deleted")]
     [InlineData("owner")]
     [InlineData("type")]
-    public async Task GetContentsPageAsync_Should_HideEntries_When_ParentChangesAfterAuthorization(string change)
+    public async Task GetContentsPageAsync_Should_HideEntries_When_TheParentChangesAfterAuthorization(string change)
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = UserId.Create(Guid.NewGuid()).Value;
