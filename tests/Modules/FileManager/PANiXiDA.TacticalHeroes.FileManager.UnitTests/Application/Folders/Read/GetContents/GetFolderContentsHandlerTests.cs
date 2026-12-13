@@ -5,7 +5,6 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read.GetContents;
 
@@ -20,12 +19,13 @@ public sealed class GetFolderContentsHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
-        var details = CreateFolderDetails(type, own ? userId : Guid.NewGuid());
+        var breadcrumbs = CreateBreadcrumbs(type, own ? userId : Guid.NewGuid());
+        var details = breadcrumbs[^1];
         var pagination = new PaginationParameters(2, 5);
         var sorting = SortingParameters.Ascending(nameof(FolderContentItemReadModel.Name));
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         var repository = Substitute.For<IFoldersReadRepository>();
-        repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
+        repository.GetBreadcrumbsAsync(details.Id, ct).Returns(breadcrumbs);
         var allowedTypes = new[] { details.AllowedFileType };
         repository.GetContentsPageAsync(
             Arg.Is<FolderContentsFilter>(filter =>
@@ -44,12 +44,7 @@ public sealed class GetFolderContentsHandlerTests
         var result = await handler.HandleAsync(query, ct);
 
         result.IsSuccess.ShouldBeTrue();
-        var folder = result.Value.Folder;
-        folder.ShouldNotBeNull();
-        folder.Id.ShouldBe(details.Id);
-        folder.Name.ShouldBe(details.Name);
-        folder.ParentId.ShouldBe(details.ParentId);
-        folder.ParentName.ShouldBe(details.ParentName);
+        result.Value.Breadcrumbs.ShouldBe(breadcrumbs);
         result.Value.Contents.ShouldBeSameAs(expected);
     }
 
@@ -62,17 +57,52 @@ public sealed class GetFolderContentsHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
-        var details = CreateFolderDetails(
+        var breadcrumbs = CreateBreadcrumbs(
             scenario == "avatar" ? "Avatar" : "Personal",
             scenario == "foreign" ? Guid.NewGuid() : userId);
+        var details = breadcrumbs[^1];
         var repository = Substitute.For<IFoldersReadRepository>();
-        if (scenario != "missing")
-        {
-            repository.GetDetailsByIdAsync(details.Id, ct).Returns(details);
-        }
+        repository.GetBreadcrumbsAsync(details.Id, ct)
+            .Returns(scenario == "missing" ? [] : breadcrumbs);
         var handler = CreateHandler(repository, userId, permission);
         var query = new GetFolderContentsQuery(
             new FolderContentsFilter(details.Id),
+            new PaginationParameters(),
+            SortingParameters.None);
+
+        var result = await handler.HandleAsync(query, ct);
+
+        result.ShouldHaveSingleError(ErrorType.NotFound, "Folder was not found.");
+        await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
+    }
+
+    [Theory(DisplayName = "Folder contents should hide the folder when the path is invalid")]
+    [InlineData("wrong-folder")]
+    [InlineData("missing-parent")]
+    [InlineData("cycle")]
+    [InlineData("foreign-owner")]
+    [InlineData("different-type")]
+    public async Task HandleAsync_Should_HideFolder_When_ThePathIsInvalid(string scenario)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userId = Guid.NewGuid();
+        var breadcrumbs = CreateBreadcrumbs("Personal", userId);
+        var folderId = breadcrumbs[^1].Id;
+        var parent = breadcrumbs[0];
+        breadcrumbs[0] = scenario switch
+        {
+            "missing-parent" => parent with { Id = Guid.NewGuid() },
+            "cycle" => parent with { ParentId = folderId },
+            "foreign-owner" => parent with { UserId = Guid.NewGuid() },
+            "different-type" => parent with { AllowedFileType = "Avatar" },
+            _ => parent
+        };
+        var id = scenario == "wrong-folder" ? Guid.NewGuid() : folderId;
+        var repository = Substitute.For<IFoldersReadRepository>();
+        repository.GetBreadcrumbsAsync(id, ct).Returns(breadcrumbs);
+        var handler = CreateHandler(repository, userId, "file-manager.personal-files.read.all");
+        var query = new GetFolderContentsQuery(
+            new FolderContentsFilter(id),
             new PaginationParameters(),
             SortingParameters.None);
 
@@ -129,7 +159,8 @@ public sealed class GetFolderContentsHandlerTests
         var result = await handler.HandleAsync(query, ct);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.Folder.ShouldBeNull();
+        result.Value.Breadcrumbs.ShouldBeEmpty();
+        await repository.DidNotReceiveWithAnyArgs().GetBreadcrumbsAsync(default, ct);
         result.Value.Contents.ShouldBeSameAs(expected);
     }
 
@@ -162,15 +193,15 @@ public sealed class GetFolderContentsHandlerTests
         await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
     }
 
-    private static FolderDetailsReadModel CreateFolderDetails(string type, Guid ownerId)
+    private static List<FolderBreadcrumbReadModel> CreateBreadcrumbs(string type, Guid ownerId)
     {
-        return new FolderDetailsReadModel(
-            Id: Guid.NewGuid(),
-            Name: "Documents",
-            AllowedFileType: type,
-            UserId: type == "Personal" ? ownerId : null,
-            ParentId: Guid.NewGuid(),
-            ParentName: "Projects");
+        Guid? userId = type == "Personal" ? ownerId : null;
+        var parentId = Guid.NewGuid();
+        return
+        [
+            new FolderBreadcrumbReadModel(parentId, "Projects", null, type, userId, 1),
+            new FolderBreadcrumbReadModel(Guid.NewGuid(), "Documents", parentId, type, userId, 0)
+        ];
     }
 
     private static GetFolderContentsHandler CreateHandler(

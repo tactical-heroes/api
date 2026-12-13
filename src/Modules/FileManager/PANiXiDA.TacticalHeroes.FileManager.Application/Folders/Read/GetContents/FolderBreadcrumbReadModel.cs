@@ -1,7 +1,9 @@
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 
-public sealed record FolderContextReadModel(
+public sealed record FolderBreadcrumbReadModel(
     Guid Id,
     string Name,
     Guid? ParentId,
-    string? ParentName) : IReadModel;
+    string AllowedFileType,
+    Guid? UserId,
+    int Depth) : IReadModel;

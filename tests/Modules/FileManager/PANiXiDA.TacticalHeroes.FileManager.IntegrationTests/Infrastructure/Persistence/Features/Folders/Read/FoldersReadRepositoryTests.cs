@@ -450,6 +450,34 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         context.ChangeTracker.Entries().ShouldBeEmpty();
     }
 
+    [Theory(DisplayName = "Breadcrumbs should run from root to current folder when depth varies")]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(105)]
+    public async Task GetBreadcrumbsAsync_Should_RunFromRootToCurrentFolder_When_DepthVaries(int depth)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        List<Folder> path = [CreateFolder()];
+        for (var index = 0; index < depth; index++)
+        {
+            path.Add(path[^1].CreateChild(FolderName.Create($"Level {index}").Value));
+        }
+
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(path);
+        db.Add(path[0].CreateChild(FolderName.Create("Sibling").Value));
+        await db.SaveChangesAsync(ct);
+        var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+
+        var breadcrumbs = await repository.GetBreadcrumbsAsync(path[^1].Id.Value, ct);
+
+        breadcrumbs.Select(item => item.Id).ShouldBe(path.Select(folder => folder.Id.Value));
+        breadcrumbs.Select(item => item.Name).ShouldBe(path.Select(folder => folder.Name.Value));
+        breadcrumbs.Select(item => item.Depth).ShouldBe(Enumerable.Range(0, depth + 1).Reverse());
+        scope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>().ChangeTracker.Entries().ShouldBeEmpty();
+    }
+
     [Theory(DisplayName = "Ancestor check should match ancestry when depth and deletion vary")]
     [InlineData(0, false)]
     [InlineData(1, false)]
@@ -540,7 +568,9 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
 
         var missing = await repository.HasAncestorAsync(first.Id.Value, Guid.NewGuid(), ct);
         var existing = await repository.HasAncestorAsync(first.Id.Value, second.Id.Value, ct);
+        var breadcrumbs = await repository.GetBreadcrumbsAsync(first.Id.Value, ct);
 
+        breadcrumbs.Select(item => item.Id).ShouldBe([second.Id.Value, first.Id.Value]);
         missing.ShouldBeFalse();
         existing.ShouldBeTrue();
     }

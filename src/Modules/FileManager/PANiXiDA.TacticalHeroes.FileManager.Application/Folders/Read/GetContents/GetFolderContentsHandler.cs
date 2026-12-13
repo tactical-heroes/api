@@ -15,28 +15,21 @@ public sealed class GetFolderContentsHandler(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        FolderContextReadModel? folder = null;
+        IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs = [];
         FolderContentsFilter filter;
         if (query.Filter.FolderId is { } folderId)
         {
-            var details = await foldersReadRepository.GetDetailsByIdAsync(folderId, cancellationToken);
-            if (details is null
-                || !folderAccessPolicy.CanRead(new FoldersFilter(
-                    AllowedFileType: details.AllowedFileType,
-                    UserId: details.UserId)))
+            breadcrumbs = await foldersReadRepository.GetBreadcrumbsAsync(folderId, cancellationToken);
+            if (!CanReadPath(breadcrumbs, folderId))
             {
                 return Result.Failure<GetFolderContentsReadModel>(Error.NotFound("Folder was not found."));
             }
 
-            folder = new FolderContextReadModel(
-                Id: details.Id,
-                Name: details.Name,
-                ParentId: details.ParentId,
-                ParentName: details.ParentName);
+            var current = breadcrumbs[^1];
             filter = new FolderContentsFilter(
-                FolderId: details.Id,
-                AllowedFileTypes: [details.AllowedFileType],
-                UserId: details.UserId);
+                FolderId: current.Id,
+                AllowedFileTypes: [current.AllowedFileType],
+                UserId: current.UserId);
         }
         else
         {
@@ -55,6 +48,32 @@ public sealed class GetFolderContentsHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFolderContentsReadModel(folder, page));
+        return Result.Success(new GetFolderContentsReadModel(breadcrumbs, page));
+    }
+
+    private bool CanReadPath(IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs, Guid folderId)
+    {
+        if (breadcrumbs.Count == 0 || breadcrumbs[^1].Id != folderId)
+        {
+            return false;
+        }
+
+        var current = breadcrumbs[^1];
+        Guid? parentId = null;
+        foreach (var folder in breadcrumbs)
+        {
+            if (folder.ParentId != parentId
+                || folder.UserId != current.UserId
+                || folder.AllowedFileType != current.AllowedFileType)
+            {
+                return false;
+            }
+
+            parentId = folder.Id;
+        }
+
+        return folderAccessPolicy.CanRead(new FoldersFilter(
+            AllowedFileType: current.AllowedFileType,
+            UserId: current.UserId));
     }
 }

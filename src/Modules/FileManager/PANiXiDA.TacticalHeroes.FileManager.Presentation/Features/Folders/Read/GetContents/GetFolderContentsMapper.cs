@@ -16,6 +16,9 @@ internal static partial class GetFolderContentsMapper
 
     internal static partial GetFolderContentsResponse ToResponse(GetFolderContentsReadModel readModel);
 
+    [MapperRequiredMapping(RequiredMappingStrategy.Target)]
+    private static partial FolderBreadcrumbResponse ToBreadcrumb(FolderBreadcrumbReadModel breadcrumb);
+
     [MapperRequiredMapping(RequiredMappingStrategy.Source)]
     private static partial FolderContentsFilter ToFilter(GetFolderContentsRequest request);
 }
