@@ -32,28 +32,12 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
         Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : actorId : null;
-        var createRoute = personalRoute ? $"{Route}/personal/upload-url" : $"{Route}/upload-url";
-        using var reserve = new HttpRequestMessage(HttpMethod.Post, createRoute);
-        reserve.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
-        reserve.Headers.Add(TestAuthenticationHandler.PermissionsHeader, permission);
-        reserve.Content = JsonContent.Create(
-            new CreateFileUploadUrlRequest("file.txt", type, "text/plain", 4, ownerId));
-        using var reserved = await Fixture.Client.SendAsync(reserve, ct);
-        reserved.StatusCode.ShouldBe(HttpStatusCode.Created);
-        var upload = await reserved.Content.ReadFromJsonAsync<CreateFileUploadUrlResponse>(ct);
-        upload.ShouldNotBeNull();
+        var upload = await ReserveAsync(type, personalRoute, actorId, ownerId, permission);
         using var premature = await SendAsync(upload.Id, actorId, permission);
         premature.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await ReadAsync(upload.Id)).Status.ShouldBe("PendingUpload");
         using var client = new HttpClient();
-        using var put = new HttpRequestMessage(HttpMethod.Put, upload.Url);
-        put.Content = new ByteArrayContent([1, 2, 3, 4]);
-        foreach (var header in upload.RequiredHeaders)
-        {
-            put.Content.Headers.TryAddWithoutValidation(header.Key, header.Value).ShouldBeTrue();
-        }
-        using var uploaded = await client.SendAsync(put, ct);
-        uploaded.StatusCode.ShouldBe(HttpStatusCode.OK);
+        await PutAsync(client, upload, [1, 2, 3, 4]);
         (await ReadAsync(upload.Id)).Status.ShouldBe("PendingUpload");
 
         using var completed = await SendAsync(upload.Id, actorId, permission);
@@ -71,19 +55,55 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         using var repeated = await SendAsync(upload.Id, actorId, permission);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await VersionAsync(upload.Id)).ShouldBe(version);
-        using var downloadRequest = new HttpRequestMessage(HttpMethod.Get, $"{Route}/{upload.Id}/download-url");
-        downloadRequest.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
-        downloadRequest.Headers.Add(
-            TestAuthenticationHandler.PermissionsHeader,
-            type == "Avatar" ? "file-manager.avatars.read" : foreignOwner
-                ? "file-manager.personal-files.read.all" : "file-manager.personal-files.read.own");
-        using var downloadResponse = await Fixture.Client.SendAsync(downloadRequest, ct);
-        downloadResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var download = await downloadResponse.Content.ReadFromJsonAsync<GetFileDownloadUrlResponse>(ct);
-        download.ShouldNotBeNull();
-        using var downloaded = await client.GetAsync(download.Url, ct);
-        downloaded.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await downloaded.Content.ReadAsByteArrayAsync(ct)).ShouldBe([1, 2, 3, 4]);
+        var readPermission = type == "Avatar" ? "file-manager.avatars.read" : foreignOwner
+            ? "file-manager.personal-files.read.all" : "file-manager.personal-files.read.own";
+        await AssertDownloadUrlAsync(client, upload.Id, actorId, readPermission, [1, 2, 3, 4]);
+    }
+
+    [Theory(DisplayName = "Confirmed content should stay unchanged when the upload link is reused")]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task HandleAsync_Should_KeepConfirmedContent_When_TheUploadLinkIsReused(bool personalRoute)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var actorId = Guid.NewGuid();
+        const string CreatePermission = "file-manager.personal-files.create.own";
+        const string ReadPermission = "file-manager.personal-files.read.own";
+        byte[] original = [1, 2, 3, 4];
+        var upload = await ReserveAsync(
+            type: "Personal",
+            personalRoute: personalRoute,
+            actorId: actorId,
+            ownerId: actorId,
+            permission: CreatePermission);
+        using var client = new HttpClient();
+        await PutAsync(client, upload, original);
+        using var completed = await SendAsync(upload.Id, actorId, CreatePermission);
+        completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var accepted = await ReadAsync(upload.Id);
+        accepted.Status.ShouldBe("Ready");
+        accepted.VersionId.ShouldNotBeNullOrEmpty();
+
+        await PutAsync(client, upload, [5, 6, 7, 8]);
+
+        await using var scope = Fixture.CreateScope();
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        var latest = await storage.GetMetadataAsync(accepted.StorageKey, ct);
+        latest.ShouldNotBeNull();
+        latest.VersionId.ShouldNotBeNullOrEmpty();
+        latest.VersionId.ShouldNotBe(accepted.VersionId);
+        accepted.Size.ShouldBe(latest.Size);
+        accepted.ContentType.ShouldBe(latest.ContentType);
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"{Route}/{upload.Id}/download");
+        request.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
+        request.Headers.Add(TestAuthenticationHandler.PermissionsHeader, ReadPermission);
+        using var direct = await Fixture.Client.SendAsync(request, ct);
+        direct.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await direct.Content.ReadAsByteArrayAsync(ct)).ShouldBe(original);
+        await AssertDownloadUrlAsync(client, upload.Id, actorId, ReadPermission, original);
+        using var repeated = await SendAsync(upload.Id, actorId, CreatePermission);
+        repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await ReadAsync(upload.Id)).VersionId.ShouldBe(accepted.VersionId);
     }
 
     [Theory(DisplayName = "Complete upload endpoint should conceal the file when creation scope is denied")]
@@ -180,6 +200,51 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         (await ReadAsync(file.Id.Value)).Status.ShouldBe("PendingUpload");
+    }
+
+    private static async Task PutAsync(HttpClient client, CreateFileUploadUrlResponse upload, byte[] bytes)
+    {
+        using var put = new HttpRequestMessage(HttpMethod.Put, upload.Url);
+        put.Content = new ByteArrayContent(bytes);
+        foreach (var header in upload.RequiredHeaders)
+        {
+            put.Content.Headers.TryAddWithoutValidation(header.Key, header.Value).ShouldBeTrue();
+        }
+        using var uploaded = await client.SendAsync(put, TestContext.Current.CancellationToken);
+        uploaded.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    private async Task<CreateFileUploadUrlResponse> ReserveAsync(
+        string type, bool personalRoute, Guid actorId, Guid? ownerId, string permission)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var createRoute = personalRoute ? $"{Route}/personal/upload-url" : $"{Route}/upload-url";
+        using var reserve = new HttpRequestMessage(HttpMethod.Post, createRoute);
+        reserve.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
+        reserve.Headers.Add(TestAuthenticationHandler.PermissionsHeader, permission);
+        reserve.Content = JsonContent.Create(
+            new CreateFileUploadUrlRequest("file.txt", type, "text/plain", 4, ownerId));
+        using var reserved = await Fixture.Client.SendAsync(reserve, ct);
+        reserved.StatusCode.ShouldBe(HttpStatusCode.Created);
+        var upload = await reserved.Content.ReadFromJsonAsync<CreateFileUploadUrlResponse>(ct);
+        upload.ShouldNotBeNull();
+        return upload;
+    }
+
+    private async Task AssertDownloadUrlAsync(
+        HttpClient client, Guid id, Guid actorId, string permission, byte[] expected)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var downloadRequest = new HttpRequestMessage(HttpMethod.Get, $"{Route}/{id}/download-url");
+        downloadRequest.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
+        downloadRequest.Headers.Add(TestAuthenticationHandler.PermissionsHeader, permission);
+        using var downloadResponse = await Fixture.Client.SendAsync(downloadRequest, ct);
+        downloadResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var download = await downloadResponse.Content.ReadFromJsonAsync<GetFileDownloadUrlResponse>(ct);
+        download.ShouldNotBeNull();
+        using var downloaded = await client.GetAsync(download.Url, ct);
+        downloaded.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await downloaded.Content.ReadAsByteArrayAsync(ct)).ShouldBe(expected);
     }
 
     private async Task<HttpResponseMessage> SendAsync(Guid id, Guid? actorId, string permission)
