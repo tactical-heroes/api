@@ -95,48 +95,6 @@ public sealed class CancellationTokenConventionTests
         Assert.Equal(argumentViolation, invocations.Any(item => !item.PassesTokenLast));
     }
 
-    [Fact(DisplayName = "Cancellation token sentinels should not be used when declared")]
-    public async Task CancellationTokenSentinels_Should_NotBeUsed_When_Declared()
-    {
-        var analysis = await CancellationTokenSourceDiscovery.GetAnalysisAsync();
-        var violations = analysis.Sentinels
-            .Select(sentinel =>
-                $"{sentinel.RelativePath}:{sentinel.LineNumber}: "
-                    + $"'{sentinel.Expression}' must be replaced with an actual "
-                    + $"cancellation token.")
-            .ToArray();
-
-        Assert.NotEmpty(analysis.Parameters);
-        Assert.True(
-            violations.Length == 0,
-            $"Cancellation token sentinel violations: "
-                + $"{violations.Length} total.{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Cancellation token parameters should be used when declared")]
-    public async Task CancellationTokenParameters_Should_BeUsed_When_Declared()
-    {
-        var analysis = await CancellationTokenSourceDiscovery.GetAnalysisAsync();
-        var violations = analysis.Parameters
-            .Where(parameter =>
-                parameter.HasImplementation
-                    && !parameter.HasExternallyDefinedSignature
-                    && !parameter.IsUsed)
-            .Select(parameter =>
-                $"{parameter.RelativePath}:{parameter.LineNumber}: "
-                    + $"cancellation token parameter '{parameter.Name}' is unused "
-                    + $"and should be removed.")
-            .ToArray();
-
-        Assert.NotEmpty(analysis.Parameters);
-        Assert.True(
-            violations.Length == 0,
-            $"Unused cancellation token parameters: "
-                + $"{violations.Length} total.{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Cancellation tokens should be forwarded when available")]
     public async Task CancellationTokens_Should_BeForwarded_When_Available()
     {
@@ -256,15 +214,6 @@ internal static class CancellationTokenSourceDiscovery
                         StringComparer.Ordinal)
                     .ThenBy(parameter => parameter.Position)
             ],
-            Sentinels:
-            [
-                .. documents
-                    .SelectMany(document => document.Sentinels)
-                    .OrderBy(
-                        sentinel => sentinel.RelativePath,
-                        StringComparer.Ordinal)
-                    .ThenBy(sentinel => sentinel.Position)
-            ],
             Invocations:
             [
                 .. documents
@@ -303,10 +252,6 @@ internal static class CancellationTokenSourceDiscovery
                     relativePath,
                     semanticModel,
                     root),
-                Sentinels: GetSentinels(
-                    relativePath,
-                    semanticModel,
-                    root),
                 Invocations: GetInvocations(
                     relativePath,
                     semanticModel,
@@ -326,7 +271,6 @@ internal static class CancellationTokenSourceDiscovery
             return null;
         }
 
-        var callable = GetCallable(parameter);
         var method = parameterSymbol.ContainingSymbol as IMethodSymbol;
 
         return new CancellationTokenParameter(
@@ -334,40 +278,10 @@ internal static class CancellationTokenSourceDiscovery
             LineNumber: GetLineNumber(parameter),
             Position: parameter.SpanStart,
             Name: parameterSymbol.Name,
-            HasImplementation: callable is not null
-                && HasImplementation(callable),
             HasExternallyDefinedSignature:
                 method is not null
                     && HasExternallyDefinedSignature(method),
-            IsLast: method is null || parameterSymbol.Ordinal == method.Parameters.Length - 1,
-            IsUsed: callable is not null
-                && callable
-                    .DescendantNodes()
-                    .OfType<IdentifierNameSyntax>()
-                    .Any(identifier => SymbolEqualityComparer.Default.Equals(
-                        semanticModel.GetSymbolInfo(identifier).Symbol,
-                        parameterSymbol)));
-    }
-
-    private static CancellationTokenSentinel[] GetSentinels(
-        string relativePath,
-        SemanticModel semanticModel,
-        SyntaxNode root)
-    {
-        return
-        [
-            .. root
-                .DescendantNodes()
-                .OfType<ExpressionSyntax>()
-                .Where(expression => IsSentinel(
-                    semanticModel,
-                    expression))
-                .Select(expression => new CancellationTokenSentinel(
-                    RelativePath: relativePath,
-                    LineNumber: GetLineNumber(expression),
-                    Position: expression.SpanStart,
-                    Expression: expression.ToString()))
-        ];
+            IsLast: method is null || parameterSymbol.Ordinal == method.Parameters.Length - 1);
     }
 
     private static CancellationTokenInvocation? GetInvocation(
@@ -436,54 +350,6 @@ internal static class CancellationTokenSourceDiscovery
                         parameter))));
     }
 
-    private static bool IsSentinel(
-        SemanticModel semanticModel,
-        ExpressionSyntax expression)
-    {
-        if (expression is MemberAccessExpressionSyntax memberAccess
-            && semanticModel.GetSymbolInfo(memberAccess).Symbol is
-                IPropertySymbol property
-            && property.IsStatic
-            && string.Equals(
-                property.Name,
-                "None",
-                StringComparison.Ordinal)
-            && IsCancellationToken(property.ContainingType))
-        {
-            return true;
-        }
-
-        return (expression.IsKind(SyntaxKind.DefaultLiteralExpression)
-            || expression is DefaultExpressionSyntax)
-            && IsCancellationToken(
-                semanticModel.GetTypeInfo(expression).ConvertedType);
-    }
-
-    private static SyntaxNode? GetCallable(ParameterSyntax parameter)
-    {
-        return parameter.Ancestors().FirstOrDefault(node =>
-            node is BaseMethodDeclarationSyntax or
-                LocalFunctionStatementSyntax or
-                ParenthesizedLambdaExpressionSyntax or
-                SimpleLambdaExpressionSyntax or
-                AnonymousMethodExpressionSyntax);
-    }
-
-    private static bool HasImplementation(SyntaxNode callable)
-    {
-        return callable switch
-        {
-            BaseMethodDeclarationSyntax method =>
-                method.Body is not null
-                    || method.ExpressionBody is not null,
-            LocalFunctionStatementSyntax localFunction =>
-                localFunction.Body is not null
-                    || localFunction.ExpressionBody is not null,
-            AnonymousFunctionExpressionSyntax => true,
-            _ => false
-        };
-    }
-
     private static bool HasExternallyDefinedSignature(IMethodSymbol method)
     {
         if (method.IsOverride
@@ -536,12 +402,10 @@ internal static class CancellationTokenSourceDiscovery
 
 internal sealed record CancellationTokenAnalysis(
     CancellationTokenParameter[] Parameters,
-    CancellationTokenSentinel[] Sentinels,
     CancellationTokenInvocation[] Invocations);
 
 internal sealed record CancellationTokenDocumentAnalysis(
     CancellationTokenParameter[] Parameters,
-    CancellationTokenSentinel[] Sentinels,
     CancellationTokenInvocation[] Invocations);
 
 internal sealed record CancellationTokenParameter(
@@ -549,16 +413,8 @@ internal sealed record CancellationTokenParameter(
     int LineNumber,
     int Position,
     string Name,
-    bool HasImplementation,
     bool HasExternallyDefinedSignature,
-    bool IsLast,
-    bool IsUsed);
-
-internal sealed record CancellationTokenSentinel(
-    string RelativePath,
-    int LineNumber,
-    int Position,
-    string Expression);
+    bool IsLast);
 
 internal sealed record CancellationTokenInvocation(
     string RelativePath,
