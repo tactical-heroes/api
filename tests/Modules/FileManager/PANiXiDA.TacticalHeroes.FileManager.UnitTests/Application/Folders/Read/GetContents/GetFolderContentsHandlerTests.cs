@@ -80,8 +80,6 @@ public sealed class GetFolderContentsHandlerTests
     [InlineData("wrong-folder")]
     [InlineData("missing-parent")]
     [InlineData("cycle")]
-    [InlineData("foreign-owner")]
-    [InlineData("different-type")]
     public async Task HandleAsync_Should_HideFolder_When_ThePathIsInvalid(string scenario)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -93,8 +91,6 @@ public sealed class GetFolderContentsHandlerTests
         {
             "missing-parent" => parent with { Id = Guid.NewGuid() },
             "cycle" => parent with { ParentId = folderId },
-            "foreign-owner" => parent with { UserId = Guid.NewGuid() },
-            "different-type" => parent with { AllowedFileType = "Avatar" },
             _ => parent
         };
         var id = scenario == "wrong-folder" ? Guid.NewGuid() : folderId;

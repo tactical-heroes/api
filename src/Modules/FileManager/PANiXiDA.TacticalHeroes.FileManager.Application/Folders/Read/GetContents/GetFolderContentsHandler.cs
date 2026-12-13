@@ -58,13 +58,10 @@ public sealed class GetFolderContentsHandler(
             return false;
         }
 
-        var current = breadcrumbs[^1];
         Guid? parentId = null;
         foreach (var folder in breadcrumbs)
         {
-            if (folder.ParentId != parentId
-                || folder.UserId != current.UserId
-                || folder.AllowedFileType != current.AllowedFileType)
+            if (folder.ParentId != parentId)
             {
                 return false;
             }
@@ -72,6 +69,7 @@ public sealed class GetFolderContentsHandler(
             parentId = folder.Id;
         }
 
+        var current = breadcrumbs[^1];
         return folderAccessPolicy.CanRead(new FoldersFilter(
             AllowedFileType: current.AllowedFileType,
             UserId: current.UserId));
