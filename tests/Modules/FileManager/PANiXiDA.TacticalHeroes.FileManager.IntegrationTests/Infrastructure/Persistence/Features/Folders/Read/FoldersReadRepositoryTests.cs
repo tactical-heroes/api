@@ -658,7 +658,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
     [InlineData("deleted")]
     [InlineData("owner")]
     [InlineData("type")]
-    public async Task GetContentsPageAsync_Should_HideActiveEntries_When_TheParentChangesAfterAuthorization(string change)
+    public async Task GetContentsPageAsync_Should_HideEntries_When_ParentChangesAfterAuthorization(string change)
     {
         var ct = TestContext.Current.CancellationToken;
         var owner = UserId.Create(Guid.NewGuid()).Value;
@@ -666,23 +666,29 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var child = folder.CreateChild(FolderName.Create("Reports").Value);
         var file = File.Create(FileName.Create("Report.txt").Value, FileType.Personal, owner).Value;
         file.MoveTo(folder).IsSuccess.ShouldBeTrue();
-        var filter = new FolderContentsFilter(folder.Id.Value, [folder.AllowedFileType.Name], owner.Value);
+        var folderId = folder.Id.Value;
+        var filter = new FolderContentsFilter(folderId, [folder.AllowedFileType.Name], owner.Value);
+        var pagination = new PaginationParameters();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         db.AddRange(folder, child, file);
         await db.SaveChangesAsync(ct);
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
-        var before = await repository.GetContentsPageAsync(filter, new PaginationParameters(), SortingParameters.None, ct);
+        var before = await repository.GetContentsPageAsync(filter, pagination, SortingParameters.None, ct);
         before.TotalCount.ShouldBe(2);
 
         FormattableString update = change switch
         {
-            "deleted" => $"UPDATE file_manager.folders SET deleted_at = {DateTime.UnixEpoch} WHERE id = {folder.Id.Value}",
-            "owner" => $"UPDATE file_manager.folders SET user_id = {Guid.NewGuid()} WHERE id = {folder.Id.Value}",
-            _ => $"UPDATE file_manager.folders SET allowed_file_type = {FileType.Avatar.Name}, user_id = NULL WHERE id = {folder.Id.Value}"
+            "deleted" => $"UPDATE file_manager.folders SET deleted_at = {DateTime.UnixEpoch} WHERE id = {folderId}",
+            "owner" => $"UPDATE file_manager.folders SET user_id = {Guid.NewGuid()} WHERE id = {folderId}",
+            _ => $"""
+                UPDATE file_manager.folders
+                SET allowed_file_type = {FileType.Avatar.Name}, user_id = NULL
+                WHERE id = {folderId}
+                """
         };
         await db.Database.ExecuteSqlInterpolatedAsync(update, ct);
-        var after = await repository.GetContentsPageAsync(filter, new PaginationParameters(), SortingParameters.None, ct);
+        var after = await repository.GetContentsPageAsync(filter, pagination, SortingParameters.None, ct);
 
         after.TotalCount.ShouldBe(0);
         after.Items.ShouldBeEmpty();
