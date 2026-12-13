@@ -36,7 +36,6 @@ public sealed class ReconcileFileVersionsHandler(
             return Result.Success();
         }
 
-        // Only peel off current versions signed for this URL. Version IDs have no ordering.
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var current = await fileStorage.GetMetadataAsync(command.StorageKey, cancellationToken);
         while (current?.VersionId is { } versionId

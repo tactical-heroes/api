@@ -40,7 +40,6 @@ public sealed class FileUploadUrlService(
             StorageKey: file.StorageKey.Value,
             OperationAttemptId: attemptId.Value);
         var deliverAt = upload.ExpiresAt.Add(options.InitialDelay);
-        // A PUT started before expiry can finish after the first check.
         for (var check = 0; check < CheckCount; check++)
         {
             await scheduler.ScheduleAtAsync(
