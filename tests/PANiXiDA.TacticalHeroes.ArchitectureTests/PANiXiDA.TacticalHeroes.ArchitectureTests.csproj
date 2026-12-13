@@ -11,6 +11,7 @@
         <PackageReference Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" />
         <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
         <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
+        <PackageReference Include="PANiXiDA.Core.ArchitectureTests" PrivateAssets="all" />
         <PackageReference Include="PANiXiDA.Core.Infrastructure.Persistence.Ef" />
         <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
         <PackageReference Include="xunit.v3" />
