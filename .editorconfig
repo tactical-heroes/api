@@ -227,6 +227,7 @@ dotnet_diagnostic.IDE2002.severity = none
 max_line_length = 120
 roslynator_binary_operator_new_line = before
 roslynator_max_line_length = 120
+dotnet_analyzer_diagnostic.category-panalyzers.severity = error
 dotnet_analyzer_diagnostic.category-roslynator.severity = none
 dotnet_diagnostic.RCS0007.severity = warning
 dotnet_diagnostic.RCS0010.severity = warning
