@@ -51,20 +51,19 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         SortingParameters sortingParameters,
         CancellationToken cancellationToken)
     {
+        var folderId = filter.FolderId;
         var types = filter.AllowedFileTypes ?? [];
         var ownerId = filter.UserId;
         var personalType = FileType.Personal.Name;
-        var folders = Query.Where(folder => folder.ParentId == null)
-            .Where(folder => types.Contains(folder.AllowedFileType)
-                && (ownerId == null || folder.AllowedFileType != personalType || folder.UserId == ownerId));
-        var files = _files.Where(file => file.FolderId == null)
-            .Where(file => types.Contains(file.Type)
-                && (ownerId == null || file.Type != personalType || file.UserId == ownerId));
+        var folders = Query.Where(folder => folder.ParentId == folderId);
+        var files = _files.Where(file => file.FolderId == folderId);
+        var parent = Query.Where(folder => folder.Id == folderId && folder.UserId == ownerId);
 
-        var query = filter.FolderId is { } folderId
-            ? FolderContentItemReadModelMapper.ProjectTo(Query.Where(folder =>
-                folder.Id == folderId && types.Contains(folder.AllowedFileType) && folder.UserId == ownerId))
-            : FolderContentItemReadModelMapper.ProjectTo(folders, files);
+        var query = FolderContentItemReadModelMapper.ProjectTo(folders, files)
+            .Where(item => types.Contains(item.Type))
+            .Where(item => folderId == null
+                ? ownerId == null || item.Type != personalType || item.UserId == ownerId
+                : item.UserId == ownerId && parent.Any(folder => folder.AllowedFileType == item.Type));
 
         return GetPagedResultAsync<FolderContentItemReadModel, FolderContentItemReadModelSorting>(
             query: query,

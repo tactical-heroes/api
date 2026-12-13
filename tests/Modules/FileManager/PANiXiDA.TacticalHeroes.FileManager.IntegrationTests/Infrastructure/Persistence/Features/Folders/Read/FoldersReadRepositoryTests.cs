@@ -654,6 +654,40 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         wrongOwner.Items.ShouldBeEmpty();
     }
 
+    [Theory(DisplayName = "Folder contents should be hidden when the parent changes after authorization")]
+    [InlineData("deleted")]
+    [InlineData("owner")]
+    [InlineData("type")]
+    public async Task GetContentsPageAsync_Should_HideActiveEntries_When_TheParentChangesAfterAuthorization(string change)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = UserId.Create(Guid.NewGuid()).Value;
+        var folder = Folder.Create(FolderName.Create("Documents").Value, FileType.Personal, owner).Value;
+        var child = folder.CreateChild(FolderName.Create("Reports").Value);
+        var file = File.Create(FileName.Create("Report.txt").Value, FileType.Personal, owner).Value;
+        file.MoveTo(folder).IsSuccess.ShouldBeTrue();
+        var filter = new FolderContentsFilter(folder.Id.Value, [folder.AllowedFileType.Name], owner.Value);
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(folder, child, file);
+        await db.SaveChangesAsync(ct);
+        var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+        var before = await repository.GetContentsPageAsync(filter, new PaginationParameters(), SortingParameters.None, ct);
+        before.TotalCount.ShouldBe(2);
+
+        FormattableString update = change switch
+        {
+            "deleted" => $"UPDATE file_manager.folders SET deleted_at = {DateTime.UnixEpoch} WHERE id = {folder.Id.Value}",
+            "owner" => $"UPDATE file_manager.folders SET user_id = {Guid.NewGuid()} WHERE id = {folder.Id.Value}",
+            _ => $"UPDATE file_manager.folders SET allowed_file_type = {FileType.Avatar.Name}, user_id = NULL WHERE id = {folder.Id.Value}"
+        };
+        await db.Database.ExecuteSqlInterpolatedAsync(update, ct);
+        var after = await repository.GetContentsPageAsync(filter, new PaginationParameters(), SortingParameters.None, ct);
+
+        after.TotalCount.ShouldBe(0);
+        after.Items.ShouldBeEmpty();
+    }
+
     [Fact(DisplayName = "Root contents page should include loose files when no folders exist")]
     public async Task GetContentsPageAsync_Should_IncludeLooseFiles_When_NoFoldersExist()
     {
