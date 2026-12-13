@@ -7,8 +7,10 @@ using Microsoft.Extensions.DependencyInjection;
 using NSubstitute;
 
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Storage;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreatePersonal;
@@ -116,7 +118,11 @@ public sealed class PersonalFileStorageTests(IntegrationTestFixture fixture)
             folderAccessService,
             services.GetRequiredService<IFileStorage>(),
             services.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext)),
-            policy);
+            policy,
+            new FileUploadUrlService(
+                services.GetRequiredService<IFileStorage>(),
+                Substitute.For<IScheduler>(),
+                new FileVersionReconciliationOptions()));
         return new CreatePersonalFileHandler(service, currentUser);
     }
 }

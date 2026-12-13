@@ -1,10 +1,14 @@
 using NSubstitute.ExceptionExtensions;
 
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
+using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreateUploadUrl;
@@ -28,6 +32,7 @@ public sealed class CreateFileUploadUrlHandlerTests
     private readonly IFilesRepository _files = Substitute.For<IFilesRepository>();
     private readonly IFoldersRepository _folders = Substitute.For<IFoldersRepository>();
     private readonly IFolderHierarchyLock _hierarchyLock = Substitute.For<IFolderHierarchyLock>();
+    private readonly IScheduler _scheduler = Substitute.For<IScheduler>();
     private readonly IFileStorage _storage = Substitute.For<IFileStorage>();
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
     private readonly Guid _userId = Guid.NewGuid();
@@ -56,7 +61,14 @@ public sealed class CreateFileUploadUrlHandlerTests
             Url: "https://storage.example/key?signature=original",
             ExpiresAt: DateTimeOffset.UtcNow.AddMinutes(15),
             RequiredHeaders: new Dictionary<string, string> { ["Content-Type"] = "text/plain" });
-        _storage.GetPresignedUploadUrlAsync(Arg.Any<string>(), "text/plain", 4, cancellationToken).Returns(upload);
+        var attemptId = Guid.Empty;
+        _storage.GetPresignedUploadUrlAsync(
+            Arg.Any<string>(),
+            "text/plain",
+            4,
+            Arg.Do<IReadOnlyDictionary<string, string>>(metadata =>
+                attemptId = Guid.Parse(metadata[FileMetadataNames.OperationAttemptId])),
+            cancellationToken).Returns(upload);
         File? saved = null;
         _files.When(repository => repository.Add(Arg.Any<File>())).Do(call => saved = call.Arg<File>());
 
@@ -77,7 +89,14 @@ public sealed class CreateFileUploadUrlHandlerTests
         saved.Size.ShouldBeNull();
         (saved.FolderId?.Value).ShouldBe(inFolder ? folder.Id.Value : null);
         await _storage.Received(1).GetPresignedUploadUrlAsync(
-            saved.StorageKey.Value, "text/plain", 4, cancellationToken);
+            saved.StorageKey.Value, "text/plain", 4, Arg.Any<IReadOnlyDictionary<string, string>>(), cancellationToken);
+        attemptId.ShouldNotBe(Guid.Empty);
+        var check = new ReconcileFileVersionsCommand(saved.Id.Value, saved.StorageKey.Value, attemptId);
+        foreach (var hours in new[] { 0, 6, 12 })
+        {
+            await _scheduler.Received(1).ScheduleAtAsync(
+                check, upload.ExpiresAt.AddMinutes(15).AddHours(hours), cancellationToken);
+        }
         await _hierarchyLock.Received(inFolder ? 1 : 0).AcquireAsync(cancellationToken);
         await _storage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, cancellationToken);
         _folders.DidNotReceiveWithAnyArgs().Update(default!);
@@ -124,7 +143,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         result.Errors.ShouldContain(error => error.Type == expected);
         _files.DidNotReceiveWithAnyArgs().Add(default!);
         await _storage.DidNotReceiveWithAnyArgs().GetPresignedUploadUrlAsync(
-            default!, default!, default, TestContext.Current.CancellationToken);
+            default!, default!, default, default!, TestContext.Current.CancellationToken);
     }
 
     [Theory(DisplayName = "Upload URL handler should reject destination when folder is unavailable or incompatible")]
@@ -151,7 +170,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         result.Errors.ShouldContain(error => error.Type == expected);
         _files.DidNotReceiveWithAnyArgs().Add(default!);
         await _storage.DidNotReceiveWithAnyArgs().GetPresignedUploadUrlAsync(
-            default!, default!, default, TestContext.Current.CancellationToken);
+            default!, default!, default, default!, TestContext.Current.CancellationToken);
         Received.InOrder(() =>
         {
             _hierarchyLock.AcquireAsync(TestContext.Current.CancellationToken);
@@ -163,7 +182,12 @@ public sealed class CreateFileUploadUrlHandlerTests
     public async Task HandleAsync_Should_PreserveStorageFailures_When_SigningFails()
     {
         var failure = new InvalidOperationException("Signing failed");
-        _storage.GetPresignedUploadUrlAsync(Arg.Any<string>(), Arg.Any<string>(), 4, Arg.Any<CancellationToken>())
+        _storage.GetPresignedUploadUrlAsync(
+            Arg.Any<string>(),
+            Arg.Any<string>(),
+            4,
+            Arg.Any<IReadOnlyDictionary<string, string>>(),
+            Arg.Any<CancellationToken>())
             .ThrowsAsync(failure);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => CreateHandler().HandleAsync(
@@ -183,6 +207,8 @@ public sealed class CreateFileUploadUrlHandlerTests
                 _folders, _hierarchyLock, new FolderAccessPolicy(_user, policy)),
             fileStorage: _storage,
             unitOfWork: Substitute.For<IUnitOfWork>(),
-            fileAccessPolicy: policy));
+            fileAccessPolicy: policy,
+            fileUploadUrlService: new FileUploadUrlService(
+                _storage, _scheduler, new FileVersionReconciliationOptions())));
     }
 }

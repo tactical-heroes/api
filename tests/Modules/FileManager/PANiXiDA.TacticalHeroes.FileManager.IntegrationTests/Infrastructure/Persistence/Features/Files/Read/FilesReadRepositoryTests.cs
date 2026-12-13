@@ -398,6 +398,29 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         page.Items.Select(item => item.Name).ShouldBe(["Avatar report", "Owned REPORT"]);
     }
 
+    [Theory(DisplayName = "Storage version should require a ready file when status and key vary")]
+    [InlineData("Ready", true, "initial")]
+    [InlineData("Ready", false, null)]
+    [InlineData("PendingUpload", true, null)]
+    [InlineData("Updating", true, null)]
+    [InlineData("Deleting", true, null)]
+    public async Task GetReadyVersionIdAsync_Should_RequireReadyFile_When_StatusAndKeyVary(
+        string status,
+        bool sameKey,
+        string? expected)
+    {
+        var file = await AddFileAsync("avatar.png", "Avatar", null, status: status);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
+
+        var version = await repository.GetReadyVersionIdAsync(
+            file.Id.Value,
+            sameKey ? file.StorageKey.Value : "other/key",
+            TestContext.Current.CancellationToken);
+
+        version.ShouldBe(expected);
+    }
+
     private async Task<File> AddFileAsync(bool personal, CancellationToken cancellationToken)
     {
         var file = File.Create(
@@ -432,6 +455,10 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
                 FileContentType.Create("text/plain").Value,
                 FileSize.Create(4).Value,
                 FileVersionId.Create("initial").Value);
+        }
+        if (status == "Updating")
+        {
+            file.BeginContentUpdate().IsSuccess.ShouldBeTrue();
         }
         if (status == "Deleting" || deleted)
         {

@@ -1,8 +1,10 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.Create;
@@ -153,6 +155,8 @@ public sealed class CreateFileHandlerTests
                 new FolderAccessPolicy(_user, policy)),
             fileStorage: _storage,
             unitOfWork: _unitOfWork,
-            fileAccessPolicy: policy));
+            fileAccessPolicy: policy,
+            fileUploadUrlService: new FileUploadUrlService(
+                _storage, Substitute.For<IScheduler>(), new FileVersionReconciliationOptions())));
     }
 }

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileRelocation;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.DependencyInjection;
@@ -79,5 +80,41 @@ public sealed class ServiceCollectionExtensionsTests(IntegrationTestFixture fixt
             ? TimeSpan.FromDays(7)
             : TimeSpan.Parse(cleanupDelay, CultureInfo.InvariantCulture));
         options.ShouldBeSameAs(provider.GetRequiredService<IOptions<FileRelocationOptions>>().Value);
+    }
+
+    [Theory(DisplayName = "Version checks should validate delays when configuration varies")]
+    [InlineData("00:01:00", "00:10:00", true)]
+    [InlineData("00:00:00", "00:10:00", false)]
+    [InlineData("00:01:00", "-01:00:00", false)]
+    public void AddInfrastructure_Should_ValidateDelays_When_ConfigurationVaries(
+        string initialDelay,
+        string interval,
+        bool valid)
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:PostgreSqlConnectionString"] = Fixture.ConnectionString,
+                [$"{FileVersionReconciliationOptions.SectionName}:InitialDelay"] = initialDelay,
+                [$"{FileVersionReconciliationOptions.SectionName}:RecheckInterval"] = interval
+            })
+            .AddInMemoryCollection(Fixture.Storage.GetConfiguration(nameof(FileManager)))
+            .Build();
+        var services = new ServiceCollection();
+        services.AddInfrastructure(configuration);
+        using var provider = services.BuildServiceProvider();
+
+        var validator = provider.GetRequiredService<IStartupValidator>();
+
+        if (!valid)
+        {
+            Should.Throw<OptionsValidationException>(validator.Validate);
+            return;
+        }
+
+        validator.Validate();
+        var options = provider.GetRequiredService<FileVersionReconciliationOptions>();
+        options.InitialDelay.ShouldBe(TimeSpan.FromMinutes(1));
+        options.RecheckInterval.ShouldBe(TimeSpan.FromMinutes(10));
     }
 }

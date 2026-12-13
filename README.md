@@ -203,6 +203,16 @@ Where automatic Wolverine schema updates are disabled, run the host's JasperFx
 Ready files are not scanned. Configure incomplete multipart cleanup separately
 through the S3 bucket's `AbortIncompleteMultipartUpload` lifecycle policy.
 
+For each new presigned upload URL, send every header from `RequiredHeaders`
+with the PUT. The signed operation ID identifies writes from that specific URL.
+The worker checks the key three times after URL expiry. Under
+`FileManager:VersionReconciliation`, `InitialDelay` defaults to 15 minutes and
+`RecheckInterval` to 6 hours. Each check removes only unconfirmed current
+versions from that URL while the same file and key remain ready and the
+confirmed version still exists. Checks stop at another operation's version.
+Allow enough time before S3 expires noncurrent versions. A PUT that finishes
+after all three checks or prolonged worker downtime can still leave a replay.
+
 ## Repository Layout
 
 - `src/Modules/<ModuleName>/` contains each business module and its Contracts, Domain,
