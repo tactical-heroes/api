@@ -9,7 +9,12 @@ internal sealed class FolderBreadcrumbReadModelMapper
     public static IQueryable<FolderBreadcrumbReadModel> ProjectTo(IQueryable<FolderReadDbModel> query)
     {
         return query.Select(folder => new FolderBreadcrumbReadModel(
-            folder.Id, folder.Name, folder.ParentId, folder.AllowedFileType, folder.UserId, 0));
+            Id: folder.Id,
+            Name: folder.Name,
+            ParentId: folder.ParentId,
+            AllowedFileType: folder.AllowedFileType,
+            UserId: folder.UserId,
+            Depth: 0));
     }
 
     public static IQueryable<FolderBreadcrumbReadModel> ProjectTo(
@@ -17,10 +22,15 @@ internal sealed class FolderBreadcrumbReadModelMapper
         IQueryable<FolderHierarchyLevel> hierarchy)
     {
         return folders.Join(
-            hierarchy,
-            folder => folder.Id,
-            level => level.Id,
-            (folder, level) => new FolderBreadcrumbReadModel(
-                folder.Id, folder.Name, folder.ParentId, folder.AllowedFileType, folder.UserId, level.Depth));
+            inner: hierarchy,
+            outerKeySelector: folder => folder.Id,
+            innerKeySelector: level => level.Id,
+            resultSelector: (folder, level) => new FolderBreadcrumbReadModel(
+                Id: folder.Id,
+                Name: folder.Name,
+                ParentId: folder.ParentId,
+                AllowedFileType: folder.AllowedFileType,
+                UserId: folder.UserId,
+                Depth: level.Depth));
     }
 }

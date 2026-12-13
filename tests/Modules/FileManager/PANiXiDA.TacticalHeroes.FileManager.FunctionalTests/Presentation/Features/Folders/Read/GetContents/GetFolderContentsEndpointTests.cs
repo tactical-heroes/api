@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
@@ -143,8 +144,12 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         db.AddRange(root, parent, current);
         await db.SaveChangesAsync(ct);
-        db.Remove(parent);
+        db.ChangeTracker.Clear();
+        var stored = await db.Set<Folder>().SingleAsync(folder => folder.Id == parent.Id, ct);
+        db.Remove(stored);
         await db.SaveChangesAsync(ct);
+        var child = await db.Set<Folder>().AsNoTracking().SingleAsync(folder => folder.Id == current.Id, ct);
+        child.ParentId.ShouldBe(parent.Id);
 
         using var response = await SendAsync(current.Id.Value, owner, ReadOwn);
 

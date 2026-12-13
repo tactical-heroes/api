@@ -108,23 +108,6 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
             .ToListAsync(cancellationToken);
     }
 
-    private IQueryable<FolderHierarchyLevel> GetHierarchy(Guid id)
-    {
-        return _database.SqlQuery<FolderHierarchyLevel>(
-            $"""
-            WITH RECURSIVE hierarchy AS (
-                SELECT id, parent_id, 0 AS depth
-                FROM file_manager.folders
-                WHERE id = {id}
-                UNION ALL
-                SELECT parent.id, parent.parent_id, child.depth + 1
-                FROM file_manager.folders AS parent
-                JOIN hierarchy AS child ON parent.id = child.parent_id
-            ) CYCLE id SET is_cycle USING path
-            SELECT id, depth FROM hierarchy WHERE NOT is_cycle
-            """);
-    }
-
     private static IQueryable<FolderReadDbModel> ApplyFilter(
         IQueryable<FolderReadDbModel> query,
         FoldersFilter filter)
@@ -147,5 +130,22 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         }
 
         return query;
+    }
+
+    private IQueryable<FolderHierarchyLevel> GetHierarchy(Guid id)
+    {
+        return _database.SqlQuery<FolderHierarchyLevel>(
+            $"""
+            WITH RECURSIVE hierarchy AS (
+                SELECT id, parent_id, 0 AS depth
+                FROM file_manager.folders
+                WHERE id = {id}
+                UNION ALL
+                SELECT parent.id, parent.parent_id, child.depth + 1
+                FROM file_manager.folders AS parent
+                JOIN hierarchy AS child ON parent.id = child.parent_id
+            ) CYCLE id SET is_cycle USING path
+            SELECT id, depth FROM hierarchy WHERE NOT is_cycle
+            """);
     }
 }
