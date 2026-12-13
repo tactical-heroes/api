@@ -59,7 +59,8 @@ public sealed class CreatePersonalFileUploadUrlHandlerTests
             "text/plain",
             4,
             Arg.Any<IReadOnlyDictionary<string, string>>(),
-            cancellationToken).Returns(upload);
+            cancellationToken)
+            .Returns(upload);
         File? saved = null;
         _files.When(repository => repository.Add(Arg.Any<File>())).Do(call => saved = call.Arg<File>());
 

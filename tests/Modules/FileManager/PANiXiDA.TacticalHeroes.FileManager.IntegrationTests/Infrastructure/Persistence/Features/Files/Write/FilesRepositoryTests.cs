@@ -557,6 +557,43 @@ public sealed class FilesRepositoryTests(IntegrationTestFixture fixture)
         db.ChangeTracker.Entries<Folder>().ShouldBeEmpty();
     }
 
+    [Fact(DisplayName = "Ready snapshot should read the current state when tracked state is stale")]
+    public async Task GetReadySnapshotAsync_Should_ReadCurrentState_When_TrackedStateIsStale()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = CreateFile();
+        file.CompleteUpload(
+            FileContentType.Create("image/png").Value,
+            FileSize.Create(4).Value,
+            FileVersionId.Create("initial").Value).IsSuccess.ShouldBeTrue();
+        await SaveNewFileAsync(file, ct);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFilesRepository>();
+        var tracked = await repository.GetByIdAsync(file.Id, ct);
+        tracked.ShouldNotBeNull();
+        var otherKey = FileStorageKey.Create("other/key").Value;
+        (await repository.GetReadySnapshotAsync(file.Id, otherKey, ct)).ShouldBeNull();
+        var snapshot = await repository.GetReadySnapshotAsync(file.Id, file.StorageKey, ct);
+        snapshot.ShouldNotBeNull();
+        snapshot.ShouldNotBeSameAs(tracked);
+        snapshot.VersionId.ShouldBe(file.VersionId);
+        await using (var update = Fixture.CreateScope())
+        {
+            var writer = update.ServiceProvider.GetRequiredService<IFilesRepository>();
+            var stored = await writer.GetByIdAsync(file.Id, ct);
+            stored.ShouldNotBeNull();
+            stored.BeginContentUpdate().IsSuccess.ShouldBeTrue();
+            writer.Update(stored);
+            await update.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext))
+                .SaveChangesAsync(ct);
+        }
+
+        var latest = await repository.GetReadySnapshotAsync(file.Id, file.StorageKey, ct);
+
+        latest.ShouldBeNull();
+        tracked.Status.ShouldBe(FileStatus.Ready);
+    }
+
     private static File CreateFile()
     {
         return File.Create(

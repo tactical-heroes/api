@@ -68,7 +68,8 @@ public sealed class CreateFileUploadUrlHandlerTests
             4,
             Arg.Do<IReadOnlyDictionary<string, string>>(metadata =>
                 attemptId = Guid.Parse(metadata[FileMetadataNames.OperationAttemptId])),
-            cancellationToken).Returns(upload);
+            cancellationToken)
+            .Returns(upload);
         File? saved = null;
         _files.When(repository => repository.Add(Arg.Any<File>())).Do(call => saved = call.Arg<File>());
 

@@ -15,9 +15,4 @@ public interface IFilesReadRepository : IReadRepository<Guid>
     Task<FileDetailsReadModel?> GetDetailsByIdAsync(
         Guid id,
         CancellationToken cancellationToken);
-
-    Task<string?> GetReadyVersionIdAsync(
-        Guid id,
-        string storageKey,
-        CancellationToken cancellationToken);
 }

@@ -6,6 +6,7 @@ using Microsoft.Extensions.Options;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Scheduling.Options.FileUploadReconciliation;
@@ -23,6 +24,14 @@ public sealed class FilesRepository(
             dbContext),
         IFilesRepository
 {
+    public Task<File?> GetReadySnapshotAsync(FileId id, FileStorageKey storageKey, CancellationToken cancellationToken)
+    {
+        return Query
+            .AsNoTracking()
+            .Where(file => file.Id == id && file.StorageKey == storageKey && file.Status == FileStatus.Ready)
+            .SingleOrDefaultAsync(cancellationToken);
+    }
+
     public Task<List<File>> GetNonDeletingByFolderAsync(
         FolderId folderId,
         CancellationToken cancellationToken)

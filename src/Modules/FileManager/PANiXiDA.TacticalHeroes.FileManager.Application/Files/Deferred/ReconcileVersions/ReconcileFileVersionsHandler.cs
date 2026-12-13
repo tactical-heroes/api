@@ -4,14 +4,14 @@ using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
 
-using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 
 public sealed class ReconcileFileVersionsHandler(
-    IFilesReadRepository filesReadRepository,
+    IFilesRepository filesRepository,
     IFileStorage fileStorage,
     ILogger<ReconcileFileVersionsHandler> logger)
     : ICommandHandler<ReconcileFileVersionsCommand, Result>
@@ -27,11 +27,11 @@ public sealed class ReconcileFileVersionsHandler(
             return Result.Failure(validation.Errors);
         }
 
-        var active = FileVersionId.Create(await filesReadRepository.GetReadyVersionIdAsync(
-            id: command.FileId,
-            storageKey: command.StorageKey,
-            cancellationToken: cancellationToken));
-        if (active.IsFailure)
+        var file = await filesRepository.GetReadySnapshotAsync(
+            id: id.Value,
+            storageKey: key.Value,
+            cancellationToken: cancellationToken);
+        if (file?.VersionId is not { } active)
         {
             return Result.Success();
         }
@@ -40,25 +40,25 @@ public sealed class ReconcileFileVersionsHandler(
         var seen = new HashSet<string>(StringComparer.Ordinal);
         var current = await fileStorage.GetMetadataAsync(command.StorageKey, cancellationToken);
         while (current?.VersionId is { } versionId
-            && versionId != active.Value.Value
+            && versionId != active.Value
             && IsFromAttempt(current, attempt.Value)
             && seen.Add(versionId))
         {
             var confirmed = await fileStorage.GetMetadataAsync(
                 key: command.StorageKey,
-                versionId: active.Value.Value,
+                versionId: active.Value,
                 cancellationToken: cancellationToken);
-            if (confirmed?.VersionId != active.Value.Value)
+            if (confirmed?.VersionId != active.Value)
             {
                 logger.LogWarning("Active storage version is missing for file {FileId}", command.FileId);
                 break;
             }
 
-            var latest = await filesReadRepository.GetReadyVersionIdAsync(
-                id: command.FileId,
-                storageKey: command.StorageKey,
+            var latest = await filesRepository.GetReadySnapshotAsync(
+                id: id.Value,
+                storageKey: key.Value,
                 cancellationToken: cancellationToken);
-            if (latest != active.Value.Value)
+            if (latest?.VersionId != active)
             {
                 break;
             }
