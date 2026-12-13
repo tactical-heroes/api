@@ -183,15 +183,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 31. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-32. `BlockingAsyncCalls_Should_NotBeUsed_When_ProductionCodeIsDeclared` — в
-     production-коде запрещены блокирующие вызовы `Task.Wait()`, `Task.Result`
-     и `GetAwaiter().GetResult()`.
-
-33. `AsyncVoidCallables_Should_NotBeDeclared_When_ProductionCodeIsDeclared` —
-     методы, local functions и lambdas в production-коде не должны быть
-     `async void`.
-
-34. `NullForgivingExpressions_Should_AvoidSuppressedNullValues_When_ProductionCodeIsDeclared`
+32. `NullForgivingExpressions_Should_AvoidSuppressedNullValues_When_ProductionCodeIsDeclared`
      — во всех слоях production-кода запрещены `null!` и `default!`, если
      значение может быть `null`, включая аргументы, возвраты, инициализаторы
      и generic-параметры. Разрешена только EF-инициализация: присваивание
@@ -199,26 +191,26 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      конструкторе entity и инициализатор публичного auto-property `DbSet<T>`
      в `DbContext`. Обычные nullable-значения без `!` разрешены.
 
-35. `NullForgivingExpressions_Should_DetectSuppressedNullValues_When_SourceExpressionsVary`
+33. `NullForgivingExpressions_Should_DetectSuppressedNullValues_When_SourceExpressionsVary`
      — проверяет запрет подавления `null` и `default` и границы исключений
      для EF на тестовых фрагментах кода, включая скобки, приведения типов,
      generic-параметры, вложенные функции и коллекции.
 
-36. `CommandValidators_Should_UseDomainFactories_When_DomainConstraintsAreDeclared`
+34. `CommandValidators_Should_UseDomainFactories_When_DomainConstraintsAreDeclared`
      — command validator не должен повторять бизнес-инварианты через встроенные
      сравнения, диапазоны или произвольные предикаты FluentValidation; проверки
      должны делегироваться доменным фабрикам.
 
-37. `ReadDatabaseModels_Should_HaveBidirectionalNavigations_When_ReflectionExposesAdditionalProperties`
+35. `ReadDatabaseModels_Should_HaveBidirectionalNavigations_When_ReflectionExposesAdditionalProperties`
     — для моделей со статическими, индексируемыми или скрытыми одноимёнными
     свойствами проверяются внешние ключи на агрегаты своего модуля, nullable
     navigation у зависимой модели и обратная коллекция у главной.
 
-38. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+36. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
-39. `ConfigurationOptions_Should_HaveRegisteredValidatorsInExpectedLayer_When_Declared`
+37. `ConfigurationOptions_Should_HaveRegisteredValidatorsInExpectedLayer_When_Declared`
      — каждый конфигурационный `<Name>Options` с константой `SectionName`
      должен иметь зарегистрированный `<Name>OptionsValidator`, реализующий
      `IValidateOptions<TOptions>`. Для options-класса Infrastructure валидатор
@@ -226,16 +218,16 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      Application валидатор располагается в Infrastructure того же модуля в
      `<Area>/Options/<Name>/`, с namespace `<Module>.Infrastructure.<Area>.Options.<Name>`.
 
-40. `ConfigurationOptions_Should_UseValidateOnStart_When_Registered` — каждый
+38. `ConfigurationOptions_Should_UseValidateOnStart_When_Registered` — каждый
      конфигурационный options-класс должен регистрироваться через
      `AddOptions<TOptions>()` с последующим вызовом `ValidateOnStart()`.
 
-41. `ConfigurationOptions_Should_ResideInDedicatedOptionsSubdirectories_When_Declared`
+39. `ConfigurationOptions_Should_ResideInDedicatedOptionsSubdirectories_When_Declared`
      — каждый конфигурационный `<Name>Options` должен располагаться в
      выделенной папке `Options/<Name>/`. Размещение валидатора относительно
-     options-класса определяется правилом 39.
+     options-класса определяется правилом 37.
 
-42. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
+40. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
      операторы, вложенные типы. Внутри группы сначала учитывается доступность:
@@ -253,7 +245,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Пагинация и сортировка
 
-43. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+41. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -263,19 +255,19 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Применение маппинга и сортировки в read-репозиториях
 
-44. `ReadRepositoryMethods_Should_ReturnSortingCallChain_When_ReturningCollections`
+42. `ReadRepositoryMethods_Should_ReturnSortingCallChain_When_ReturningCollections`
     — найдены методы read-репозиториев, возвращающие коллекции ReadModel.
     Каждое возвращаемое выражение должно проходить через `ApplySorting` или
     `GetPagedResultAsync`, в том числе при возврате пустой коллекции.
 
-45. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+43. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
      её нужно обеспечивать подходящими полями конкретной модели и проверять
      интеграционными тестами.
 
-46. `EfReadRepositoryMethods_Should_ReturnMappingCallChain_When_ReturningReadModels`
+44. `EfReadRepositoryMethods_Should_ReturnMappingCallChain_When_ReturningReadModels`
     — найдены методы EF read-репозиториев, возвращающие ReadModel или
     коллекцию таких моделей. Каждое возвращаемое выражение должно проходить
     через `ProjectTo`, `GetByIdAsync` или `GetPagedResultAsync`.
@@ -283,25 +275,25 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-47. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
+45. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
      — в контрактах read-репозиториев и их реализациях метод принимает
      `PaginationParameters` тогда и только тогда, когда возвращает
      `PaginationResult<T>`. Проверяются публичные экземплярные методы и явные
      реализации интерфейсов; обёртки `Task`, `ValueTask` и `Result` раскрываются.
      Mapper-методы в этот охват не входят.
 
-48. `Queries_Should_PairPaginationParametersAndResults_When_Declared` —
+46. `Queries_Should_PairPaginationParametersAndResults_When_Declared` —
      Query содержит свойство `PaginationParameters` тогда и только тогда,
      когда результат её `IQuery<TResult>` содержит `PaginationResult<T>` напрямую
      или как единственное свойство страницы в `IReadModel`. Обёртка `Result`
      раскрывается.
 
-49. `QueryHandlers_Should_PairQueryPaginationParametersAndResults_When_Declared`
+47. `QueryHandlers_Should_PairQueryPaginationParametersAndResults_When_Declared`
      — у `IQueryHandler<TQuery, TResult>` наличие `PaginationParameters`
      во входной Query должно соответствовать странице в результате handler
      по тем же правилам, с раскрытием технических обёрток.
 
-50. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+48. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
