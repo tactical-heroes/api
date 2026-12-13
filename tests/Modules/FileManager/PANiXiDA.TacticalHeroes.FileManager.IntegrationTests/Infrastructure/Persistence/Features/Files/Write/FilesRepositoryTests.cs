@@ -565,7 +565,9 @@ public sealed class FilesRepositoryTests(IntegrationTestFixture fixture)
         file.CompleteUpload(
             FileContentType.Create("image/png").Value,
             FileSize.Create(4).Value,
-            FileVersionId.Create("initial").Value).IsSuccess.ShouldBeTrue();
+            FileVersionId.Create("initial").Value)
+            .IsSuccess
+            .ShouldBeTrue();
         await SaveNewFileAsync(file, ct);
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFilesRepository>();

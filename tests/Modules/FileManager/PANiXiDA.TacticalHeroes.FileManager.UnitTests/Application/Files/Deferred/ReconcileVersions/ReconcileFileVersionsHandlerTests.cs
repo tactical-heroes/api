@@ -72,17 +72,20 @@ public sealed class ReconcileFileVersionsHandlerTests
     public async Task HandleAsync_Should_PreserveContent_When_TheReservationChanges(string? next)
     {
         var ct = TestContext.Current.CancellationToken;
-        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(_ => _file, _ =>
-        {
-            if (next is null)
+        _files.GetReadySnapshotAsync(_file.Id, _file.StorageKey, ct).Returns(
+            _ => _file,
+            _ =>
             {
-                return null;
-            }
+                if (next is null)
+                {
+                    return null;
+                }
 
-            var attempt = _file.BeginContentUpdate().Value;
-            _file.CompleteContentUpdate(attempt, _file.ContentType!, _file.Size!, FileVersionId.Create(next).Value);
-            return _file;
-        });
+                var attempt = _file.BeginContentUpdate().Value;
+                var version = FileVersionId.Create(next).Value;
+                _file.CompleteContentUpdate(attempt, _file.ContentType!, _file.Size!, version);
+                return _file;
+            });
         _storage.GetMetadataAsync(_command.StorageKey, "active", ct).Returns(Metadata("active"));
         _storage.GetMetadataAsync(_command.StorageKey, ct).Returns(Metadata("replay"));
 
