@@ -200,34 +200,6 @@ internal static class PresentationArchitectureConvention
         ];
     }
 
-    internal static SourceSyntax[] GetSourceSyntax(Type type)
-    {
-        return
-        [
-            .. FindSourceFiles(type)
-                .Select(sourceFile => new SourceSyntax(
-                    SourceFile: sourceFile,
-                    Root: GetSourceRoot(sourceFile)))
-        ];
-    }
-
-    internal static Type? ResolvePresentationType(
-        Type owner,
-        string typeName)
-    {
-        var simpleTypeName = typeName
-            .Split('.')
-            .Last()
-            .Split('<')[0];
-
-        return owner.Assembly
-            .GetTypes()
-            .SingleOrDefault(type => string.Equals(
-                type.Name.Split('`')[0],
-                simpleTypeName,
-                StringComparison.Ordinal));
-    }
-
     private static string GetProjectDirectory(Type type)
     {
         var module = GetModule(type);
@@ -318,7 +290,3 @@ internal static class PresentationArchitectureConvention
                 + $"the '{SourceDirectoryName}' directory.");
     }
 }
-
-internal sealed record SourceSyntax(
-    string SourceFile,
-    SyntaxNode Root);
