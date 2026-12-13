@@ -1,6 +1,7 @@
 <Project>
     <ItemGroup>
         <CompilerVisibleProperty Include="IsTestingPlatformApplication" />
+        <PackageReference Include="PANiXiDA.Core.Analyzers" PrivateAssets="all" />
         <PackageReference Update="Riok.Mapperly" PrivateAssets="all" />
         <PackageReference Include="Roslynator.Analyzers" PrivateAssets="all" />
         <PackageReference Include="Roslynator.Formatting.Analyzers" PrivateAssets="all" />
