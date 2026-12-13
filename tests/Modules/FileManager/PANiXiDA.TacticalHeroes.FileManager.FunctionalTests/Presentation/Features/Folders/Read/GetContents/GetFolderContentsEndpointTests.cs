@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
@@ -23,7 +24,8 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
     {
         var ct = TestContext.Current.CancellationToken;
         var ownerId = Guid.NewGuid();
-        var parent = CreateFolder(FileType.Personal, ownerId);
+        var root = CreateFolder(FileType.Personal, ownerId);
+        var parent = root.CreateChild(FolderName.Create("Work").Value);
         var folder = parent.CreateChild(FolderName.Create("Project").Value);
         var first = folder.CreateChild(FolderName.Create("Alpha").Value);
         var last = folder.CreateChild(FolderName.Create("Gamma").Value);
@@ -44,7 +46,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         otherFile.MoveTo(folder).IsSuccess.ShouldBeTrue();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
-        db.AddRange(parent, folder, first, last, file, otherFile);
+        db.AddRange(root, parent, folder, first, last, file, otherFile);
         await db.SaveChangesAsync(ct);
 
         using var response = await SendAsync(
@@ -65,12 +67,13 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         legacyResponse.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var contents = await ReadContentsAsync(response, ct);
-        var context = contents.Folder;
-        context.ShouldNotBeNull();
-        context.Id.ShouldBe(folder.Id.Value);
-        context.Name.ShouldBe("Project");
-        context.ParentId.ShouldBe(parent.Id.Value);
-        context.ParentName.ShouldBe("Documents");
+        FolderBreadcrumbResponse[] expectedPath =
+        [
+            new(root.Id.Value, "Documents"),
+            new(parent.Id.Value, "Work"),
+            new(folder.Id.Value, "Project")
+        ];
+        contents.Breadcrumbs.ShouldBe(expectedPath);
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);
@@ -86,6 +89,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         fileEntry.Size.ShouldBe(3);
         nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var nextContents = await ReadContentsAsync(nextResponse, ct);
+        nextContents.Breadcrumbs.ShouldBe(expectedPath);
         var nextPage = nextContents.Contents;
         nextPage.HasPreviousPage.ShouldBeTrue();
         nextPage.HasNextPage.ShouldBeFalse();
@@ -120,14 +124,36 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         if (expected == HttpStatusCode.OK)
         {
             var contents = await ReadContentsAsync(response, ct);
-            var context = contents.Folder;
-            context.ShouldNotBeNull();
-            context.Id.ShouldBe(folder.Id.Value);
-            context.ParentId.ShouldBeNull();
-            context.ParentName.ShouldBeNull();
+            var current = contents.Breadcrumbs.ShouldHaveSingleItem();
+            current.Id.ShouldBe(folder.Id.Value);
+            current.Name.ShouldBe(folder.Name.Value);
             contents.Contents.TotalCount.ShouldBe(0);
             contents.Contents.Items.ShouldBeEmpty();
         }
+    }
+
+    [Fact(DisplayName = "Folder contents should hide the path when an ancestor has been deleted")]
+    public async Task HandleAsync_Should_HidePath_When_AnAncestorHasBeenDeleted()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var owner = Guid.NewGuid();
+        var root = CreateFolder(FileType.Personal, owner);
+        var parent = root.CreateChild(FolderName.Create("Work").Value);
+        var current = parent.CreateChild(FolderName.Create("Project").Value);
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        db.AddRange(root, parent, current);
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        var stored = await db.Set<Folder>().SingleAsync(folder => folder.Id == parent.Id, ct);
+        db.Remove(stored);
+        await db.SaveChangesAsync(ct);
+        var child = await db.Set<Folder>().AsNoTracking().SingleAsync(folder => folder.Id == current.Id, ct);
+        child.ParentId.ShouldBe(parent.Id);
+
+        using var response = await SendAsync(current.Id.Value, owner, ReadOwn);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Theory(DisplayName = "Folder contents should reject requests when the caller folder or paging is invalid")]
@@ -209,7 +235,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var first = await ReadContentsAsync(firstResponse, ct);
         var next = await ReadContentsAsync(nextResponse, ct);
         var full = await ReadContentsAsync(fullResponse, ct);
-        first.Folder.ShouldBeNull();
+        first.Breadcrumbs.ShouldBeEmpty();
         first.Contents.TotalCount.ShouldBe(expected.Length);
         first.Contents.Items.ShouldHaveSingleItem().Id.ShouldBe(expected[0].Id);
         next.Contents.TotalCount.ShouldBe(expected.Length);

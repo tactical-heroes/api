@@ -77,25 +77,17 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         return GetByIdAsync<FolderDetailsReadModel, FolderDetailsReadModelMapper>(id, cancellationToken);
     }
 
+    public Task<List<FolderBreadcrumbReadModel>> GetBreadcrumbsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var breadcrumbs = FolderBreadcrumbReadModelMapper.ProjectTo(Query, GetHierarchy(id));
+
+        return FolderBreadcrumbReadModelSorting.ApplySorting(breadcrumbs, SortingParameters.None)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<bool> HasAncestorAsync(Guid id, Guid ancestorId, CancellationToken cancellationToken)
     {
-        return _database.SqlQuery<bool>(
-            $"""
-            WITH RECURSIVE ancestors AS (
-                SELECT parent_id AS id
-                FROM file_manager.folders
-                WHERE id = {id} AND parent_id IS NOT NULL
-                UNION
-                SELECT folder.parent_id
-                FROM file_manager.folders AS folder
-                JOIN ancestors ON folder.id = ancestors.id
-                WHERE folder.parent_id IS NOT NULL
-            )
-            SELECT EXISTS (
-                SELECT 1 FROM ancestors WHERE id = {ancestorId}
-            ) AS "Value"
-            """)
-            .SingleAsync(cancellationToken);
+        return GetHierarchy(id).AnyAsync(level => level.Depth > 0 && level.Id == ancestorId, cancellationToken);
     }
 
     public Task<bool> HasContentsAsync(Guid id, CancellationToken cancellationToken)
@@ -138,5 +130,22 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         }
 
         return query;
+    }
+
+    private IQueryable<FolderHierarchyLevel> GetHierarchy(Guid id)
+    {
+        return _database.SqlQuery<FolderHierarchyLevel>(
+            $"""
+            WITH RECURSIVE hierarchy AS (
+                SELECT id, parent_id, 0 AS depth
+                FROM file_manager.folders
+                WHERE id = {id}
+                UNION ALL
+                SELECT parent.id, parent.parent_id, child.depth + 1
+                FROM file_manager.folders AS parent
+                JOIN hierarchy AS child ON parent.id = child.parent_id
+            ) CYCLE id SET is_cycle USING path
+            SELECT id, depth FROM hierarchy WHERE NOT is_cycle
+            """);
     }
 }

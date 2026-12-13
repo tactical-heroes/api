@@ -6,7 +6,7 @@ internal sealed class GetFolderContentsEndpoint : IEndpoint<FoldersEndpoints>
 {
     public string Route { get; } = "/contents";
     public string Name { get; } = "GetFolderContents";
-    public string Summary { get; } = "Get a paginated list of root or folder contents";
+    public string Summary { get; } = "Get the folder path and paginated root or folder contents";
 
     public void Map(EndpointMapBuilder builder)
     {
