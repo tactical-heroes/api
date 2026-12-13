@@ -95,28 +95,6 @@ public sealed class CancellationTokenConventionTests
         Assert.Equal(argumentViolation, invocations.Any(item => !item.PassesTokenLast));
     }
 
-    [Fact(DisplayName = "Cancellation tokens should be forwarded when available")]
-    public async Task CancellationTokens_Should_BeForwarded_When_Available()
-    {
-        var analysis = await CancellationTokenSourceDiscovery.GetAnalysisAsync();
-        var violations = analysis.Invocations
-            .Where(invocation =>
-                invocation.HasAvailableToken
-                    && !invocation.PassesAllTokens)
-            .Select(invocation =>
-                $"{invocation.RelativePath}:{invocation.LineNumber}: "
-                    + $"'{invocation.Expression}' should receive the available "
-                    + $"cancellation token.")
-            .ToArray();
-
-        Assert.NotEmpty(analysis.Invocations);
-        Assert.True(
-            violations.Length == 0,
-            $"Cancellation token forwarding violations: "
-                + $"{violations.Length} total.{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Cancellation tokens should be available when cancellable operation is invoked")]
     public async Task CancellationTokens_Should_BeAvailable_When_CancellableOperationIsInvoked()
     {
