@@ -60,10 +60,10 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         await AssertDownloadUrlAsync(client, upload.Id, actorId, readPermission, [1, 2, 3, 4]);
     }
 
-    [Theory(DisplayName = "Complete upload should keep the confirmed bytes when the creation URL is reused")]
+    [Theory(DisplayName = "Confirmed content should stay unchanged when the upload link is reused")]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task HandleAsync_Should_KeepConfirmedContent_When_TheCreationUrlIsReused(bool personalRoute)
+    public async Task HandleAsync_Should_KeepConfirmedContent_When_TheUploadLinkIsReused(bool personalRoute)
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
