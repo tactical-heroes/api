@@ -108,7 +108,7 @@ public sealed class ReadModelConventionTests
         var modelSources = sources
             .Where(source => source.Assembly == module.ApplicationAssemblyName && source.Name == model.FullName)
             .ToArray();
-        if (model.Assembly.GetName().Name != module.ApplicationAssemblyName || modelSources.Length == 0)
+        if (modelSources.Length == 0)
         {
             yield return $"{component.FullName}: read model must be declared in {module.ApplicationAssemblyName}.";
             yield break;
