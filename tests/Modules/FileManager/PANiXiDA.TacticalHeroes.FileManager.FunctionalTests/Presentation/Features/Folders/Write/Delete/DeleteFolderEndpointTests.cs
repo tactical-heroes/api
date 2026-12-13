@@ -5,6 +5,7 @@ using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Recurring.ReconcileUploads;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Recurring.ReconcileDeletions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -27,6 +28,31 @@ namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Featu
 public sealed class DeleteFolderEndpointTests(ManualReconciliationTestFixture fixture) : FunctionalTestBase(fixture)
 {
     private const string Route = "/api/v1/folders";
+
+    [Fact(DisplayName = "Folder deletion should wait for a child to commit when a writer holds the hierarchy lock")]
+    public async Task HandleAsync_Should_WaitForAChildToCommit_When_AWriterHoldsTheHierarchyLock()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var userId = Guid.NewGuid();
+        var root = CreateFolder("Personal", userId);
+        await SaveAsync([root], []);
+        await using var scope = Fixture.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
+        await using var transaction = await db.Database.BeginTransactionAsync(ct);
+        await scope.ServiceProvider.GetRequiredService<IFolderHierarchyLock>().AcquireAsync(ct);
+        var child = root.CreateChild(FolderName.Create("Child").Value);
+        db.Add(child);
+        await db.SaveChangesAsync(ct);
+
+        var pending = SendAsync(root.Id.Value, userId.ToString(), "file-manager.personal-files.delete.own");
+        var waited = await WaitForHierarchyWaiterAsync(db, pending, ct);
+        await transaction.CommitAsync(ct);
+        using var response = await pending.WaitAsync(TimeSpan.FromSeconds(10), ct);
+
+        waited.ShouldBeTrue();
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        await WaitForCascadeAsync([root, child], []);
+    }
 
     [Fact(DisplayName = "Folder deletion should process files independently when a child folder is locked")]
     public async Task HandleAsync_Should_ProcessFilesIndependently_When_AChildFolderIsLocked()
@@ -315,6 +341,32 @@ public sealed class DeleteFolderEndpointTests(ManualReconciliationTestFixture fi
             "file-manager.personal-files.delete.own");
 
         ((int)response.StatusCode).ShouldBe(code);
+    }
+
+    private static async Task<bool> WaitForHierarchyWaiterAsync(
+        FileManagerWriteDbContext db, Task request, CancellationToken cancellationToken)
+    {
+        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
+        while (!request.IsCompleted && DateTimeOffset.UtcNow < deadline)
+        {
+            var waiting = await db.Database.SqlQueryRaw<bool>(
+                """
+                SELECT EXISTS (
+                    SELECT 1 FROM pg_locks
+                    WHERE locktype = 'advisory' AND NOT granted
+                      AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+                ) AS "Value"
+                """)
+                .SingleAsync(cancellationToken);
+            if (waiting)
+            {
+                return true;
+            }
+
+            await Task.Delay(10, cancellationToken);
+        }
+
+        return false;
     }
 
     private static Folder CreateFolder(string type, Guid userId)
