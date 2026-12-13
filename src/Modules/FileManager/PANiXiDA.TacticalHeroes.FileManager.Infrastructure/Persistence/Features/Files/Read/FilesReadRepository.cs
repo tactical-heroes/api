@@ -47,8 +47,7 @@ public sealed class FilesReadRepository(FileManagerReadDbContext dbContext)
         string storageKey,
         CancellationToken cancellationToken)
     {
-        var query = Query.Where(file =>
-            file.Id == id
+        var query = Query.Where(file => file.Id == id
             && file.StorageKey == storageKey
             && file.Status == FileStatus.Ready.Name
             && file.VersionId != null);
