@@ -12,5 +12,9 @@ internal sealed partial class FileVersionReadModelMapper
     public static partial IQueryable<FileVersionReadModel> ProjectTo(
         IQueryable<FileReadDbModel> query);
 
+    [MapProperty(
+        nameof(FileReadDbModel.VersionId),
+        nameof(FileVersionReadModel.VersionId),
+        SuppressNullMismatchDiagnostic = true)]
     private static partial FileVersionReadModel ToReadModel(FileReadDbModel file);
 }
