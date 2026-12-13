@@ -63,7 +63,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     [Theory(DisplayName = "Complete upload should keep the confirmed bytes when the creation URL is reused")]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task HandleAsync_Should_KeepConfirmedContent_When_CreationUrlIsReused(bool personalRoute)
+    public async Task HandleAsync_Should_KeepConfirmedContent_When_TheCreationUrlIsReused(bool personalRoute)
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
@@ -202,6 +202,18 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         (await ReadAsync(file.Id.Value)).Status.ShouldBe("PendingUpload");
     }
 
+    private static async Task PutAsync(HttpClient client, CreateFileUploadUrlResponse upload, byte[] bytes)
+    {
+        using var put = new HttpRequestMessage(HttpMethod.Put, upload.Url);
+        put.Content = new ByteArrayContent(bytes);
+        foreach (var header in upload.RequiredHeaders)
+        {
+            put.Content.Headers.TryAddWithoutValidation(header.Key, header.Value).ShouldBeTrue();
+        }
+        using var uploaded = await client.SendAsync(put, TestContext.Current.CancellationToken);
+        uploaded.StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
     private async Task<CreateFileUploadUrlResponse> ReserveAsync(
         string type, bool personalRoute, Guid actorId, Guid? ownerId, string permission)
     {
@@ -217,18 +229,6 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         var upload = await reserved.Content.ReadFromJsonAsync<CreateFileUploadUrlResponse>(ct);
         upload.ShouldNotBeNull();
         return upload;
-    }
-
-    private static async Task PutAsync(HttpClient client, CreateFileUploadUrlResponse upload, byte[] bytes)
-    {
-        using var put = new HttpRequestMessage(HttpMethod.Put, upload.Url);
-        put.Content = new ByteArrayContent(bytes);
-        foreach (var header in upload.RequiredHeaders)
-        {
-            put.Content.Headers.TryAddWithoutValidation(header.Key, header.Value).ShouldBeTrue();
-        }
-        using var uploaded = await client.SendAsync(put, TestContext.Current.CancellationToken);
-        uploaded.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     private async Task AssertDownloadUrlAsync(
