@@ -191,30 +191,24 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      для EF на тестовых фрагментах кода, включая скобки, приведения типов,
      generic-параметры, вложенные функции и коллекции.
 
-33. `ReadDatabaseModels_Should_HaveBidirectionalNavigations_When_GeneratedWithAdditionalProperties`
-    — для сгенерированных моделей без авторского объявления со статическими,
-    индексируемыми или скрытыми одноимёнными свойствами проверяются внешние
-    ключи на агрегаты своего модуля, nullable-ссылка на главную модель
-    и обратная коллекция у неё.
-
-34. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+33. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
-35. `ApplicationOptions_Should_BeAccessibleAndHaveOneValidator_When_InfrastructureIsScanned`
+34. `ApplicationOptions_Should_BeAccessibleAndHaveOneValidator_When_InfrastructureIsScanned`
     — для конфигурационных классов `<Name>Options` с константой `SectionName`
     в Application у того же модуля должен быть проект Infrastructure.
     Он должен ссылаться на проект Application и иметь доступ к каждому
     такому типу. Среди пространств имён `<Area>.Options.<Name>` этого
     модуля должен быть ровно один тип `<Name>OptionsValidator` верхнего уровня.
 
-36. `ConfigurationOptions_Should_UseValidateOnStart_When_RegisteredInAnotherProject`
+35. `ConfigurationOptions_Should_UseValidateOnStart_When_RegisteredInAnotherProject`
     — дополнительные вызовы `AddOptions<TOptions>()` за пределами проекта
     регистрации должны включать `ValidateOnStart()` в той же цепочке.
     Для настроек Application проект регистрации — Infrastructure того же
     модуля, для остальных — проект, в котором объявлен тип настроек.
 
-37. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
+36. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
      операторы, вложенные типы. Внутри группы сначала учитывается доступность:
@@ -232,7 +226,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Пагинация и сортировка
 
-38. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+37. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -242,7 +236,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-39. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+38. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
@@ -251,14 +245,14 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-40. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
+39. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
      — в контрактах read-репозиториев и их реализациях метод принимает
      `PaginationParameters` тогда и только тогда, когда возвращает
      `PaginationResult<T>`. Проверяются публичные экземплярные методы и явные
      реализации интерфейсов; обёртки `Task`, `ValueTask` и `Result` раскрываются.
      Mapper-методы в этот охват не входят.
 
-41. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+40. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
