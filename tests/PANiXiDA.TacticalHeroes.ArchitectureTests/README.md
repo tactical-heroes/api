@@ -124,25 +124,9 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
-23. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
-     `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
-     конструкторы, финализаторы, события, свойства, индексаторы, методы,
-     операторы, вложенные типы. Внутри группы сначала учитывается доступность:
-     `public`, `internal`, `protected internal`, `protected`, `private protected`,
-     `private`; затем `static` перед экземплярными членами, затем `readonly`
-     перед изменяемыми полями. Статический конструктор идёт первым среди
-     конструкторов, явные реализации интерфейсов — вместе с публичными членами.
-     При равных ключах порядок свободный, сортировка по имени не требуется.
-     Каждая часть `partial` проверяется отдельно; элементы enum не сортируются.
-     Используется общий поиск исходников без `bin`, `obj`, `Generated` и
-     `Migrations`. Проверка работает в тестах, не в `dotnet format`.
-     При переносе инициализированных полей и свойств необходимо сохранять
-     последовательность вычислений; зависимую инициализацию следует переносить
-     в соответствующий конструктор.
-
 ## Пагинация и сортировка
 
-24. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+23. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -152,7 +136,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-25. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+24. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
@@ -161,7 +145,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-26. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+25. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
