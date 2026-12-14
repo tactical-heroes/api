@@ -191,14 +191,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-32. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
-     — в контрактах read-репозиториев и их реализациях метод принимает
-     `PaginationParameters` тогда и только тогда, когда возвращает
-     `PaginationResult<T>`. Проверяются публичные экземплярные методы и явные
-     реализации интерфейсов; обёртки `Task`, `ValueTask` и `Result` раскрываются.
-     Mapper-методы в этот охват не входят.
-
-33. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+32. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.

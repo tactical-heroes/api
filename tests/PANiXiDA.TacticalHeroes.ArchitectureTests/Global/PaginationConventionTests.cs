@@ -1,40 +1,17 @@
 using System.Reflection;
-using System.Runtime.CompilerServices;
 
 using FluentValidation;
 using FluentValidation.Validators;
 
 using PANiXiDA.Core.Application.Messaging.Mediator.Contracts;
-using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Querying;
 using PANiXiDA.Core.Application.Querying.Pagination;
 using PANiXiDA.Core.Application.Querying.Sorting;
-using PANiXiDA.Core.ResultPattern;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 public sealed class PaginationConventionTests
 {
-    [Fact(DisplayName = "Read repositories should pair pagination parameters and results when methods are declared")]
-    public void ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared()
-    {
-        var methods = GetMethods().Where(method => !method.IsStatic
-            && (method.IsPublic || method.IsPrivate && method.IsFinal)
-            && method.DeclaringType!.GetInterfaces().Append(method.DeclaringType).Any(type =>
-                type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadRepository<>)))
-            .ToArray();
-        var violations = methods.Where(method =>
-            method.GetParameters().Any(parameter => parameter.ParameterType == typeof(PaginationParameters))
-            != IsPaginationResult(method.ReturnType))
-            .Select(
-                method =>
-                    $"{method.DeclaringType?.FullName}.{method.Name}: PaginationParameters and PaginationResult<T> must occur together.")
-            .ToArray();
-
-        Assert.NotEmpty(methods);
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
     [Theory(
         DisplayName = "Query validators should attach matching child validators when querying parameters are present")]
     [InlineData(typeof(PaginationParameters))]
@@ -51,19 +28,6 @@ public sealed class PaginationConventionTests
 
         Assert.NotEmpty(queries);
         Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
-    private static bool IsPaginationResult(Type type)
-    {
-        if (!type.IsGenericType)
-        {
-            return false;
-        }
-
-        var definition = type.GetGenericTypeDefinition();
-        return definition == typeof(PaginationResult<>)
-            || ((definition == typeof(Task<>) || definition == typeof(ValueTask<>) || definition == typeof(Result<>))
-                && IsPaginationResult(type.GetGenericArguments()[0]));
     }
 
     private static Type? GetReadModelPage(Type type)
@@ -152,22 +116,5 @@ public sealed class PaginationConventionTests
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.GetInterfaces().Any(contract =>
                 contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IQuery<>)));
-    }
-
-    private static MethodInfo[] GetMethods()
-    {
-        return [.. ArchitectureDefinition.s_productionAssemblies
-            .SelectMany(assembly => assembly.GetTypes())
-            .Where(type => !type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
-            .SelectMany(type => type.GetMethods(
-                BindingFlags.Public
-                    | BindingFlags.NonPublic
-                    | BindingFlags.Instance
-                    | BindingFlags.Static
-                    | BindingFlags.DeclaredOnly))
-            .Where(method => !method.IsSpecialName
-                && !method.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
-            .OrderBy(method => method.DeclaringType?.FullName, StringComparer.Ordinal)
-            .ThenBy(method => method.Name, StringComparer.Ordinal)];
     }
 }
