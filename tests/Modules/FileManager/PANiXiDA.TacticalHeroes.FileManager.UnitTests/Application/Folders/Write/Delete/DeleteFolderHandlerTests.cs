@@ -4,7 +4,9 @@ using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.Core.Application.Messaging.EventBus;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Write.Delete;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -18,6 +20,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Writ
 public sealed class DeleteFolderHandlerTests
 {
     private readonly IFoldersRepository _folders = Substitute.For<IFoldersRepository>();
+    private readonly IFolderHierarchyLock _hierarchyLock = Substitute.For<IFolderHierarchyLock>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IEventBus _eventBus = Substitute.For<IEventBus>();
     private readonly Guid _userId = Guid.NewGuid();
@@ -51,6 +54,7 @@ public sealed class DeleteFolderHandlerTests
         var result = await CreateHandler().HandleAsync(
             new DeleteFolderCommand(folder.Id.Value), TestContext.Current.CancellationToken);
 
+        await _hierarchyLock.Received(1).AcquireAsync(TestContext.Current.CancellationToken);
         if (allowed)
         {
             result.IsSuccess.ShouldBeTrue();
@@ -86,6 +90,7 @@ public sealed class DeleteFolderHandlerTests
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
+        _hierarchyLock.ReceivedCalls().ShouldBeEmpty();
         _folders.ReceivedCalls().ShouldBeEmpty();
         _eventBus.ReceivedCalls().ShouldBeEmpty();
     }
@@ -108,9 +113,8 @@ public sealed class DeleteFolderHandlerTests
 
     private DeleteFolderHandler CreateHandler()
     {
-        return new DeleteFolderHandler(
-            _folders,
-            new FolderAccessPolicy(_currentUser, new FileAccessPolicy(_currentUser)),
-            _eventBus);
+        var policy = new FolderAccessPolicy(_currentUser, new FileAccessPolicy(_currentUser));
+        var accessService = new FolderAccessService(_folders, _hierarchyLock, policy);
+        return new DeleteFolderHandler(_folders, accessService, _eventBus);
     }
 }

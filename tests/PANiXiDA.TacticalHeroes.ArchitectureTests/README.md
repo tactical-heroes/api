@@ -97,17 +97,13 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     read- и write-контексты. У каждого типа есть исходное объявление
     в проекте за пределами `Migrations`.
 
-15. `MigrationsOrSnapshots_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
-    — набор миграций и снимков модели непуст. Для каждого типа найден
-    исходный файл в проекте.
-
-16. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
+15. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
     — для каждого mapper и sorting в проекте Application того же модуля
     найдена соответствующая ReadModel. Физический путь
     `<Feature>/Read/<UseCase>` определяет feature и сценарий компонента.
     Для `<Feature>/Common/ReadModels` используется общий сценарий `Common`.
 
-17. `ReadDatabaseModels_Should_MatchPersistedTableColumns_When_Declared` —
+16. `ReadDatabaseModels_Should_MatchPersistedTableColumns_When_Declared` —
     таблицы read context должны соответствовать таблицам в EF-модели write context
     того же модуля. Наборы имён колонок, их CLR-типы после преобразования для
     хранения и nullable-признаки должны совпадать. Пропущенные и лишние колонки,
@@ -115,78 +111,65 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     явным CLR-свойством ReadDbModel. Системные колонки PostgreSQL исключены
     из сравнения.
 
-18. `InfrastructureImplementations_Should_HaveMatchingIntegrationTestFiles_When_ApplicationInterfacesAreImplemented`
+17. `InfrastructureImplementations_Should_HaveMatchingIntegrationTestFiles_When_ApplicationInterfacesAreImplemented`
     — каждый конкретный класс Infrastructure, реализующий интерфейс из
     Application своего модуля, должен иметь отдельный integration-test файл.
     Путь повторяет относительный namespace и имя реализации.
 
-19. `IntegrationTests_Should_CoverEveryApplicationInterfaceMethod_When_ImplementationExists`
+18. `IntegrationTests_Should_CoverEveryApplicationInterfaceMethod_When_ImplementationExists`
     — для каждого метода реализуемого Application-интерфейса должен существовать
     integration-тест с префиксом `<ИмяМетода>_Should_`. Для перегрузок
     учитывается количество методов с одинаковым именем.
 
 ## Presentation
 
-20. `AggregateRoots_Should_HaveEndpointGroups_When_Declared` — каждый
+19. `AggregateRoots_Should_HaveEndpointGroups_When_Declared` — каждый
     aggregate root должен иметь ровно одну такую группу в
     `Presentation/Features/<AggregatePlural>` своего модуля.
 
-21. `SignalRHubs_Should_FollowStreamingLayout_When_Declared` — проверяет путь и
-    namespace SignalR-хабов `Features/<Feature>/Streaming/<Stream>`.
-    Клиентский интерфейс типизированного хаба живёт рядом с ним. Остальные
-    типы потока группируются в `Requests/<Operation>` и `Notifications/<Event>`.
-
-22. `Endpoints_Should_HaveMatchingFunctionalTestFiles_When_Declared` — каждый
+20. `Endpoints_Should_HaveMatchingFunctionalTestFiles_When_Declared` — каждый
     конкретный `IEndpoint` должен иметь functional-test файл в том же модуле.
     Путь повторяет относительный namespace и имя endpoint.
 
 ## Оформление тестов
 
-23. `FactsAndTheories_Should_DeclareDisplayName_When_ATestIsDeclared` — каждый
+21. `FactsAndTheories_Should_DeclareDisplayName_When_ATestIsDeclared` — каждый
      `[Fact]` и `[Theory]` во всех тестовых проектах должен содержать
      `DisplayName`, заданный строковым литералом.
 
-24. `DisplayNames_Should_DescribeTestCondition_When_ATestIsDeclared` —
+22. `DisplayNames_Should_DescribeTestCondition_When_ATestIsDeclared` —
      `DisplayName` записывается на английском по схеме
      `<subject> should <behavior> when <condition>`. Часть после `when` должна
      соответствовать условию из имени тестового метода после `_When_`.
 
-25. `TestMethods_Should_FollowNamingConvention_When_ATestIsDeclared` — имя
+23. `TestMethods_Should_FollowNamingConvention_When_ATestIsDeclared` — имя
      каждого тестового метода должно соответствовать шаблону
      `MethodName_Should_DoSomething_When_Condition`.
 
-26. `TestMethods_Should_FollowArrangeActAssert_When_ATestIsDeclared` — тест
+24. `TestMethods_Should_FollowArrangeActAssert_When_ATestIsDeclared` — тест
      должен иметь block body, как минимум две логические секции, разделённые
      пустой строкой, и assertion в последней секции.
 
 ## Дополнительные архитектурные гарантии
 
-27. `InfrastructureImplementations_Should_BeRegisteredForDomainOrApplicationAbstractions_When_Declared`
+25. `InfrastructureImplementations_Should_BeRegisteredForDomainOrApplicationAbstractions_When_Declared`
      — каждая реализация абстракции Domain или Application из Infrastructure
      должна присутствовать в итоговом `IServiceCollection` модуля.
 
-28. `DatabaseContexts_Should_BeRegistered_When_Declared` — каждый конкретный
+26. `DatabaseContexts_Should_BeRegistered_When_Declared` — каждый конкретный
      `DbContext` должен присутствовать в итоговом `IServiceCollection` модуля.
 
-29. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
+27. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
      route endpoint должен явно вызвать `RequireAuthorization()` или
      `AllowAnonymous()`, либо наследовать такое решение от своей endpoint group.
 
-30. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
+28. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
      включая явно заданные через `WithName`, должны быть уникальны.
 
-31. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
+29. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-32. `BlockingAsyncCalls_Should_NotBeUsed_When_ProductionCodeIsDeclared` — в
-     production-коде запрещены блокирующие вызовы `Task.Wait()`, `Task.Result`
-     и `GetAwaiter().GetResult()`.
-
-33. `AsyncVoidCallables_Should_NotBeDeclared_When_ProductionCodeIsDeclared` —
-     методы, local functions и lambdas в production-коде не должны быть
-     `async void`.
-
-34. `NullForgivingExpressions_Should_AvoidSuppressedNullValues_When_ProductionCodeIsDeclared`
+30. `NullForgivingExpressions_Should_AvoidSuppressedNullValues_When_ProductionCodeIsDeclared`
      — во всех слоях production-кода запрещены `null!` и `default!`, если
      значение может быть `null`, включая аргументы, возвраты, инициализаторы
      и generic-параметры. Разрешена только EF-инициализация: присваивание
@@ -194,43 +177,29 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      конструкторе entity и инициализатор публичного auto-property `DbSet<T>`
      в `DbContext`. Обычные nullable-значения без `!` разрешены.
 
-35. `NullForgivingExpressions_Should_DetectSuppressedNullValues_When_SourceExpressionsVary`
+31. `NullForgivingExpressions_Should_DetectSuppressedNullValues_When_SourceExpressionsVary`
      — проверяет запрет подавления `null` и `default` и границы исключений
      для EF на тестовых фрагментах кода, включая скобки, приведения типов,
      generic-параметры, вложенные функции и коллекции.
 
-36. `CommandValidators_Should_UseDomainFactories_When_DomainConstraintsAreDeclared`
-     — command validator не должен повторять бизнес-инварианты через встроенные
-     сравнения, диапазоны или произвольные предикаты FluentValidation; проверки
-     должны делегироваться доменным фабрикам.
-
-37. `ReadDatabaseModels_Should_HaveBidirectionalNavigations_When_ReflectionExposesAdditionalProperties`
-    — для моделей со статическими, индексируемыми или скрытыми одноимёнными
-    свойствами проверяются внешние ключи на агрегаты своего модуля, nullable
-    navigation у зависимой модели и обратная коллекция у главной.
-
-38. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+32. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
-39. `ConfigurationOptions_Should_HaveRegisteredValidatorsInExpectedLayer_When_Declared`
-     — каждый конфигурационный `<Name>Options` с константой `SectionName`
-     должен иметь зарегистрированный `<Name>OptionsValidator`, реализующий
-     `IValidateOptions<TOptions>`. Для options-класса Infrastructure валидатор
-     располагается в той же сборке, namespace и папке. Для options-класса
-     Application валидатор располагается в Infrastructure того же модуля в
-     `<Area>/Options/<Name>/`, с namespace `<Module>.Infrastructure.<Area>.Options.<Name>`.
+33. `ApplicationOptions_Should_BeAccessibleAndHaveOneValidator_When_InfrastructureIsScanned`
+    — для конфигурационных классов `<Name>Options` с константой `SectionName`
+    в Application у того же модуля должен быть проект Infrastructure.
+    Он должен ссылаться на проект Application и иметь доступ к каждому
+    такому типу. Среди пространств имён `<Area>.Options.<Name>` этого
+    модуля должен быть ровно один тип `<Name>OptionsValidator` верхнего уровня.
 
-40. `ConfigurationOptions_Should_UseValidateOnStart_When_Registered` — каждый
-     конфигурационный options-класс должен регистрироваться через
-     `AddOptions<TOptions>()` с последующим вызовом `ValidateOnStart()`.
+34. `ConfigurationOptions_Should_UseValidateOnStart_When_RegisteredInAnotherProject`
+    — дополнительные вызовы `AddOptions<TOptions>()` за пределами проекта
+    регистрации должны включать `ValidateOnStart()` в той же цепочке.
+    Для настроек Application проект регистрации — Infrastructure того же
+    модуля, для остальных — проект, в котором объявлен тип настроек.
 
-41. `ConfigurationOptions_Should_ResideInDedicatedOptionsSubdirectories_When_Declared`
-     — каждый конфигурационный `<Name>Options` должен располагаться в
-     выделенной папке `Options/<Name>/`. Размещение валидатора относительно
-     options-класса определяется правилом 39.
-
-42. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
+35. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
      операторы, вложенные типы. Внутри группы сначала учитывается доступность:
@@ -248,7 +217,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Пагинация и сортировка
 
-43. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+36. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -256,47 +225,25 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      наследовать `SortingParametersValidator`. Проверяется фактическое подключение
      дочерних validators, а не только наличие их классов.
 
-## Применение маппинга и сортировки в read-репозиториях
+## Сортировка по умолчанию
 
-44. `ReadRepositoryMethods_Should_ReturnSortingCallChain_When_ReturningCollections`
-    — найдены методы read-репозиториев, возвращающие коллекции ReadModel.
-    Каждое возвращаемое выражение должно проходить через `ApplySorting` или
-    `GetPagedResultAsync`, в том числе при возврате пустой коллекции.
-
-45. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+37. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
      её нужно обеспечивать подходящими полями конкретной модели и проверять
      интеграционными тестами.
 
-46. `EfReadRepositoryMethods_Should_ReturnMappingCallChain_When_ReturningReadModels`
-    — найдены методы EF read-репозиториев, возвращающие ReadModel или
-    коллекцию таких моделей. Каждое возвращаемое выражение должно проходить
-    через `ProjectTo`, `GetByIdAsync` или `GetPagedResultAsync`.
-    Требование распространяется и на методы с nullable-результатом.
-
 ## Согласованность входа и результата пагинации
 
-47. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
+38. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
      — в контрактах read-репозиториев и их реализациях метод принимает
      `PaginationParameters` тогда и только тогда, когда возвращает
      `PaginationResult<T>`. Проверяются публичные экземплярные методы и явные
      реализации интерфейсов; обёртки `Task`, `ValueTask` и `Result` раскрываются.
      Mapper-методы в этот охват не входят.
 
-48. `Queries_Should_PairPaginationParametersAndResults_When_Declared` —
-     Query содержит свойство `PaginationParameters` тогда и только тогда,
-     когда результат её `IQuery<TResult>` содержит `PaginationResult<T>` напрямую
-     или как единственное свойство страницы в `IReadModel`. Обёртка `Result`
-     раскрывается.
-
-49. `QueryHandlers_Should_PairQueryPaginationParametersAndResults_When_Declared`
-     — у `IQueryHandler<TQuery, TResult>` наличие `PaginationParameters`
-     во входной Query должно соответствовать странице в результате handler
-     по тем же правилам, с раскрытием технических обёрток.
-
-50. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+39. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.

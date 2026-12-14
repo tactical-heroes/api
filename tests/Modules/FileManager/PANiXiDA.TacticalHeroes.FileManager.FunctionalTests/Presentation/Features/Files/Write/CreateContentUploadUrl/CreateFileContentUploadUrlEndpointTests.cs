@@ -5,6 +5,7 @@ using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Recurring.ReconcileUploads;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
@@ -124,7 +125,20 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         var second = await secondResponse.Content.ReadFromJsonAsync<CreateFileContentUploadUrlResponse>(ct);
         second.ShouldNotBeNull();
         await UploadAsync(second, [5, 6]);
+        await using var scope = Fixture.CreateScope();
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var key = file.StorageKey.Value;
+        var newer = await storage.GetMetadataAsync(key, ct);
+        newer.ShouldNotBeNull();
+        var attemptId = Guid.Parse(first.RequiredHeaders["x-amz-meta-operation-attempt-id"]);
+        var check = new ReconcileFileVersionsCommand(file.Id.Value, key, attemptId);
         await UploadAsync(first, [9, 9, 9]);
+        var replay = await storage.GetMetadataAsync(key, ct);
+        replay.ShouldNotBeNull();
+        replay.VersionId.ShouldNotBe(newer.VersionId);
+        (await mediator.SendAsync(check, ct)).IsSuccess.ShouldBeTrue();
+        (await storage.GetMetadataAsync(key, ct))!.VersionId.ShouldBe(replay.VersionId);
 
         if (useWorker)
         {
@@ -148,6 +162,9 @@ public sealed class CreateFileContentUploadUrlEndpointTests(ManualReconciliation
         using var repeated = await CompleteAsync(id: file.Id.Value, actorId: actorId, permission: Permission);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ReadAsync(file.Id.Value)).VersionId.ShouldBe(accepted.VersionId);
+        accepted.VersionId!.Value.ShouldBe(newer.VersionId);
+        (await mediator.SendAsync(check, ct)).IsSuccess.ShouldBeTrue();
+        (await storage.GetMetadataAsync(key, ct))!.VersionId.ShouldBe(newer.VersionId);
         await AssertDownloadAsync(id: file.Id.Value, actorId: actorId, type: "Personal", expected: [5, 6]);
     }
 

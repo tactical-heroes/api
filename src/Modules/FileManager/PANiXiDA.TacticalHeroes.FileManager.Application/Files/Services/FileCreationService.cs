@@ -19,7 +19,8 @@ public sealed class FileCreationService(
     FolderAccessService folderAccessService,
     IFileStorage fileStorage,
     IUnitOfWork unitOfWork,
-    FileAccessPolicy fileAccessPolicy)
+    FileAccessPolicy fileAccessPolicy,
+    FileUploadUrlService fileUploadUrlService)
 {
     public async Task<Result<Guid>> CreateAsync(
         string name,
@@ -149,10 +150,11 @@ public sealed class FileCreationService(
             }
         }
 
-        var upload = await fileStorage.GetPresignedUploadUrlAsync(
-            key: file.StorageKey.Value,
-            contentType: contentType.Value.Value,
-            size: size.Value.Value,
+        var upload = await fileUploadUrlService.CreateAsync(
+            file: file,
+            contentType: contentType.Value,
+            size: size.Value,
+            attemptId: FileOperationAttemptId.New(),
             cancellationToken: cancellationToken);
         filesRepository.Add(aggregateRoot: file);
 

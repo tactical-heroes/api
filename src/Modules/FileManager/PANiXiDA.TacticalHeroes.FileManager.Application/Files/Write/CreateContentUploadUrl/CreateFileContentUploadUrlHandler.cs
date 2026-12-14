@@ -1,9 +1,8 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-using PANiXiDA.Core.Application.Storage;
-using PANiXiDA.Core.Application.Storage.Constants;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Models;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -12,9 +11,12 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreateCont
 
 public sealed class CreateFileContentUploadUrlHandler(
     IFilesRepository filesRepository,
-    IFileStorage fileStorage,
+    FileUploadUrlService fileUploadUrlService,
     FileAccessPolicy fileAccessPolicy)
-    : ICommandHandler<CreateFileContentUploadUrlCommand, Result<FileUploadUrl>>, IRequireAuthorization
+    :
+        ICommandHandler<CreateFileContentUploadUrlCommand, Result<FileUploadUrl>>,
+        IRequireAuthorization,
+        IRequireTransaction
 {
     public async Task<Result<FileUploadUrl>> HandleAsync(
         CreateFileContentUploadUrlCommand command,
@@ -41,14 +43,11 @@ public sealed class CreateFileContentUploadUrlHandler(
             return Result.Failure<FileUploadUrl>(started.Errors);
         }
 
-        var upload = await fileStorage.GetPresignedUploadUrlAsync(
-            key: file.StorageKey.Value,
-            contentType: contentType.Value.Value,
-            size: size.Value.Value,
-            metadata: new Dictionary<string, string>
-            {
-                [FileMetadataNames.OperationAttemptId] = started.Value.Value.ToString()
-            },
+        var upload = await fileUploadUrlService.CreateAsync(
+            file: file,
+            contentType: contentType.Value,
+            size: size.Value,
+            attemptId: started.Value,
             cancellationToken: cancellationToken);
         filesRepository.Update(file);
 

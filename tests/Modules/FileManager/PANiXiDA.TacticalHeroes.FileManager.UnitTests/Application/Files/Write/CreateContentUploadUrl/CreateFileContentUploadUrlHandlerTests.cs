@@ -1,11 +1,15 @@
 using NSubstitute.ExceptionExtensions;
 
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreateContentUploadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
@@ -20,6 +24,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.
 public sealed class CreateFileContentUploadUrlHandlerTests
 {
     private readonly IFilesRepository _files = Substitute.For<IFilesRepository>();
+    private readonly IScheduler _scheduler = Substitute.For<IScheduler>();
     private readonly IFileStorage _storage = Substitute.For<IFileStorage>();
     private readonly ICurrentUser _user = Substitute.For<ICurrentUser>();
     private readonly Guid _userId = Guid.NewGuid();
@@ -73,6 +78,11 @@ public sealed class CreateFileContentUploadUrlHandlerTests
         signedMetadata.ShouldNotBeNull();
         signedMetadata.ShouldHaveSingleItem().ShouldBe(new KeyValuePair<string, string>(
             FileMetadataNames.OperationAttemptId, file.OperationAttemptId.Value.ToString()));
+        _scheduler.ReceivedCalls().ShouldHaveSingleItem();
+        await _scheduler.Received(1).ScheduleAtAsync(
+            new ReconcileFileVersionsCommand(file.Id.Value, file.StorageKey.Value, file.OperationAttemptId.Value),
+            upload.ExpiresAt.AddMinutes(15),
+            ct);
         _files.Received(1).Update(file);
         _files.DidNotReceiveWithAnyArgs().Add(default!);
         _files.DidNotReceiveWithAnyArgs().Delete(default!);
@@ -212,6 +222,9 @@ public sealed class CreateFileContentUploadUrlHandlerTests
 
     private CreateFileContentUploadUrlHandler CreateHandler()
     {
-        return new CreateFileContentUploadUrlHandler(_files, _storage, new FileAccessPolicy(_user));
+        return new CreateFileContentUploadUrlHandler(
+            _files,
+            new FileUploadUrlService(_storage, _scheduler, new FileVersionReconciliationOptions { CheckCount = 1 }),
+            new FileAccessPolicy(_user));
     }
 }
