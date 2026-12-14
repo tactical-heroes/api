@@ -6,20 +6,8 @@ internal static class ProductionSourceDocumentDiscovery
 {
     private const string SourceRootDirectoryName = "src";
 
-    private static readonly string[] s_authorSourceRootDirectoryNames =
-    [
-        SourceRootDirectoryName,
-        "tests",
-        "tools"
-    ];
-
     private static readonly Lazy<Task<ProductionSourceContext>> s_context =
         new(CreateContextAsync);
-
-    private static readonly string[] s_productionSourceRootDirectoryNames =
-    [
-        SourceRootDirectoryName
-    ];
 
     private static readonly string[] s_excludedDirectoryNames =
     [
@@ -34,25 +22,8 @@ internal static class ProductionSourceDocumentDiscovery
         return s_context.Value;
     }
 
-    internal static Task<T[]> GetAuthorItemsAsync<T>(
+    internal static async Task<T[]> GetItemsAsync<T>(
         Func<string, Document, Task<T[]>> getDocumentItemsAsync)
-    {
-        return GetItemsAsync(
-            getDocumentItemsAsync,
-            s_authorSourceRootDirectoryNames);
-    }
-
-    internal static Task<T[]> GetItemsAsync<T>(
-        Func<string, Document, Task<T[]>> getDocumentItemsAsync)
-    {
-        return GetItemsAsync(
-            getDocumentItemsAsync,
-            s_productionSourceRootDirectoryNames);
-    }
-
-    private static async Task<T[]> GetItemsAsync<T>(
-        Func<string, Document, Task<T[]>> getDocumentItemsAsync,
-        IReadOnlyCollection<string> sourceRootDirectoryNames)
     {
         var context = await GetContextAsync();
         var items = new List<T>();
@@ -61,8 +32,7 @@ internal static class ProductionSourceDocumentDiscovery
             .Where(project =>
                 IsSourceProject(
                     context.RepositoryRoot,
-                    project.FilePath,
-                    sourceRootDirectoryNames))
+                    project.FilePath))
             .OrderBy(
                 project => project.FilePath,
                 StringComparer.Ordinal))
@@ -71,8 +41,7 @@ internal static class ProductionSourceDocumentDiscovery
                 .Where(document =>
                     IsSourceFile(
                         context.RepositoryRoot,
-                        document.FilePath,
-                        sourceRootDirectoryNames))
+                        document.FilePath))
                 .OrderBy(
                     document => document.FilePath,
                     StringComparer.Ordinal))
@@ -105,26 +74,18 @@ internal static class ProductionSourceDocumentDiscovery
 
     private static bool IsSourceProject(
         string repositoryRoot,
-        string? projectFile,
-        IReadOnlyCollection<string> sourceRootDirectoryNames)
+        string? projectFile)
     {
         return projectFile is not null
-            && IsWithinSourceRoots(
-                repositoryRoot,
-                projectFile,
-                sourceRootDirectoryNames);
+            && IsWithinSourceRoot(repositoryRoot, projectFile);
     }
 
     private static bool IsSourceFile(
         string repositoryRoot,
-        string? sourceFile,
-        IReadOnlyCollection<string> sourceRootDirectoryNames)
+        string? sourceFile)
     {
         return sourceFile is not null
-            && IsWithinSourceRoots(
-                repositoryRoot,
-                sourceFile,
-                sourceRootDirectoryNames)
+            && IsWithinSourceRoot(repositoryRoot, sourceFile)
             && !sourceFile
                 .Split(
                     [
@@ -138,24 +99,13 @@ internal static class ProductionSourceDocumentDiscovery
                         StringComparer.OrdinalIgnoreCase));
     }
 
-    private static bool IsWithinSourceRoots(
-        string repositoryRoot,
-        string path,
-        IReadOnlyCollection<string> sourceRootDirectoryNames)
+    private static bool IsWithinSourceRoot(string repositoryRoot, string path)
     {
         var fullPath = Path.GetFullPath(path);
+        var sourceRoot = Path.Combine(repositoryRoot, SourceRootDirectoryName)
+            + Path.DirectorySeparatorChar;
 
-        return sourceRootDirectoryNames.Any(sourceRootDirectoryName =>
-        {
-            var sourceRoot = Path.Combine(
-                repositoryRoot,
-                sourceRootDirectoryName)
-                + Path.DirectorySeparatorChar;
-
-            return fullPath.StartsWith(
-                sourceRoot,
-                StringComparison.OrdinalIgnoreCase);
-        });
+        return fullPath.StartsWith(sourceRoot, StringComparison.OrdinalIgnoreCase);
     }
 
     private static string FindRepositoryRoot()
