@@ -169,24 +169,11 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 29. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-30. `NullForgivingExpressions_Should_AvoidSuppressedNullValues_When_ProductionCodeIsDeclared`
-     — во всех слоях production-кода запрещены `null!` и `default!`, если
-     значение может быть `null`, включая аргументы, возвраты, инициализаторы
-     и generic-параметры. Разрешена только EF-инициализация: присваивание
-     комплексного VO собственному свойству с private setter в приватном
-     конструкторе entity и инициализатор публичного auto-property `DbSet<T>`
-     в `DbContext`. Обычные nullable-значения без `!` разрешены.
-
-31. `NullForgivingExpressions_Should_DetectSuppressedNullValues_When_SourceExpressionsVary`
-     — проверяет запрет подавления `null` и `default` и границы исключений
-     для EF на тестовых фрагментах кода, включая скобки, приведения типов,
-     generic-параметры, вложенные функции и коллекции.
-
-32. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+30. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
-33. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
+31. `TypeMembers_Should_FollowAgreedOrder_When_Declared` — в авторском коде
      `src`, `tests` и `tools` члены типов идут в порядке: константы, поля,
      конструкторы, финализаторы, события, свойства, индексаторы, методы,
      операторы, вложенные типы. Внутри группы сначала учитывается доступность:
@@ -204,7 +191,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Пагинация и сортировка
 
-34. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+32. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -214,7 +201,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-35. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+33. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
@@ -223,14 +210,14 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-36. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
+34. `ReadRepositories_Should_PairPaginationParametersAndResults_When_MethodsAreDeclared`
      — в контрактах read-репозиториев и их реализациях метод принимает
      `PaginationParameters` тогда и только тогда, когда возвращает
      `PaginationResult<T>`. Проверяются публичные экземплярные методы и явные
      реализации интерфейсов; обёртки `Task`, `ValueTask` и `Result` раскрываются.
      Mapper-методы в этот охват не входят.
 
-37. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+35. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
