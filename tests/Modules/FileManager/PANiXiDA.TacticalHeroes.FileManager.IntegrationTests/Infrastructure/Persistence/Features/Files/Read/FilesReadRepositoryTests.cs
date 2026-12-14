@@ -398,6 +398,57 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         page.Items.Select(item => item.Name).ShouldBe(["Avatar report", "Owned REPORT"]);
     }
 
+    [Fact(DisplayName = "Ready version should reflect a concurrent update when the file starts updating")]
+    public async Task GetReadyVersionAsync_Should_ReflectConcurrentUpdate_When_TheFileStartsUpdating()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var file = await AddFileAsync("avatar.png", "Avatar", null);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
+        var active = await repository.GetReadyVersionAsync(file.Id.Value, file.StorageKey.Value, ct);
+        active.ShouldNotBeNull();
+        active.VersionId.ShouldBe(file.VersionId!.Value);
+        await using (var update = Fixture.CreateScope())
+        {
+            var writer = update.ServiceProvider.GetRequiredService<IFilesRepository>();
+            var stored = await writer.GetByIdAsync(file.Id, ct);
+            stored.ShouldNotBeNull();
+            stored.BeginContentUpdate().IsSuccess.ShouldBeTrue();
+            writer.Update(stored);
+            await update.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext))
+                .SaveChangesAsync(ct);
+        }
+
+        var latest = await repository.GetReadyVersionAsync(file.Id.Value, file.StorageKey.Value, ct);
+
+        latest.ShouldBeNull();
+    }
+
+    [Theory(DisplayName = "Ready version should be absent when the file does not match")]
+    [InlineData("key")]
+    [InlineData("id")]
+    [InlineData("deleting")]
+    [InlineData("pending")]
+    public async Task GetReadyVersionAsync_Should_BeAbsent_When_TheFileDoesNotMatch(string scenario)
+    {
+        var status = scenario switch
+        {
+            "deleting" => "Deleting",
+            "pending" => "PendingUpload",
+            _ => "Ready"
+        };
+        var file = await AddFileAsync("avatar.png", "Avatar", null, status: status);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
+
+        var version = await repository.GetReadyVersionAsync(
+            scenario == "id" ? Guid.NewGuid() : file.Id.Value,
+            scenario == "key" ? "other/key" : file.StorageKey.Value,
+            TestContext.Current.CancellationToken);
+
+        version.ShouldBeNull();
+    }
+
     private async Task<File> AddFileAsync(bool personal, CancellationToken cancellationToken)
     {
         var file = File.Create(

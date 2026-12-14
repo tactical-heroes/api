@@ -2,6 +2,7 @@ using NSubstitute.ExceptionExtensions;
 
 using PANiXiDA.Core.Application.Messaging.EventBus;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Events;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -15,6 +16,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Even
 public sealed class FolderDeletedHandlerTests
 {
     private readonly IFoldersRepository _folders = Substitute.For<IFoldersRepository>();
+    private readonly IFolderHierarchyLock _hierarchyLock = Substitute.For<IFolderHierarchyLock>();
     private readonly IEventBus _eventBus = Substitute.For<IEventBus>();
 
     private readonly Folder _parent = Folder.Create(
@@ -24,6 +26,22 @@ public sealed class FolderDeletedHandlerTests
     {
         _folders.GetChildrenAsync(Arg.Any<FolderId>(), Arg.Any<CancellationToken>())
             .Returns([]);
+    }
+
+    [Fact(DisplayName = "Folder deletion event should wait to read children when the hierarchy lock is pending")]
+    public async Task HandleAsync_Should_WaitToReadChildren_When_TheHierarchyLockIsPending()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var acquisition = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _hierarchyLock.AcquireAsync(ct).Returns(acquisition.Task);
+
+        var pending = CreateHandler().HandleAsync(new FolderDeleted(_parent.Id.Value), ct);
+        var readBeforeAcquisition = _folders.ReceivedCalls().Any();
+        acquisition.SetResult();
+        await pending;
+
+        readBeforeAcquisition.ShouldBeFalse();
+        await _folders.Received(1).GetChildrenAsync(_parent.Id, ct);
     }
 
     [Fact(DisplayName = "Folder deletion event should do nothing when no active children remain")]
@@ -49,6 +67,7 @@ public sealed class FolderDeletedHandlerTests
 
         await CreateHandler().HandleAsync(new FolderDeleted(_parent.Id.Value), TestContext.Current.CancellationToken);
 
+        await _hierarchyLock.Received(1).AcquireAsync(TestContext.Current.CancellationToken);
         foreach (var child in children)
         {
             _folders.Received(1).Delete(child);
@@ -75,6 +94,6 @@ public sealed class FolderDeletedHandlerTests
 
     private FolderDeletedHandler CreateHandler()
     {
-        return new FolderDeletedHandler(_folders, _eventBus);
+        return new FolderDeletedHandler(_folders, _hierarchyLock, _eventBus);
     }
 }

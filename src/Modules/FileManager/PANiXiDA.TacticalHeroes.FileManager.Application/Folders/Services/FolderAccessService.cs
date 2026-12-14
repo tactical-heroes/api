@@ -26,6 +26,14 @@ public sealed class FolderAccessService(
             cancellationToken: cancellationToken);
     }
 
+    public Task<Result<Folder>> GetForDeleteAsync(FolderId id, CancellationToken cancellationToken)
+    {
+        return GetAsync(
+            id: id,
+            canAccess: folderAccessPolicy.CanDelete,
+            cancellationToken: cancellationToken);
+    }
+
     private async Task<Result<Folder>> GetAsync(
         FolderId id,
         Func<Folder, bool> canAccess,

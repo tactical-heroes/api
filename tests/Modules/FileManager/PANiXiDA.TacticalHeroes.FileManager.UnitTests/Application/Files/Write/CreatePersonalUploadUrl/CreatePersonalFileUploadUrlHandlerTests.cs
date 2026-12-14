@@ -1,8 +1,10 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreatePersonalUploadUrl;
@@ -52,7 +54,13 @@ public sealed class CreatePersonalFileUploadUrlHandlerTests
             Url: "https://storage.example/key?signature=original",
             ExpiresAt: DateTimeOffset.UtcNow.AddMinutes(15),
             RequiredHeaders: new Dictionary<string, string> { ["Content-Type"] = "text/plain" });
-        _storage.GetPresignedUploadUrlAsync(Arg.Any<string>(), "text/plain", 4, cancellationToken).Returns(upload);
+        _storage.GetPresignedUploadUrlAsync(
+            Arg.Any<string>(),
+            "text/plain",
+            4,
+            Arg.Any<IReadOnlyDictionary<string, string>>(),
+            cancellationToken)
+            .Returns(upload);
         File? saved = null;
         _files.When(repository => repository.Add(Arg.Any<File>())).Do(call => saved = call.Arg<File>());
 
@@ -72,7 +80,7 @@ public sealed class CreatePersonalFileUploadUrlHandlerTests
         saved.ContentType.ShouldBeNull();
         saved.Size.ShouldBeNull();
         await _storage.Received(1).GetPresignedUploadUrlAsync(
-            saved.StorageKey.Value, "text/plain", 4, cancellationToken);
+            saved.StorageKey.Value, "text/plain", 4, Arg.Any<IReadOnlyDictionary<string, string>>(), cancellationToken);
         await _hierarchyLock.Received(inFolder ? 1 : 0).AcquireAsync(cancellationToken);
         await _storage.DidNotReceiveWithAnyArgs().UploadAsync(default!, default!, default!, cancellationToken);
     }
@@ -149,7 +157,9 @@ public sealed class CreatePersonalFileUploadUrlHandlerTests
                 _folders, _hierarchyLock, new FolderAccessPolicy(_user, policy)),
             fileStorage: _storage,
             unitOfWork: Substitute.For<IUnitOfWork>(),
-            fileAccessPolicy: policy);
+            fileAccessPolicy: policy,
+            fileUploadUrlService: new FileUploadUrlService(
+                _storage, Substitute.For<IScheduler>(), new FileVersionReconciliationOptions()));
         return new CreatePersonalFileUploadUrlHandler(service, _user);
     }
 }

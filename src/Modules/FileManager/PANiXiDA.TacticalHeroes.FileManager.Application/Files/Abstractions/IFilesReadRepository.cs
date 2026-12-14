@@ -1,4 +1,5 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 
@@ -14,5 +15,10 @@ public interface IFilesReadRepository : IReadRepository<Guid>
 
     Task<FileDetailsReadModel?> GetDetailsByIdAsync(
         Guid id,
+        CancellationToken cancellationToken);
+
+    Task<FileVersionReadModel?> GetReadyVersionAsync(
+        Guid id,
+        string storageKey,
         CancellationToken cancellationToken);
 }

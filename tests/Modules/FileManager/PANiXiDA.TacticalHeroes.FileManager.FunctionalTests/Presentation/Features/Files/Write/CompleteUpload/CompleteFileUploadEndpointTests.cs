@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -104,6 +106,15 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         using var repeated = await SendAsync(upload.Id, actorId, CreatePermission);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await ReadAsync(upload.Id)).VersionId.ShouldBe(accepted.VersionId);
+
+        var attemptId = Guid.Parse(upload.RequiredHeaders["x-amz-meta-operation-attempt-id"]);
+        var check = new ReconcileFileVersionsCommand(upload.Id, accepted.StorageKey, attemptId);
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        (await mediator.SendAsync(check, ct)).IsSuccess.ShouldBeTrue();
+        (await mediator.SendAsync(check, ct)).IsSuccess.ShouldBeTrue();
+        (await storage.GetMetadataAsync(accepted.StorageKey, ct))!.VersionId.ShouldBe(accepted.VersionId);
+        (await storage.GetMetadataAsync(accepted.StorageKey, latest.VersionId, ct)).ShouldBeNull();
+        await AssertDownloadUrlAsync(client, upload.Id, actorId, ReadPermission, original);
     }
 
     [Theory(DisplayName = "Complete upload endpoint should conceal the file when creation scope is denied")]
