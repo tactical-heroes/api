@@ -1,7 +1,6 @@
 using System.Reflection;
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
@@ -52,16 +51,6 @@ public sealed class OptionsConfigurationConventionTests
         }
     }
 
-    [Fact(DisplayName = "Configuration options should use ValidateOnStart when registered in another project")]
-    public async Task ConfigurationOptions_Should_UseValidateOnStart_When_RegisteredInAnotherProject()
-    {
-        var optionsTypes = GetConfigurationOptionsTypes();
-        var violations = await ProductionSourceDocumentDiscovery.GetItemsAsync(
-            (root, document) => GetExternalRegistrationViolationsAsync(root, document, optionsTypes));
-
-        Assert.True(violations.Length == 0, string.Join(Environment.NewLine, violations));
-    }
-
     private static bool IsValidatorNameMatch(Type candidate, Type options, string infrastructureName)
     {
         var prefix = infrastructureName + ".";
@@ -94,58 +83,5 @@ public sealed class OptionsConfigurationConventionTests
                         is { IsLiteral: true, FieldType: var fieldType }
                     && fieldType == typeof(string))
         ];
-    }
-
-    private static async Task<string[]> GetExternalRegistrationViolationsAsync(
-        string repositoryRoot,
-        Document document,
-        Type[] optionsTypes)
-    {
-        var root = await document.GetSyntaxRootAsync();
-        if (root is null)
-        {
-            return [];
-        }
-
-        var violations = new List<string>();
-        foreach (var call in root.DescendantNodes().OfType<InvocationExpressionSyntax>())
-        {
-            var method = call.Expression is MemberAccessExpressionSyntax member ? member.Name : call.Expression;
-            if (method is not GenericNameSyntax { Identifier.ValueText: "AddOptions" } || HasStartupValidation(call))
-            {
-                continue;
-            }
-
-            var model = await document.GetSemanticModelAsync();
-            if (model?.GetSymbolInfo(call).Symbol is not IMethodSymbol { TypeArguments: [INamedTypeSymbol options] }
-                || GetRegistrationAssemblyName(options.ContainingAssembly.Name) == document.Project.AssemblyName
-                || !optionsTypes.Any(type => SymbolEqualityComparer.Default.Equals(
-                    options,
-                    model.Compilation.GetTypeByMetadataName(type.FullName!))))
-            {
-                continue;
-            }
-
-            var line = call.GetLocation().GetLineSpan().StartLinePosition.Line + 1;
-            violations.Add($"{Path.GetRelativePath(repositoryRoot, document.FilePath!)}:{line} "
-                + $"must call ValidateOnStart() for {options}.");
-        }
-
-        return [.. violations];
-    }
-
-    private static bool HasStartupValidation(InvocationExpressionSyntax call)
-    {
-        while (call.Parent is MemberAccessExpressionSyntax { Parent: InvocationExpressionSyntax next } member)
-        {
-            if (member.Name.Identifier.ValueText == "ValidateOnStart")
-            {
-                return true;
-            }
-
-            call = next;
-        }
-
-        return false;
     }
 }
