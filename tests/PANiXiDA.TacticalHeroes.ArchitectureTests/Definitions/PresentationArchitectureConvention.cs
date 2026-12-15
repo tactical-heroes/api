@@ -36,12 +36,6 @@ internal static class PresentationArchitectureConvention
         ];
     }
 
-    internal static Type[] GetEndpointGroups()
-    {
-        return GetConcretePresentationTypes(type =>
-            typeof(IEndpointGroup).IsAssignableFrom(type));
-    }
-
     internal static Type[] GetEndpoints()
     {
         return GetConcretePresentationTypes(type =>

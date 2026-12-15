@@ -1,8 +1,6 @@
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-using PANiXiDA.Core.Domain.AggregateRoots;
-
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions;
 
 internal static class InfrastructurePersistenceConvention
@@ -76,26 +74,6 @@ internal static class InfrastructurePersistenceConvention
     internal static string GetModuleShortName(ModuleArchitecture module)
     {
         return module.Name[(module.Name.LastIndexOf('.') + 1)..];
-    }
-
-    internal static Type[] GetAggregateRootTypes(
-        ModuleArchitecture module)
-    {
-        var domainAssembly = ArchitectureDefinition.s_productionAssemblies
-            .Single(assembly => string.Equals(
-                assembly.GetName().Name,
-                module.DomainAssemblyName,
-                StringComparison.Ordinal));
-
-        return
-        [
-            .. domainAssembly
-                .GetTypes()
-                .Where(type =>
-                    type is { IsClass: true, IsAbstract: false }
-                        && typeof(IAggregateRoot).IsAssignableFrom(type))
-                .OrderBy(type => type.FullName, StringComparer.Ordinal)
-        ];
     }
 
     internal static IEnumerable<string> GetLocationViolations(
