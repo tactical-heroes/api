@@ -22,6 +22,8 @@ public sealed class ApplicationVerticalSliceConventionTests
     private const string SourceDirectoryName = "src";
     private const string ValidatorSuffix = "Validator";
 
+    private static readonly string[] s_generatedFileSuffixes = [".g", ".g.i", ".designer", ".generated"];
+
     private static readonly Type[] s_handlerInterfaceDefinitions =
     [
         typeof(ICommandHandler<,>),
@@ -206,8 +208,7 @@ public sealed class ApplicationVerticalSliceConventionTests
 
         var fileName = Path.GetFileNameWithoutExtension(tree.FilePath);
         if (fileName.StartsWith("TemporaryGeneratedFile_", StringComparison.OrdinalIgnoreCase)
-            || new[] { ".g", ".g.i", ".designer", ".generated" }
-                .Any(suffix => fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+            || s_generatedFileSuffixes.Any(suffix => fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
         {
             return true;
         }
