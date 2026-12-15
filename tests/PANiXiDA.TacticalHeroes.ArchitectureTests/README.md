@@ -28,19 +28,13 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Infrastructure
 
-4. `RepositoryContracts_Should_BeVisibleToInfrastructure_When_ModulesAreDiscovered`
-    — набор проектов Infrastructure соответствует обнаруженным модулям.
-    Компилятору каждого проекта доступны сборки Domain и Application своего
-    модуля и все их интерфейсы репозиториев. Во всём решении есть хотя бы
-    один такой интерфейс.
-
-5. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
+4. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
     — в Infrastructure есть реализации read- и write-репозиториев, mapper и
     sorting, модели чтения БД, EF-конфигурации (в том числе аудируемые),
     read- и write-контексты. У каждого типа есть исходное объявление
     в проекте за пределами `Migrations`.
 
-6. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
+5. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
     — для каждого mapper и sorting в проекте Application того же модуля
     найдена соответствующая ReadModel. Физический путь
     `<Feature>/Read/<UseCase>` определяет feature и сценарий компонента.
@@ -48,23 +42,23 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-7. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
+6. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
      route endpoint должен явно вызвать `RequireAuthorization()` или
      `AllowAnonymous()`, либо наследовать такое решение от своей endpoint group.
 
-8. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
+7. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
      включая явно заданные через `WithName`, должны быть уникальны.
 
-9. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
+8. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-10. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+9. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-11. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+10. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -74,7 +68,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-12. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+11. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
@@ -83,7 +77,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Согласованность входа и результата пагинации
 
-13. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
+12. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
      наличие `PaginationParameters` у обработчика, зарегистрированного через
      `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
      ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
