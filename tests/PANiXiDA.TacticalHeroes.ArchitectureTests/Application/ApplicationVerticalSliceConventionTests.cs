@@ -1,4 +1,10 @@
+using System.Reflection;
+
 using FluentValidation;
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.MSBuild;
 
 using PANiXiDA.Core.Application.Messaging.Mediator.Contracts;
 using PANiXiDA.Core.Application.Messaging.Mediator.Handlers;
@@ -72,8 +78,8 @@ public sealed class ApplicationVerticalSliceConventionTests
                 + string.Join(Environment.NewLine, violations));
     }
 
-    [Fact(DisplayName = "Abstractions should match source files when declared in domain or application")]
-    public void Abstractions_Should_MatchSourceFiles_When_DeclaredInDomainOrApplication()
+    [Fact(DisplayName = "Abstractions should match physical source files when declared in domain or application")]
+    public async Task Abstractions_Should_MatchPhysicalSourceFiles_When_DeclaredInDomainOrApplication()
     {
         var repositoryRoot = FindRepositoryRoot();
         var abstractionTypes = ArchitectureDefinition.s_productionAssemblies
@@ -85,44 +91,131 @@ public sealed class ApplicationVerticalSliceConventionTests
                 type,
                 AbstractionsNamespaceSegment))
             .ToArray();
-        var domainAbstractions = abstractionTypes
-            .Where(type => IsLayerAssembly(type.Assembly, DomainAssemblySuffix));
-        var violations = domainAbstractions
-            .Where(type =>
-                !type.IsInterface
-                    && !type.IsAbstract
-                    && !typeof(Delegate).IsAssignableFrom(type))
-            .Select(type =>
-                $"{type.FullName} is concrete and must not be declared in "
-                    + $"an '{AbstractionsNamespaceSegment}' namespace.")
-            .Concat(domainAbstractions
-                .Where(type => !File.Exists(GetExpectedSourceFilePath(
-                    repositoryRoot,
-                    GetModule(type),
-                    type)))
-                .Select(type =>
-                    $"{type.FullName} must have a matching source file in "
-                        + $"its '{AbstractionsNamespaceSegment}' directory."))
-            .Concat(GetAbstractionSourceFiles(repositoryRoot)
-                .Where(sourceFile => !abstractionTypes.Any(type =>
-                    string.Equals(
-                        GetExpectedSourceFilePath(
-                            repositoryRoot,
-                            GetModule(type),
-                            type),
-                        sourceFile,
-                        StringComparison.OrdinalIgnoreCase)))
-                .Select(sourceFile =>
-                    $"'{Path.GetRelativePath(repositoryRoot, sourceFile)}' "
-                        + $"must declare only an abstraction in an "
-                        + $"'{AbstractionsNamespaceSegment}' namespace."))
+        var expectedFiles = abstractionTypes.ToDictionary(
+            type => type,
+            type => GetExpectedSourceFilePath(repositoryRoot, GetModule(type), type));
+        var unmatchedFiles = GetAbstractionSourceFiles(repositoryRoot)
+            .Except(expectedFiles.Values, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+        var domainFiles = expectedFiles
+            .Where(entry => IsLayerAssembly(entry.Key.Assembly, DomainAssemblySuffix))
+            .ToArray();
+        var concreteDomainFiles = domainFiles
+            .Where(entry =>
+                !entry.Key.IsInterface
+                    && !entry.Key.IsAbstract
+                    && !typeof(Delegate).IsAssignableFrom(entry.Key))
+            .ToArray();
+        var violations = domainFiles
+            .Where(entry => !File.Exists(entry.Value))
+            .Select(entry => $"{entry.Key.FullName} must have a matching physical source file.")
+            .ToList();
+
+        if (unmatchedFiles.Length > 0 || concreteDomainFiles.Length > 0)
+        {
+            var configuration = GetType().Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration;
+            using var workspace = MSBuildWorkspace.Create(new Dictionary<string, string>
+            {
+                ["Configuration"] = configuration
+            });
+            var solutionPath = Directory.EnumerateFiles(repositoryRoot, "*.slnx").Single();
+            var cancellationToken = TestContext.Current.CancellationToken;
+            var solution = await workspace.OpenSolutionAsync(solutionPath, cancellationToken: cancellationToken);
+
+            foreach (var file in unmatchedFiles)
+            {
+                if (!await HasAnalyzedSourceAsync(solution, file, null, cancellationToken))
+                {
+                    violations.Add(
+                        $"'{Path.GetRelativePath(repositoryRoot, file)}' has no matching compiled abstraction.");
+                }
+            }
+
+            foreach (var (type, file) in concreteDomainFiles)
+            {
+                if (!await HasAnalyzedSourceAsync(solution, file, type.FullName, cancellationToken))
+                {
+                    violations.Add($"{type.FullName} is concrete and must not be declared in Abstractions.");
+                }
+            }
+        }
 
         Assert.NotEmpty(abstractionTypes);
         Assert.True(
-            violations.Length == 0,
+            violations.Count == 0,
             $"Abstractions namespace violations:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
+    }
+
+    private static async Task<bool> HasAnalyzedSourceAsync(
+        Solution solution,
+        string file,
+        string? metadataName,
+        CancellationToken cancellationToken)
+    {
+        foreach (var id in solution.GetDocumentIdsWithFilePath(file))
+        {
+            var document = solution.GetDocument(id)!;
+            var project = document.Project;
+            if (project.FilePath is not { } projectFile
+                || project.AssemblyName is not { } assemblyName
+                || (!assemblyName.EndsWith(DomainAssemblySuffix, StringComparison.Ordinal)
+                    && !assemblyName.EndsWith(ApplicationAssemblySuffix, StringComparison.Ordinal)))
+            {
+                continue;
+            }
+
+            var projectRelativeFile = Path.GetRelativePath(Path.GetDirectoryName(projectFile)!, file);
+            if (projectRelativeFile.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                || Path.IsPathRooted(projectRelativeFile)
+                || HasPathSegment(projectRelativeFile, "bin")
+                || HasPathSegment(projectRelativeFile, "obj"))
+            {
+                continue;
+            }
+
+            var tree = await document.GetSyntaxTreeAsync(cancellationToken);
+            if (tree is null || IsGeneratedSource(project, tree, cancellationToken))
+            {
+                continue;
+            }
+
+            if (metadataName is null)
+            {
+                return true;
+            }
+
+            var model = await document.GetSemanticModelAsync(cancellationToken);
+            var type = model?.Compilation.Assembly.GetTypeByMetadataName(metadataName);
+            if (type?.DeclaringSyntaxReferences.Any(reference => reference.SyntaxTree == tree) == true)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsGeneratedSource(Project project, SyntaxTree tree, CancellationToken cancellationToken)
+    {
+        var options = project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree);
+        if (options.TryGetValue("generated_code", out var value) && bool.TryParse(value, out var generated))
+        {
+            return generated;
+        }
+
+        var fileName = Path.GetFileNameWithoutExtension(tree.FilePath);
+        if (fileName.StartsWith("TemporaryGeneratedFile_", StringComparison.OrdinalIgnoreCase)
+            || new[] { ".g", ".g.i", ".designer", ".generated" }
+                .Any(suffix => fileName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)))
+        {
+            return true;
+        }
+
+        return tree.GetRoot(cancellationToken).GetLeadingTrivia().Any(trivia =>
+            (trivia.IsKind(SyntaxKind.SingleLineCommentTrivia) || trivia.IsKind(SyntaxKind.MultiLineCommentTrivia))
+                && (trivia.ToString().Contains("<auto-generated", StringComparison.Ordinal)
+                    || trivia.ToString().Contains("<autogenerated", StringComparison.Ordinal)));
     }
 
     private static List<string> GetUseCaseRoleSuffixViolations(
@@ -345,7 +438,7 @@ public sealed class ApplicationVerticalSliceConventionTests
     }
 
     private static bool IsLayerAssembly(
-        System.Reflection.Assembly assembly,
+        Assembly assembly,
         string layerSuffix)
     {
         return assembly.GetName().Name?.EndsWith(

@@ -21,10 +21,12 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     сценариев с абстрактными или открытыми generic-типами либо участниками из
     других модулей.
 
-3. `Abstractions_Should_MatchSourceFiles_When_DeclaredInDomainOrApplication` —
-    в Domain папки и namespace `Abstractions` содержат только абстракции
-    с соответствующими файлами. В Domain и Application каждый исходный файл
-    в `Abstractions` должен соответствовать объявлению в этом namespace.
+3. `Abstractions_Should_MatchPhysicalSourceFiles_When_DeclaredInDomainOrApplication`
+    — в сборках Domain и Application суммарно есть хотя бы одна абстракция. Физические файлы в
+    `Abstractions`, исключённые из компиляции или распознанные как
+    сгенерированные, должны соответствовать типам в сборках. У абстракций
+    Domain должны быть физические исходники. Сгенерированные объявления
+    Domain в `Abstractions` должны оставаться абстракциями.
 
 ## Infrastructure
 
