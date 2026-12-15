@@ -37,6 +37,12 @@ each assembly (`ParallelMode.None`). CI still runs separate test projects in
 parallel. Database resets clear only the module schema and preserve migration
 history and Wolverine's messaging tables, which remain in use by background workers.
 
+HTTP registration conventions are checked at compile time by
+`PANiXiDA.Core.Presentation.Http` 7.0.11: PHTTP015 requires authorization intent,
+and PHTTP017 requires a statically resolved handler with consistent pagination.
+See the [architecture checks](tests/PANiXiDA.TacticalHeroes.ArchitectureTests/README.md)
+for the retained route/name uniqueness checks and PHTTP016 coverage.
+
 Run the API:
 
 ```bash
