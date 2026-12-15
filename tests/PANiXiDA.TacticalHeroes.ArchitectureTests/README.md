@@ -42,23 +42,19 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-6. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
-     route endpoint должен явно вызвать `RequireAuthorization()` или
-     `AllowAnonymous()`, либо наследовать такое решение от своей endpoint group.
-
-7. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
+6. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
      включая явно заданные через `WithName`, должны быть уникальны.
 
-8. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
+7. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-9. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+8. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-10. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+9. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -68,20 +64,30 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-11. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+10. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
      её нужно обеспечивать подходящими полями конкретной модели и проверять
      интеграционными тестами.
 
-## Согласованность входа и результата пагинации
+## Проверки HTTP во время компиляции
 
-12. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
-     наличие `PaginationParameters` у обработчика, зарегистрированного через
-     `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
-     ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
-     `PaginationResult<TResponse>` может быть самим ответом или единственным
-     публичным свойством страницы внутри ответа.
-     Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
-     endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
+`PANiXiDA.Core.Presentation.Http` 7.0.11 заменяет две локальные проверки:
+
+- `PHTTP015` вместо `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped`
+  проверяет явное `RequireAuthorization()` или `AllowAnonymous()` для регистрации
+  либо наследование решения от её группы. Правило учитывает доступный исходный код
+  helper и callback, включая переданный builder и порядок применения политики.
+- `PHTTP017` вместо `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped`
+  требует статически разрешимый handler и согласованность `PaginationParameters`,
+  пагинированного `Produces` с HTTP 200 и каждого успешного `TypedResults.Ok`.
+  Страница может быть самим `PaginationResult<T>` или единственным публичным
+  читаемым свойством страницы в DTO-обёртке. Проверяется также точный тип ответа.
+
+Оба правила действуют в обычных исходниках, физических `.g.cs` и выводе source
+generator; в `.editorconfig` категория `PHttp` настроена как ошибка для `src`.
+Они не требуют наличия хотя бы одной регистрации или хотя бы одного endpoint
+с пагинацией: эти inventory-ограничения сознательно удалены вместе с тестами.
+`PHTTP016`, локальная проверка повторения групповой авторизации и проверки
+уникальности имён и маршрутов сохранены.

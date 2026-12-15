@@ -10,28 +10,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
 
 public sealed class EndpointMappingConventionTests
 {
-    [Fact(DisplayName = "Endpoint mappings should declare authorization intent when mapped")]
-    public async Task EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped()
-    {
-        var mappings = await EndpointMappingSourceDiscovery.GetMappingsAsync();
-        var violations = mappings
-            .Where(mapping => !mapping.HasAuthorizationIntent)
-            .Select(mapping =>
-                $"{mapping.RelativePath}:{mapping.LineNumber}: "
-                    + $"{mapping.Endpoint.FullName} maps "
-                    + $"{string.Join(',', mapping.HttpMethods)} "
-                    + $"'{mapping.Route}' without RequireAuthorization() or "
-                    + $"AllowAnonymous() on the endpoint or its group.")
-            .ToArray();
-
-        Assert.NotEmpty(mappings);
-        Assert.True(
-            violations.Length == 0,
-            $"Endpoint authorization intent violations:"
-                + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
     [Fact(DisplayName = "Endpoint mappings should not repeat matching group authorization when authorization matches")]
     public async Task EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches()
     {
@@ -206,9 +184,6 @@ internal static class EndpointMappingSourceDiscovery
                 groupInstance.Route,
                 endpointInstance.Route),
             ApiVersion: groupInstance.ApiVersion.ToString(),
-            HasAuthorizationIntent:
-                source.HasAuthorizationIntent
-                    || endpointGroupAuthorization?.HasAuthorizationIntent == true,
             EndpointAuthorizationDeclarations:
                 source.AuthorizationDeclarations,
             GroupAuthorizationDeclarations:
@@ -269,9 +244,6 @@ internal static class EndpointMappingSourceDiscovery
                 EndpointGroupInterfaceName))
             .Select(target => new EndpointGroupAuthorization(
                 TypeName: target.Symbol!.ToDisplayString(),
-                HasAuthorizationIntent: HasAuthorizationIntent(
-                    semanticModel,
-                    target.Declaration),
                 AuthorizationDeclarations: GetAuthorizationDeclarations(
                     semanticModel,
                     target.Declaration)))
@@ -319,9 +291,6 @@ internal static class EndpointMappingSourceDiscovery
                 ExplicitName: GetExplicitName(
                     semanticModel,
                     target.Invocation),
-                HasAuthorizationIntent: HasAuthorizationIntent(
-                    semanticModel,
-                    GetMappingStatement(target.Invocation)),
                 AuthorizationDeclarations: GetAuthorizationDeclarations(
                     semanticModel,
                     GetMappingStatement(target.Invocation))));
@@ -384,16 +353,6 @@ internal static class EndpointMappingSourceDiscovery
             .Where(value => value.HasValue && value.Value is string)
             .Select(value => (string)value.Value!)
             .LastOrDefault();
-    }
-
-    private static bool HasAuthorizationIntent(
-        SemanticModel semanticModel,
-        SyntaxNode node)
-    {
-        return GetAuthorizationDeclarations(
-            semanticModel,
-            node)
-            .Length > 0;
     }
 
     private static string[] GetAuthorizationDeclarations(
@@ -480,7 +439,6 @@ internal sealed record EndpointMapping(
     string Name,
     string Route,
     string ApiVersion,
-    bool HasAuthorizationIntent,
     string[] EndpointAuthorizationDeclarations,
     string[] GroupAuthorizationDeclarations);
 
@@ -495,10 +453,8 @@ internal sealed record EndpointMappingSource(
     int Position,
     string[] HttpMethods,
     string? ExplicitName,
-    bool HasAuthorizationIntent,
     string[] AuthorizationDeclarations);
 
 internal sealed record EndpointGroupAuthorization(
     string TypeName,
-    bool HasAuthorizationIntent,
     string[] AuthorizationDeclarations);
