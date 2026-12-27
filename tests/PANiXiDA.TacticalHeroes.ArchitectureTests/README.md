@@ -10,31 +10,21 @@ Presentation.
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
 
-## Application
+## Domain
 
-1. `UseCaseParticipants_Should_FollowRoleSuffixes_When_AbstractOrOpenTypesOrOtherModulesAreInvolved`
-    — проверяет суффиксы handler и validator для сценариев с абстрактными или
-    открытыми generic-типами либо участниками из других модулей.
-
-2. `UseCaseParts_Should_ShareOneFeatureFolder_When_AbstractOrOpenTypesOrOtherModulesAreInvolved`
-    — проверяет число, имена и совместное размещение handler и validator для
-    сценариев с абстрактными или открытыми generic-типами либо участниками из
-    других модулей.
-
-3. `Abstractions_Should_MatchSourceFiles_When_DeclaredInDomainOrApplication` —
-    в Domain папки и namespace `Abstractions` содержат только абстракции
-    с соответствующими файлами. В Domain и Application каждый исходный файл
-    в `Abstractions` должен соответствовать объявлению в этом namespace.
+1. `DomainAbstractions_Should_RejectConcreteTypes_When_Declared` — проверяет
+    отсутствие конкретных типов в namespace `Abstractions` сборок Domain,
+    включая сгенерированные типы.
 
 ## Infrastructure
 
-4. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
+2. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
     — в Infrastructure есть реализации read- и write-репозиториев, mapper и
     sorting, модели чтения БД, EF-конфигурации (в том числе аудируемые),
     read- и write-контексты. У каждого типа есть исходное объявление
     в проекте за пределами `Migrations`.
 
-5. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
+3. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
     — для каждого mapper и sorting в проекте Application того же модуля
     найдена соответствующая ReadModel. Физический путь
     `<Feature>/Read/<UseCase>` определяет feature и сценарий компонента.
@@ -42,19 +32,19 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-6. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
+4. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
      включая явно заданные через `WithName`, должны быть уникальны.
 
-7. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
+5. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-8. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+6. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-9. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+7. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -64,7 +54,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-10. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+8. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
