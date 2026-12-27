@@ -42,23 +42,19 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-6. `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped` — каждый
-     route endpoint должен явно вызвать `RequireAuthorization()` или
-     `AllowAnonymous()`, либо наследовать такое решение от своей endpoint group.
-
-7. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
+6. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
      включая явно заданные через `WithName`, должны быть уникальны.
 
-8. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
+7. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
      method и полного route endpoint group + endpoint должно быть уникально.
 
-9. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+8. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-10. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+9. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -68,20 +64,9 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-11. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+10. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
      её нужно обеспечивать подходящими полями конкретной модели и проверять
      интеграционными тестами.
-
-## Согласованность входа и результата пагинации
-
-12. `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped` —
-     наличие `PaginationParameters` у обработчика, зарегистрированного через
-     `EndpointMapBuilder`, должно совпадать с декларацией пагинированного
-     ответа в `Produces` и передачей такого ответа в `TypedResults.Ok`.
-     `PaginationResult<TResponse>` может быть самим ответом или единственным
-     публичным свойством страницы внутри ответа.
-     Проверяется каждая регистрация маршрута. Это позволяет проверять текущие
-     endpoints с возвращаемым типом `Task<IResult>`, не раскрывающим HTTP body.
