@@ -70,24 +70,3 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
      её нужно обеспечивать подходящими полями конкретной модели и проверять
      интеграционными тестами.
-
-## Проверки HTTP во время компиляции
-
-`PANiXiDA.Core.Presentation.Http` 7.0.11 заменяет две локальные проверки:
-
-- `PHTTP015` вместо `EndpointMappings_Should_DeclareAuthorizationIntent_When_Mapped`
-  проверяет явное `RequireAuthorization()` или `AllowAnonymous()` для регистрации
-  либо наследование решения от её группы. Правило учитывает доступный исходный код
-  helper и callback, включая переданный builder и порядок применения политики.
-- `PHTTP017` вместо `Endpoints_Should_PairPaginationParametersAndResponses_When_Mapped`
-  требует статически разрешимый handler и согласованность `PaginationParameters`,
-  пагинированного `Produces` с HTTP 200 и каждого успешного `TypedResults.Ok`.
-  Страница может быть самим `PaginationResult<T>` или единственным публичным
-  читаемым свойством страницы в DTO-обёртке. Проверяется также точный тип ответа.
-
-Оба правила действуют в обычных исходниках, физических `.g.cs` и выводе source
-generator; в `.editorconfig` категория `PHttp` настроена как ошибка для `src`.
-Они не требуют наличия хотя бы одной регистрации или хотя бы одного endpoint
-с пагинацией: эти inventory-ограничения сознательно удалены вместе с тестами.
-`PHTTP016`, локальная проверка повторения групповой авторизации и проверки
-уникальности имён и маршрутов сохранены.
