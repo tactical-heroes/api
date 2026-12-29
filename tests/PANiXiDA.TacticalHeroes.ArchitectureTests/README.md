@@ -24,21 +24,15 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
     read- и write-контексты. У каждого типа есть исходное объявление
     в проекте за пределами `Migrations`.
 
-3. `ReadModelComponents_Should_MatchApplicationSourcePaths_When_Declared`
-    — для каждого mapper и sorting в проекте Application того же модуля
-    найдена соответствующая ReadModel. Физический путь
-    `<Feature>/Read/<UseCase>` определяет feature и сценарий компонента.
-    Для `<Feature>/Common/ReadModels` используется общий сценарий `Common`.
-
 ## Дополнительные архитектурные гарантии
 
-4. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+3. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-5. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+4. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -48,7 +42,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-6. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+5. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации

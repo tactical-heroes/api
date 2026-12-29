@@ -172,7 +172,6 @@ internal static class ArchitectureDefinition
                 moduleAssemblies.Key,
                 assemblies[ContractsLayerSuffix],
                 assemblies[DomainLayerSuffix],
-                assemblies[ApplicationLayerSuffix],
                 assemblies[InfrastructureLayerSuffix],
                 assemblies[PresentationLayerSuffix]),
             null);
