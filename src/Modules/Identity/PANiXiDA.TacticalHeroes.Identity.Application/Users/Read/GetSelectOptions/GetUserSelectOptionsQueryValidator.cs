@@ -1,5 +1,5 @@
 using PANiXiDA.Core.Application.Querying.Limiting;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
+using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetSelectOptions;
 
@@ -12,11 +12,7 @@ public sealed class GetUserSelectOptionsQueryValidator : AbstractValidator<GetUs
             .SetValidator(new LimitParametersValidator());
 
         RuleFor(query => query.Filter)
-            .NotNull();
-
-        RuleFor(query => query.Filter.Email == null ? null : query.Filter.Email.Trim())
-            .Length(3, Email.MaxLength)
-            .When(query => query.Filter is not null)
-            .OverridePropertyName("Search");
+            .NotNull()
+            .SetValidator(new UsersFilterValidator(minSearchLength: 3));
     }
 }

@@ -38,7 +38,7 @@ public sealed class GetUserSelectOptionsQueryValidatorTests
         var result = validator.Validate(
             new GetUserSelectOptionsQuery(new UsersFilter(" no "), new LimitParameters(20)));
 
-        result.Errors.ShouldContain(error => error.PropertyName == "Search");
+        result.Errors.ShouldContain(error => error.PropertyName == "Filter.Search");
     }
 
     [Theory(DisplayName = "Validate should accept query when parameters are valid")]
