@@ -1,4 +1,5 @@
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
+using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Common.Filters;
 
@@ -14,34 +15,34 @@ public sealed class UsersFilterValidatorTests
     {
         var validator = new UsersFilterValidator();
 
-        var result = validator.Validate(new UsersFilter(email));
+        var result = validator.Validate(new UsersFilter(Email: email));
 
         result.IsValid.ShouldBeTrue();
     }
 
-    [Theory(DisplayName = "Validate should reject search when trimmed length is below the configured minimum")]
+    [Theory(DisplayName = "Validate should reject search when trimmed length is below the minimum")]
     [InlineData("")]
     [InlineData("   ")]
     [InlineData(" no ")]
-    public void Validate_Should_RejectSearch_When_TrimmedLengthIsBelowTheConfiguredMinimum(string search)
+    public void Validate_Should_RejectSearch_When_TrimmedLengthIsBelowTheMinimum(string search)
     {
-        var validator = new UsersFilterValidator(minSearchLength: 3);
+        var validator = new UsersFilterValidator();
 
-        var result = validator.Validate(new UsersFilter(search));
+        var result = validator.Validate(new UsersFilter(Search: search));
 
-        result.Errors.ShouldHaveSingleItem().PropertyName.ShouldBe("Search");
+        result.Errors.ShouldHaveSingleItem().PropertyName.ShouldBe(nameof(UsersFilter.Search));
     }
 
-    [Theory(DisplayName = "Validate should check the email length when a search minimum is configured")]
+    [Theory(DisplayName = "Validate should check the user name length when search is supplied")]
     [InlineData(3, true)]
-    [InlineData(320, true)]
-    [InlineData(321, false)]
-    public void Validate_Should_CheckTheEmailLength_When_ASearchMinimumIsConfigured(int length, bool valid)
+    [InlineData(UserName.MaxLength, true)]
+    [InlineData(UserName.MaxLength + 1, false)]
+    public void Validate_Should_CheckTheUserNameLength_When_SearchIsSupplied(int length, bool valid)
     {
-        var validator = new UsersFilterValidator(minSearchLength: 3);
+        var validator = new UsersFilterValidator();
         var search = " " + new string('a', length) + " ";
 
-        var result = validator.Validate(new UsersFilter(search));
+        var result = validator.Validate(new UsersFilter(Search: search));
 
         result.IsValid.ShouldBe(valid);
     }

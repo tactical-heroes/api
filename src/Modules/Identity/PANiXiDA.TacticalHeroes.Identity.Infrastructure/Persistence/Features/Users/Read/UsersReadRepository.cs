@@ -68,6 +68,14 @@ public sealed class UsersReadRepository(IdentityReadDbContext dbContext) :
                     pattern: $"%{filter.Email.Trim()}%"));
         }
 
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            query = query.Where(user =>
+                EF.Functions.ILike(
+                    matchExpression: user.UserName,
+                    pattern: $"%{filter.Search.Trim()}%"));
+        }
+
         return query;
     }
 }

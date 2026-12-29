@@ -4,13 +4,10 @@ namespace PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 
 public sealed class UsersFilterValidator : AbstractValidator<UsersFilter>
 {
-    public UsersFilterValidator(int? minSearchLength = null)
+    public UsersFilterValidator()
     {
-        if (minSearchLength is { } minimum)
-        {
-            RuleFor(filter => filter.Email == null ? null : filter.Email.Trim())
-                .Length(minimum, Email.MaxLength)
-                .OverridePropertyName("Search");
-        }
+        RuleFor(filter => filter.Search == null ? null : filter.Search.Trim())
+            .Length(3, UserName.MaxLength)
+            .OverridePropertyName(nameof(UsersFilter.Search));
     }
 }

@@ -13,6 +13,6 @@ public sealed class GetUserSelectOptionsQueryValidator : AbstractValidator<GetUs
 
         RuleFor(query => query.Filter)
             .NotNull()
-            .SetValidator(new UsersFilterValidator(minSearchLength: 3));
+            .SetValidator(new UsersFilterValidator());
     }
 }

@@ -12,12 +12,13 @@ public sealed class UserSelectOptionReadModelMapperTests
         var user = new UserReadDbModel
         {
             Id = Guid.NewGuid(),
+            UserName = "north-hero",
             Email = "north@example.com"
         };
 
         var option = UserSelectOptionReadModelMapper.ProjectTo(new[] { user }.AsQueryable()).Single();
 
         option.Id.ShouldBe(user.Id);
-        option.Name.ShouldBe(user.Email);
+        option.Name.ShouldBe(user.UserName);
     }
 }

@@ -11,17 +11,17 @@ public sealed class GetUserSelectOptionsEndpointTests(FunctionalTestFixture fixt
 {
     private const string Route = "/api/v1/users/select-options";
 
-    [Fact(DisplayName = "GetUserSelectOptions should return matching emails when search and limit are supplied")]
-    public async Task GetUserSelectOptions_Should_ReturnMatchingEmails_When_SearchAndLimitAreSupplied()
+    [Fact(DisplayName = "GetUserSelectOptions should return matching user names when search and limit are supplied")]
+    public async Task GetUserSelectOptions_Should_ReturnMatchingUserNames_When_SearchAndLimitAreSupplied()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var client = new UserApiTestClient(Fixture);
         await client.CreateAsync(
-            UserApiTestClient.CreateDefaultRequest("first@example.com", "second"), cancellationToken);
+            UserApiTestClient.CreateDefaultRequest("second@example.com", "alpha"), cancellationToken);
         await client.CreateAsync(
-            UserApiTestClient.CreateDefaultRequest("third-second@example.com", "third"), cancellationToken);
+            UserApiTestClient.CreateDefaultRequest("first@example.com", "third-second"), cancellationToken);
         var second = await client.CreateAsync(
-            UserApiTestClient.CreateDefaultRequest("second@example.com", "second-hero"), cancellationToken);
+            UserApiTestClient.CreateDefaultRequest("other@example.com", "second-hero"), cancellationToken);
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{Route}?search=%20ECON%20&limit=1");
 
         using var response = await OAuthServiceAccessTokenTestHelper.SendAsync(Fixture, request, cancellationToken);
@@ -30,7 +30,7 @@ public sealed class GetUserSelectOptionsEndpointTests(FunctionalTestFixture fixt
         var options = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         options.GetArrayLength().ShouldBe(1);
         options[0].GetProperty("id").GetGuid().ShouldBe(second.Id);
-        options[0].GetProperty("name").GetString().ShouldBe("second@example.com");
+        options[0].GetProperty("name").GetString().ShouldBe("second-hero");
         options[0].EnumerateObject().Select(property => property.Name).ShouldBe(["id", "name"]);
     }
 

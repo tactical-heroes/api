@@ -12,8 +12,8 @@ public sealed class GetUserSelectOptionsHandlerTests
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var repository = Substitute.For<IUsersReadRepository>();
-        var filter = new UsersFilter("north");
-        List<UserSelectOptionReadModel> options = [new(Guid.NewGuid(), "north@example.com")];
+        var filter = new UsersFilter(Search: "north");
+        List<UserSelectOptionReadModel> options = [new(Guid.NewGuid(), "north-hero")];
         repository.GetSelectOptionsAsync(filter, new LimitParameters(10), cancellationToken).Returns(options);
         var handler = new GetUserSelectOptionsHandler(repository);
 

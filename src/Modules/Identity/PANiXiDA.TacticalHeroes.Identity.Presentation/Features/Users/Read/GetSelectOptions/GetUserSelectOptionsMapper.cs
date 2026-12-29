@@ -17,6 +17,6 @@ internal static partial class GetUserSelectOptionsMapper
     internal static partial IReadOnlyList<UserSelectOptionResponse> ToResponse(
         IReadOnlyList<UserSelectOptionReadModel> options);
 
-    [MapProperty(nameof(GetUserSelectOptionsRequest.Search), nameof(UsersFilter.Email))]
+    [MapperRequiredMapping(RequiredMappingStrategy.Source)]
     private static partial UsersFilter ToFilter(GetUserSelectOptionsRequest request);
 }

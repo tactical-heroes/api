@@ -22,25 +22,25 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
 {
     private const string Password = "StrongPassword1!";
 
-    [Fact(DisplayName = "GetSelectOptionsAsync should limit sorted emails when search is supplied")]
-    public async Task GetSelectOptionsAsync_Should_LimitSortedEmails_When_SearchIsSupplied()
+    [Fact(DisplayName = "GetSelectOptionsAsync should limit sorted user names when search is supplied")]
+    public async Task GetSelectOptionsAsync_Should_LimitSortedUserNames_When_SearchIsSupplied()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await AddUserAsync("alpha@example.com", "north", true, [], UserStatus.Active.Name, cancellationToken);
-        await AddUserAsync("zulu-north@example.com", "zulu", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync("north@example.com", "alpha", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync("first@example.com", "zulu-north", true, [], UserStatus.Active.Name, cancellationToken);
         var first = await AddUserAsync(
-            "beta-north@example.com", "beta", true, [], UserStatus.Active.Name, cancellationToken);
+            "second@example.com", "beta-north", true, [], UserStatus.Active.Name, cancellationToken);
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
 
         var options = await repository.GetSelectOptionsAsync(
-            new UsersFilter(" NORth "),
+            new UsersFilter(Search: " NORth "),
             new LimitParameters(1),
             cancellationToken);
 
         var option = options.ShouldHaveSingleItem();
         option.Id.ShouldBe(first);
-        option.Name.ShouldBe("beta-north@example.com");
+        option.Name.ShouldBe("beta-north");
     }
 
     [Fact(DisplayName = "GetDetailsByIdAsync should return user details when user exists")]

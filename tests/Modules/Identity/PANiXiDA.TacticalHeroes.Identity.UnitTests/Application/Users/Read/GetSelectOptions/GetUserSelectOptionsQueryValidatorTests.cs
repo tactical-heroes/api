@@ -36,7 +36,7 @@ public sealed class GetUserSelectOptionsQueryValidatorTests
         var validator = new GetUserSelectOptionsQueryValidator();
 
         var result = validator.Validate(
-            new GetUserSelectOptionsQuery(new UsersFilter(" no "), new LimitParameters(20)));
+            new GetUserSelectOptionsQuery(new UsersFilter(Search: " no "), new LimitParameters(20)));
 
         result.Errors.ShouldContain(error => error.PropertyName == "Filter.Search");
     }
@@ -50,7 +50,7 @@ public sealed class GetUserSelectOptionsQueryValidatorTests
         var validator = new GetUserSelectOptionsQueryValidator();
 
         var result = validator.Validate(
-            new GetUserSelectOptionsQuery(new UsersFilter(search), new LimitParameters(limit)));
+            new GetUserSelectOptionsQuery(new UsersFilter(Search: search), new LimitParameters(limit)));
 
         result.IsValid.ShouldBeTrue();
     }
