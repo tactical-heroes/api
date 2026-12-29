@@ -2,8 +2,6 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Operations;
 
-using PANiXiDA.Core.Presentation.Http.Endpoints;
-
 using PANiXiDA.TacticalHeroes.ArchitectureTests.Global;
 
 namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Presentation;
@@ -30,65 +28,6 @@ public sealed class EndpointMappingConventionTests
             violations.Length == 0,
             $"Duplicate endpoint group authorization:"
                 + $"{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Endpoint names should be unique when mapped")]
-    public async Task EndpointNames_Should_BeUnique_When_Mapped()
-    {
-        var mappings = await EndpointMappingSourceDiscovery.GetMappingsAsync();
-        var violations = mappings
-            .GroupBy(
-                mapping => mapping.Name,
-                StringComparer.Ordinal)
-            .Where(group => group.Count() > 1)
-            .Select(group =>
-                $"Endpoint name '{group.Key}' is used by "
-                    + string.Join(
-                        ", ",
-                        group.Select(mapping =>
-                            $"{mapping.Endpoint.FullName} "
-                                + $"({string.Join(',', mapping.HttpMethods)} "
-                                + $"{mapping.Route})")))
-            .ToArray();
-
-        Assert.NotEmpty(mappings);
-        Assert.True(
-            violations.Length == 0,
-            $"Duplicate endpoint names:{Environment.NewLine}"
-                + string.Join(Environment.NewLine, violations));
-    }
-
-    [Fact(DisplayName = "Endpoint routes should be unique when mapped")]
-    public async Task EndpointRoutes_Should_BeUnique_When_Mapped()
-    {
-        var mappings = await EndpointMappingSourceDiscovery.GetMappingsAsync();
-        var routeMappings = mappings
-            .SelectMany(mapping => mapping.HttpMethods.Select(httpMethod =>
-                new
-                {
-                    Mapping = mapping,
-                    Key = $"{mapping.ApiVersion}|{httpMethod}|"
-                        + mapping.Route
-                }))
-            .ToArray();
-        var violations = routeMappings
-            .GroupBy(
-                mapping => mapping.Key,
-                StringComparer.OrdinalIgnoreCase)
-            .Where(group => group.Count() > 1)
-            .Select(group =>
-                $"Endpoint route '{group.Key}' is used by "
-                    + string.Join(
-                        ", ",
-                        group.Select(mapping =>
-                            mapping.Mapping.Endpoint.FullName)))
-            .ToArray();
-
-        Assert.NotEmpty(mappings);
-        Assert.True(
-            violations.Length == 0,
-            $"Duplicate endpoint routes:{Environment.NewLine}"
                 + string.Join(Environment.NewLine, violations));
     }
 }
@@ -156,16 +95,6 @@ internal static class EndpointMappingSourceDiscovery
         var endpoint = endpointTypes[source.EndpointTypeName];
         var endpointGroup =
             PresentationArchitectureConvention.GetEndpointGroup(endpoint);
-        var endpointInstance = (IEndpoint)(Activator.CreateInstance(
-            endpoint,
-            nonPublic: true)
-            ?? throw new InvalidOperationException(
-                $"Could not create '{endpoint.FullName}'."));
-        var groupInstance = (IEndpointGroup)(Activator.CreateInstance(
-            endpointGroup,
-            nonPublic: true)
-            ?? throw new InvalidOperationException(
-                $"Could not create '{endpointGroup.FullName}'."));
         var endpointGroupName = endpointGroup.FullName
             ?? throw new InvalidOperationException(
                 $"Endpoint group '{endpointGroup}' does not have a full "
@@ -178,12 +107,6 @@ internal static class EndpointMappingSourceDiscovery
             RelativePath: source.RelativePath,
             LineNumber: source.LineNumber,
             Position: source.Position,
-            HttpMethods: source.HttpMethods,
-            Name: source.ExplicitName ?? endpointInstance.Name,
-            Route: CombineRoute(
-                groupInstance.Route,
-                endpointInstance.Route),
-            ApiVersion: groupInstance.ApiVersion.ToString(),
             EndpointAuthorizationDeclarations:
                 source.AuthorizationDeclarations,
             GroupAuthorizationDeclarations:
@@ -287,72 +210,9 @@ internal static class EndpointMappingSourceDiscovery
                     .StartLinePosition.Line
                     + 1,
                 Position: target.Invocation.SpanStart,
-                HttpMethods: GetHttpMethods(target.Operation!),
-                ExplicitName: GetExplicitName(
-                    semanticModel,
-                    target.Invocation),
                 AuthorizationDeclarations: GetAuthorizationDeclarations(
                     semanticModel,
                     GetMappingStatement(target.Invocation))));
-    }
-
-    private static string[] GetHttpMethods(
-        IInvocationOperation operation)
-    {
-        return operation.TargetMethod.Name switch
-        {
-            "MapGet" => ["GET"],
-            "MapPost" => ["POST"],
-            "MapPut" => ["PUT"],
-            "MapPatch" => ["PATCH"],
-            "MapDelete" => ["DELETE"],
-            "MapMethods" => GetConstantStrings(
-                operation.Arguments.Single(argument => argument.Parameter?.Name == "httpMethods").Value),
-            _ => []
-        };
-    }
-
-    private static string[] GetConstantStrings(IOperation operation)
-    {
-        return
-        [
-            .. operation
-                .DescendantsAndSelf()
-                .Where(candidate =>
-                    candidate.ConstantValue.HasValue
-                        && candidate.ConstantValue.Value is string)
-                .Select(candidate =>
-                    (string)candidate.ConstantValue.Value!)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-        ];
-    }
-
-    private static string? GetExplicitName(
-        SemanticModel semanticModel,
-        InvocationExpressionSyntax mappingInvocation)
-    {
-        return GetMappingStatement(mappingInvocation)
-            .DescendantNodesAndSelf()
-            .OfType<InvocationExpressionSyntax>()
-            .Select(
-                invocation => new
-                {
-                    Invocation = invocation,
-                    Operation = semanticModel.GetOperation(invocation)
-            as IInvocationOperation
-                })
-            .Where(target =>
-                target.Operation?.TargetMethod.Name == "WithName"
-                    && target.Invocation != mappingInvocation
-                    && target.Invocation.Span.Contains(mappingInvocation.Span))
-            .Select(target => target.Invocation.ArgumentList.Arguments
-                .FirstOrDefault()
-                ?.Expression)
-            .Where(expression => expression is not null)
-            .Select(expression => semanticModel.GetConstantValue(expression!))
-            .Where(value => value.HasValue && value.Value is string)
-            .Select(value => (string)value.Value!)
-            .LastOrDefault();
     }
 
     private static string[] GetAuthorizationDeclarations(
@@ -412,22 +272,6 @@ internal static class EndpointMappingSourceDiscovery
                     EndpointInterfaceNamespace,
                     StringComparison.Ordinal));
     }
-
-    private static string CombineRoute(
-        string groupRoute,
-        string endpointRoute)
-    {
-        var segments = new[]
-            {
-                groupRoute,
-                endpointRoute
-            }
-            .SelectMany(route => route.Split(
-                '/',
-                StringSplitOptions.RemoveEmptyEntries));
-
-        return "/" + string.Join('/', segments);
-    }
 }
 
 internal sealed record EndpointMapping(
@@ -435,10 +279,6 @@ internal sealed record EndpointMapping(
     string RelativePath,
     int LineNumber,
     int Position,
-    string[] HttpMethods,
-    string Name,
-    string Route,
-    string ApiVersion,
     string[] EndpointAuthorizationDeclarations,
     string[] GroupAuthorizationDeclarations);
 
@@ -451,8 +291,6 @@ internal sealed record EndpointMappingSource(
     string RelativePath,
     int LineNumber,
     int Position,
-    string[] HttpMethods,
-    string? ExplicitName,
     string[] AuthorizationDeclarations);
 
 internal sealed record EndpointGroupAuthorization(

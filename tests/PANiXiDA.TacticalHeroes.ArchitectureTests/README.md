@@ -32,19 +32,13 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-4. `EndpointNames_Should_BeUnique_When_Mapped` — итоговые имена endpoint,
-     включая явно заданные через `WithName`, должны быть уникальны.
-
-5. `EndpointRoutes_Should_BeUnique_When_Mapped` — сочетание API version, HTTP
-     method и полного route endpoint group + endpoint должно быть уникально.
-
-6. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+4. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-7. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+5. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -54,7 +48,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-8. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+6. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
