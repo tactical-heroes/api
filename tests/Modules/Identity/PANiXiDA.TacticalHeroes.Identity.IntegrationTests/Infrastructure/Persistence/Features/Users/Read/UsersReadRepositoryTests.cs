@@ -89,7 +89,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
         var page = await repository.GetPageAsync(
-            new UsersFilter("IRST"),
+            new UsersFilter(Email: "IRST@"),
             new PaginationParameters(1, 20),
             SortingParameters.None,
             cancellationToken);

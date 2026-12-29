@@ -60,20 +60,20 @@ public sealed class UsersReadRepository(IdentityReadDbContext dbContext) :
         IQueryable<UserReadDbModel> query,
         UsersFilter filter)
     {
-        if (!string.IsNullOrWhiteSpace(filter.Email))
-        {
-            query = query.Where(user =>
-                EF.Functions.ILike(
-                    matchExpression: user.Email,
-                    pattern: $"%{filter.Email.Trim()}%"));
-        }
-
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
             query = query.Where(user =>
                 EF.Functions.ILike(
                     matchExpression: user.UserName,
                     pattern: $"%{filter.Search.Trim()}%"));
+        }
+
+        if (!string.IsNullOrWhiteSpace(filter.Email))
+        {
+            query = query.Where(user =>
+                EF.Functions.ILike(
+                    matchExpression: user.Email,
+                    pattern: $"%{filter.Email.Trim()}%"));
         }
 
         return query;
