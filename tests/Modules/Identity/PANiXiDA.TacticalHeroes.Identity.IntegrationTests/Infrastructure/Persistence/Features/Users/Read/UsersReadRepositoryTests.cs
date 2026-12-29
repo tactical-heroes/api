@@ -40,7 +40,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
 
         var option = options.ShouldHaveSingleItem();
         option.Id.ShouldBe(first);
-        option.UserName.ShouldBe("beta-north");
+        option.Name.ShouldBe("beta-north");
     }
 
     [Fact(DisplayName = "GetDetailsByIdAsync should return user details when user exists")]

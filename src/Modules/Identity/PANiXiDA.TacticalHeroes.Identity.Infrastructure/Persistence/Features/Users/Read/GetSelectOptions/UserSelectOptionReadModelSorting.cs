@@ -7,6 +7,6 @@ internal sealed partial class UserSelectOptionReadModelSorting
 {
     public static SortingParameters DefaultSorting { get; } =
         SortingParameters.Of(
-            new SortField(nameof(UserSelectOptionReadModel.UserName)),
+            new SortField(nameof(UserSelectOptionReadModel.Name)),
             new SortField(nameof(UserSelectOptionReadModel.Id), SortDirection.Desc));
 }
