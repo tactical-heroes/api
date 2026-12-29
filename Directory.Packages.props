@@ -34,7 +34,7 @@
         <PackageVersion Include="PANiXiDA.Core.ArchitectureTests.EntityFrameworkCore" Version="1.0.8" />
         <PackageVersion Include="PANiXiDA.Core.ArchitectureTests.Presentation.Http" Version="1.0.8" />
         <PackageVersion Include="PANiXiDA.Core.ArchitectureTests.TestConventions" Version="1.0.8" />
-        <PackageVersion Include="PANiXiDA.Core.Domain" Version="5.0.10" />
+        <PackageVersion Include="PANiXiDA.Core.Domain" Version="5.0.11" />
         <PackageVersion Include="PANiXiDA.Core.Infrastructure.Messaging.Wolverine" Version="7.0.1" />
         <PackageVersion Include="PANiXiDA.Core.Infrastructure.Persistence.Ef" Version="6.0.8" />
         <PackageVersion Include="PANiXiDA.Core.Infrastructure.Storage.S3" Version="1.5.1" />

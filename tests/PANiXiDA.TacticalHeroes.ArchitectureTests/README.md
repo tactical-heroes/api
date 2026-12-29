@@ -10,15 +10,9 @@ Presentation.
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
 
-## Domain
-
-1. `DomainAbstractions_Should_RejectConcreteTypes_When_Declared` — проверяет
-    отсутствие конкретных типов в namespace `Abstractions` сборок Domain,
-    включая сгенерированные типы.
-
 ## Infrastructure
 
-2. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
+1. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
     — в Infrastructure есть реализации read- и write-репозиториев, mapper и
     sorting, модели чтения БД, EF-конфигурации (в том числе аудируемые),
     read- и write-контексты. У каждого типа есть исходное объявление
@@ -26,13 +20,13 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Дополнительные архитектурные гарантии
 
-3. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
+2. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
      — endpoint не должен повторять тот же `RequireAuthorization` или
      `AllowAnonymous`, который уже объявлен его endpoint group.
 
 ## Пагинация и сортировка
 
-4. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
+3. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
      — у Query должен быть validator, подключающий `PaginationParametersValidator`
      к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
      ReadModel определяется по результату Query. Для обёртки с одним свойством
@@ -42,7 +36,7 @@ dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.T
 
 ## Сортировка по умолчанию
 
-5. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
+4. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
      реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
      Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
      порядка этот архитектурный тест не доказывает; для стабильной пагинации
