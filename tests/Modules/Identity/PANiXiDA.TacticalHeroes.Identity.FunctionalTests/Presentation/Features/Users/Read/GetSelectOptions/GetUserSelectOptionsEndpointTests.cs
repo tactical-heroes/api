@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Text.Json;
 
+using Microsoft.Extensions.Hosting;
+
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users.Read.GetSelectOptions;
@@ -10,6 +12,23 @@ public sealed class GetUserSelectOptionsEndpointTests(FunctionalTestFixture fixt
     : FunctionalTestBase(fixture)
 {
     private const string Route = "/api/v1/users/select-options";
+
+    [Fact(DisplayName = "GetUserSelectOptions should require id and name when OpenAPI is requested")]
+    public async Task GetUserSelectOptions_Should_RequireIdAndName_When_OpenApiIsRequested()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        using var client = Fixture.CreateClient(Environments.Development);
+
+        using var response = await client.GetAsync("/openapi/identity-v1.json", cancellationToken);
+        var document = await response.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var schema = document.GetProperty("components").GetProperty("schemas").GetProperty("UserSelectOptionResponse");
+        schema.GetProperty("required").EnumerateArray().Select(property => property.GetString())
+            .ShouldBe(["id", "name"], ignoreOrder: true);
+        schema.GetProperty("properties").EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["id", "name"], ignoreOrder: true);
+    }
 
     [Fact(DisplayName = "GetUserSelectOptions should return matching user names when search and limit are supplied")]
     public async Task GetUserSelectOptions_Should_ReturnMatchingUserNames_When_SearchAndLimitAreSupplied()

@@ -11,7 +11,4 @@ internal sealed partial class UserSelectOptionReadModelMapper
 {
     public static partial IQueryable<UserSelectOptionReadModel> ProjectTo(
         IQueryable<UserReadDbModel> query);
-
-    [MapProperty(nameof(UserReadDbModel.UserName), nameof(UserSelectOptionReadModel.Name))]
-    private static partial UserSelectOptionReadModel ToReadModel(UserReadDbModel user);
 }

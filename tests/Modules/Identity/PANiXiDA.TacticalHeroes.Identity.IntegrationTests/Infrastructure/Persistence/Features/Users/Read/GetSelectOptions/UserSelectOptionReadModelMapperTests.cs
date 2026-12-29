@@ -19,6 +19,6 @@ public sealed class UserSelectOptionReadModelMapperTests
         var option = UserSelectOptionReadModelMapper.ProjectTo(new[] { user }.AsQueryable()).Single();
 
         option.Id.ShouldBe(user.Id);
-        option.Name.ShouldBe(user.UserName);
+        option.UserName.ShouldBe(user.UserName);
     }
 }
