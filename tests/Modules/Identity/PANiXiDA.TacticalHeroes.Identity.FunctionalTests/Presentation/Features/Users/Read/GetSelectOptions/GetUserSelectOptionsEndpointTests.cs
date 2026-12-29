@@ -13,8 +13,8 @@ public sealed class GetUserSelectOptionsEndpointTests(FunctionalTestFixture fixt
 {
     private const string Route = "/api/v1/users/select-options";
 
-    [Fact(DisplayName = "GetUserSelectOptions should require id and name when OpenAPI is requested")]
-    public async Task GetUserSelectOptions_Should_RequireIdAndName_When_OpenApiIsRequested()
+    [Fact(DisplayName = "GetUserSelectOptions should require id and name when document is requested")]
+    public async Task GetUserSelectOptions_Should_RequireIdAndName_When_DocumentIsRequested()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         using var client = Fixture.CreateClient(Environments.Development);
