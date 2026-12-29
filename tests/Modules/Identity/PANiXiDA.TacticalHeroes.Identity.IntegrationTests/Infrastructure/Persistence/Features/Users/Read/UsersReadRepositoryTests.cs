@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.Core.Application.Querying.Limiting;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
@@ -20,6 +21,27 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
     : IntegrationTestBase(fixture)
 {
     private const string Password = "StrongPassword1!";
+
+    [Fact(DisplayName = "GetSelectOptionsAsync should limit sorted emails when search is supplied")]
+    public async Task GetSelectOptionsAsync_Should_LimitSortedEmails_When_SearchIsSupplied()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddUserAsync("alpha@example.com", "north", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync("zulu-north@example.com", "zulu", true, [], UserStatus.Active.Name, cancellationToken);
+        var first = await AddUserAsync(
+            "beta-north@example.com", "beta", true, [], UserStatus.Active.Name, cancellationToken);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
+
+        var options = await repository.GetSelectOptionsAsync(
+            new UsersFilter(" NORth "),
+            new LimitParameters(1),
+            cancellationToken);
+
+        var option = options.ShouldHaveSingleItem();
+        option.Id.ShouldBe(first);
+        option.Name.ShouldBe("beta-north@example.com");
+    }
 
     [Fact(DisplayName = "GetDetailsByIdAsync should return user details when user exists")]
     public async Task GetDetailsByIdAsync_Should_ReturnDetails_When_UserExists()
