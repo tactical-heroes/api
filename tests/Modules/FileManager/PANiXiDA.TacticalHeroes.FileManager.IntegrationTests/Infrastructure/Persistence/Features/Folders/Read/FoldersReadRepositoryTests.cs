@@ -43,7 +43,6 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var option = options.ShouldHaveSingleItem();
         option.Id.ShouldBe(first.Id.Value);
         option.Name.ShouldBe("North atlas");
-        option.ParentName.ShouldBeNull();
     }
 
     [Fact(DisplayName = "Folder read repository should find persisted identifiers when folder exists")]

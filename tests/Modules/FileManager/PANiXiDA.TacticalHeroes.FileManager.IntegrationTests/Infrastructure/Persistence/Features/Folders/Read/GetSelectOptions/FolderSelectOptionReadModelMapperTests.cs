@@ -19,7 +19,6 @@ public sealed class FolderSelectOptionReadModelMapperTests
         var option = FolderSelectOptionReadModelMapper.ProjectTo(new[] { folder }.AsQueryable()).Single();
 
         option.Id.ShouldBe(folder.Id);
-        option.Name.ShouldBe(folder.Name);
-        option.ParentName.ShouldBe("Maps");
+        option.Name.ShouldBe("Maps / Northern Alliance");
     }
 }

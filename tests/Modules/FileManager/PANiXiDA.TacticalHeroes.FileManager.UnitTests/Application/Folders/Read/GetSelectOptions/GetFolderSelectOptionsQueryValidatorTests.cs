@@ -30,13 +30,16 @@ public sealed class GetFolderSelectOptionsQueryValidatorTests
         result.Errors.ShouldContain(error => error.PropertyName == nameof(GetFolderSelectOptionsQuery.Filter));
     }
 
-    [Fact(DisplayName = "Validate should apply filter rules when search is invalid")]
-    public void Validate_Should_ApplyFilterRules_When_SearchIsInvalid()
+    [Theory(DisplayName = "Validate should apply filter rules when search is invalid")]
+    [InlineData("   ")]
+    [InlineData(" Я ")]
+    [InlineData(" no ")]
+    public void Validate_Should_ApplyFilterRules_When_SearchIsInvalid(string search)
     {
         var validator = new GetFolderSelectOptionsQueryValidator();
 
         var result = validator.Validate(
-            new GetFolderSelectOptionsQuery(new FoldersFilter("   "), new LimitParameters(20)));
+            new GetFolderSelectOptionsQuery(new FoldersFilter(search), new LimitParameters(20)));
 
         result.Errors.ShouldContain(error => error.PropertyName == "Filter.Search");
     }
@@ -44,7 +47,6 @@ public sealed class GetFolderSelectOptionsQueryValidatorTests
     [Theory(DisplayName = "Validate should accept query when parameters are valid")]
     [InlineData(null, 1)]
     [InlineData("nor", 200)]
-    [InlineData(" Я ", 20)]
     [InlineData(" north ", 20)]
     public void Validate_Should_AcceptQuery_When_ParametersAreValid(string? search, int limit)
     {

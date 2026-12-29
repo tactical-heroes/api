@@ -23,7 +23,7 @@ public sealed class GetFolderSelectOptionsEndpointTests(FunctionalTestFixture fi
         string permission, bool explicitOwner)
     {
         var owner = Guid.NewGuid();
-        var parent = await AddFolderAsync("Maps", "Personal", owner);
+        var parent = await AddFolderAsync("World maps", "Personal", owner);
         var child = parent.CreateChild(FolderName.Create("North").Value);
         await using (var scope = Fixture.CreateScope())
         {
@@ -34,8 +34,9 @@ public sealed class GetFolderSelectOptionsEndpointTests(FunctionalTestFixture fi
         await AddFolderAsync("A north", "Personal", Guid.NewGuid());
         await AddFolderAsync("B north", "Avatar", null);
         await AddFolderAsync("C north", "Personal", owner, deleted: true);
-        await AddFolderAsync("South north", "Personal", owner);
-        var query = "?allowedFileType=Personal&search=%20NO%20&limit=1";
+        var root = await AddFolderAsync("South north", "Personal", owner);
+        await AddFolderAsync("Zulu north", "Personal", owner);
+        var query = "?allowedFileType=Personal&search=%20NOR%20&limit=2";
         if (explicitOwner)
         {
             query += $"&userId={owner}";
@@ -45,10 +46,12 @@ public sealed class GetFolderSelectOptionsEndpointTests(FunctionalTestFixture fi
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var options = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
-        options.GetArrayLength().ShouldBe(1);
-        options[0].GetProperty("id").GetGuid().ShouldBe(child.Id.Value);
-        options[0].GetProperty("name").GetString().ShouldBe("Maps / North");
-        options[0].EnumerateObject().Select(property => property.Name).ShouldBe(["id", "name"]);
+        options.GetArrayLength().ShouldBe(2);
+        options[0].GetProperty("id").GetGuid().ShouldBe(root.Id.Value);
+        options[0].GetProperty("name").GetString().ShouldBe("South north");
+        options[1].GetProperty("id").GetGuid().ShouldBe(child.Id.Value);
+        options[1].GetProperty("name").GetString().ShouldBe("World maps / North");
+        options[1].EnumerateObject().Select(property => property.Name).ShouldBe(["id", "name"]);
     }
 
     [Fact(DisplayName = "GetFolderSelectOptions should deny access when another owner is requested without permission")]
@@ -83,6 +86,8 @@ public sealed class GetFolderSelectOptionsEndpointTests(FunctionalTestFixture fi
     [Theory(DisplayName = "GetFolderSelectOptions should return bad request when parameters are invalid")]
     [InlineData("limit=201")]
     [InlineData("search=%20")]
+    [InlineData("search=n")]
+    [InlineData("search=%20no%20")]
     [InlineData("allowedFileType=Unknown")]
     [InlineData("userId=00000000-0000-0000-0000-000000000000")]
     public async Task GetFolderSelectOptions_Should_ReturnBadRequest_When_ParametersAreInvalid(string query)

@@ -22,7 +22,7 @@ public sealed class GetFolderSelectOptionsHandlerTests
         var currentUser = CreateCurrentUser(userId);
         currentUser.HasPermission(permission).Returns(true);
         var repository = Substitute.For<IFoldersReadRepository>();
-        List<FolderSelectOptionReadModel> options = [new(Guid.NewGuid(), "Files", null)];
+        List<FolderSelectOptionReadModel> options = [new(Guid.NewGuid(), "Files")];
         var filter = new FoldersFilter(Search: "file", AllowedFileType: type);
         var limit = new LimitParameters(10);
         var expectedFilter = filter with

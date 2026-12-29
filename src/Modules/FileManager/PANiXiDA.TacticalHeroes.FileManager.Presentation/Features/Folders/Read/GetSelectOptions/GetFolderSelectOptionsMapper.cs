@@ -15,7 +15,4 @@ internal static partial class GetFolderSelectOptionsMapper
 
     internal static partial IReadOnlyList<FolderSelectOptionResponse> ToResponse(
         IReadOnlyList<FolderSelectOptionReadModel> options);
-
-    private static FolderSelectOptionResponse ToResponse(FolderSelectOptionReadModel option) =>
-        new(option.Id, option.ParentName is null ? option.Name : $"{option.ParentName} / {option.Name}");
 }

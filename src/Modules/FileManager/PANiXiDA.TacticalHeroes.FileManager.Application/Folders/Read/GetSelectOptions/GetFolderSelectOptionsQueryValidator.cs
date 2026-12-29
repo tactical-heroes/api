@@ -13,6 +13,6 @@ public sealed class GetFolderSelectOptionsQueryValidator : AbstractValidator<Get
 
         RuleFor(query => query.Filter)
             .NotNull()
-            .SetValidator(new FoldersFilterValidator(minSearchLength: 1));
+            .SetValidator(new FoldersFilterValidator());
     }
 }
