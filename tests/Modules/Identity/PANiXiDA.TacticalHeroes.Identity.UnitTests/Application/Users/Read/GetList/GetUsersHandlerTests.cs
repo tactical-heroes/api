@@ -10,7 +10,7 @@ public sealed class GetUsersHandlerTests
         DisplayName = "User list handler should return a filtered page from the read repository when repository succeeds")]
     public async Task HandleAsync_Should_ReturnPage_When_RepositorySucceeds()
     {
-        var filter = new UsersFilter("hero@example.com");
+        var filter = new UsersFilter(Email: "hero@example.com");
         var pagination = new PaginationParameters(1, 20);
         var sorting = SortingParameters.None;
         var page = PaginationResult<UserListItemReadModel>.Create(

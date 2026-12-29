@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.Core.Application.Querying.Limiting;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
@@ -20,6 +21,27 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
     : IntegrationTestBase(fixture)
 {
     private const string Password = "StrongPassword1!";
+
+    [Fact(DisplayName = "GetSelectOptionsAsync should limit sorted user names when search is supplied")]
+    public async Task GetSelectOptionsAsync_Should_LimitSortedUserNames_When_SearchIsSupplied()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await AddUserAsync("north@example.com", "alpha", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync("first@example.com", "zulu-north", true, [], UserStatus.Active.Name, cancellationToken);
+        var first = await AddUserAsync(
+            "second@example.com", "beta-north", true, [], UserStatus.Active.Name, cancellationToken);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
+
+        var options = await repository.GetSelectOptionsAsync(
+            new UsersFilter(Search: " NORth "),
+            new LimitParameters(1),
+            cancellationToken);
+
+        var option = options.ShouldHaveSingleItem();
+        option.Id.ShouldBe(first);
+        option.Name.ShouldBe("beta-north");
+    }
 
     [Fact(DisplayName = "GetDetailsByIdAsync should return user details when user exists")]
     public async Task GetDetailsByIdAsync_Should_ReturnDetails_When_UserExists()
@@ -67,7 +89,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
         var page = await repository.GetPageAsync(
-            new UsersFilter("IRST"),
+            new UsersFilter(Email: "IRST@"),
             new PaginationParameters(1, 20),
             SortingParameters.None,
             cancellationToken);

@@ -37,7 +37,7 @@ public sealed class GetUsersQueryValidatorTests
         var validator = new GetUsersQueryValidator();
 
         var result = validator.Validate(
-            new GetUsersQuery(new UsersFilter("hero"), new PaginationParameters(1, 20), SortingParameters.None));
+            new GetUsersQuery(new UsersFilter(Email: "hero"), new PaginationParameters(1, 20), SortingParameters.None));
 
         result.IsValid.ShouldBeTrue();
     }
@@ -48,7 +48,7 @@ public sealed class GetUsersQueryValidatorTests
         var validator = new GetUsersQueryValidator();
 
         var result = validator.Validate(
-            new GetUsersQuery(new UsersFilter("invalid"), new PaginationParameters(0, 0), SortingParameters.None));
+            new GetUsersQuery(new UsersFilter(Email: "bad"), new PaginationParameters(0, 0), SortingParameters.None));
 
         result.Errors.ShouldNotContain(error => error.PropertyName == "Filter.Email");
         result.Errors.ShouldContain(error => error.PropertyName == "PaginationParameters.PageNumber");

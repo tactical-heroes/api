@@ -8,8 +8,10 @@ namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features
 public sealed class GetUsersEndpointTests(FunctionalTestFixture fixture)
     : FunctionalTestBase(fixture)
 {
-    [Fact(DisplayName = "GET users should return a filtered page when email substring matches")]
-    public async Task GetUsers_Should_ReturnFilteredPage_When_EmailSubstringMatches()
+    [Theory(DisplayName = "GET users should return a filtered page when email substring matches")]
+    [InlineData("ECOND")]
+    [InlineData("ec")]
+    public async Task GetUsers_Should_ReturnFilteredPage_When_EmailSubstringMatches(string email)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var client = new UserApiTestClient(Fixture);
@@ -21,7 +23,7 @@ public sealed class GetUsersEndpointTests(FunctionalTestFixture fixture)
             cancellationToken);
 
         var response = await client.GetListAsync(
-            email: "ECOND",
+            email: email,
             pageNumber: 1,
             pageSize: 20,
             cancellationToken: cancellationToken);
