@@ -6,7 +6,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters
 
 public sealed class FoldersFilterValidator : AbstractValidator<FoldersFilter>
 {
-    public FoldersFilterValidator()
+    public FoldersFilterValidator(int minSearchLength = 3)
     {
         RuleFor(filter => filter.AllowedFileType)
             .MustBeValidDomainValue(FileType.CreateOptional);
@@ -16,7 +16,7 @@ public sealed class FoldersFilterValidator : AbstractValidator<FoldersFilter>
             .When(filter => filter.UserId.HasValue);
 
         RuleFor(filter => filter.Search == null ? null : filter.Search.Trim())
-            .Length(3, FolderName.MaxLength)
+            .Length(minSearchLength, FolderName.MaxLength)
             .OverridePropertyName(nameof(FoldersFilter.Search));
     }
 }
