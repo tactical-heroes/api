@@ -5,7 +5,6 @@
 
     <ItemGroup>
         <FrameworkReference Include="Microsoft.AspNetCore.App" />
-        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
         <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
         <PackageReference Include="Microsoft.Testing.Extensions.TrxReport" />
         <PackageReference Include="PANiXiDA.Core.ArchitectureTests" PrivateAssets="all" />
@@ -15,7 +14,6 @@
         <PackageReference Include="PANiXiDA.Core.ArchitectureTests.EntityFrameworkCore" PrivateAssets="all" />
         <PackageReference Include="PANiXiDA.Core.ArchitectureTests.Presentation.Http" PrivateAssets="all" />
         <PackageReference Include="PANiXiDA.Core.ArchitectureTests.TestConventions" PrivateAssets="all" />
-        <PackageReference Include="PANiXiDA.Core.Infrastructure.Persistence.Ef" />
         <PackageReference Include="xunit.v3" />
     </ItemGroup>
 

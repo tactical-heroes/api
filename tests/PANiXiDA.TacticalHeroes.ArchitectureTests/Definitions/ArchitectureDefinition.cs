@@ -7,8 +7,6 @@ namespace PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions;
 
 internal static class ArchitectureDefinition
 {
-    internal const string ModulesDirectoryName = "Modules";
-
     internal const string CommonAssemblyName = "PANiXiDA.TacticalHeroes.Common";
 
     private const string ContractsLayerSuffix = ".Contracts";
@@ -124,12 +122,12 @@ internal static class ArchitectureDefinition
         if (!assemblies.TryGetValue(ContractsLayerSuffix, out var contracts)
             || !assemblies.ContainsKey(DomainLayerSuffix)
             || !assemblies.ContainsKey(ApplicationLayerSuffix)
-            || !assemblies.TryGetValue(InfrastructureLayerSuffix, out var infrastructure)
+            || !assemblies.ContainsKey(InfrastructureLayerSuffix)
             || !assemblies.TryGetValue(PresentationLayerSuffix, out var presentation))
         {
             return null;
         }
 
-        return new ModuleArchitecture(moduleAssemblies.Key, contracts, infrastructure, presentation);
+        return new ModuleArchitecture(contracts, presentation);
     }
 }
