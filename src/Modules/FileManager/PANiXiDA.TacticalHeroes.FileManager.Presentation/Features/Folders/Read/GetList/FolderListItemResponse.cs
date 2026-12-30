@@ -6,5 +6,6 @@ public sealed record FolderListItemResponse(
     Guid Id,
     string Name,
     FileType AllowedFileType,
+    string AllowedFileTypeDisplayName,
     Guid? ParentId,
     string? ParentName);

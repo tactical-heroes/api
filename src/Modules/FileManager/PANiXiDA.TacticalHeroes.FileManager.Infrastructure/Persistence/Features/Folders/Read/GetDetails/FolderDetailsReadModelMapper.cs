@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
@@ -14,5 +15,13 @@ internal sealed partial class FolderDetailsReadModelMapper
     [MapProperty(
         [nameof(FolderReadDbModel.Parent), nameof(FolderReadDbModel.Name)],
         nameof(FolderDetailsReadModel.ParentName))]
+    [MapProperty(
+        nameof(FolderReadDbModel.AllowedFileType),
+        nameof(FolderDetailsReadModel.AllowedFileTypeDisplayName),
+        Use = nameof(ToAllowedFileTypeDisplayName))]
     private static partial FolderDetailsReadModel ToReadModel(FolderReadDbModel folder);
+
+    [UserMapping(Default = false)]
+    private static string ToAllowedFileTypeDisplayName(FileType type) =>
+        type.ToDomain().DisplayName;
 }

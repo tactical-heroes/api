@@ -36,13 +36,16 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
         details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileTypeDisplayName.ShouldBe(folder.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(folder.UserId?.Value);
         details.ParentId.ShouldBeNull();
         details.ParentName.ShouldBeNull();
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["id", "name", "allowedFileType", "userId", "parentId", "parentName"], ignoreOrder: true);
+            .ShouldBe(
+                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId", "parentId", "parentName"],
+                ignoreOrder: true);
     }
 
     [Fact(DisplayName = "GET folder should allow another owner when read all is granted")]
@@ -165,6 +168,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.Id.ShouldBe(child.Id.Value);
         details.Name.ShouldBe("Child");
         details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileTypeDisplayName.ShouldBe(child.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(child.UserId?.Value);
         details.ParentId.ShouldBe(parent.Id.Value);
         details.ParentName.ShouldBe(parentDeleted ? null : "Parent");

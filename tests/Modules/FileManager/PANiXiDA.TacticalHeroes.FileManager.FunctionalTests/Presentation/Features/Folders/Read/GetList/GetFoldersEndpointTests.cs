@@ -48,12 +48,15 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
         item.AllowedFileType.ShouldBe(AppFileType.Personal);
+        item.AllowedFileTypeDisplayName.ShouldBe(FileType.Personal.DisplayName);
         item.ParentId.ShouldBeNull();
         item.ParentName.ShouldBeNull();
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["id", "name", "allowedFileType", "parentId", "parentName"], ignoreOrder: true);
+            .ShouldBe(
+                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "parentId", "parentName"],
+                ignoreOrder: true);
     }
 
     [Fact(DisplayName = "Folder list endpoint should return avatars when avatar reading is allowed")]
@@ -73,6 +76,7 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
         item.AllowedFileType.ShouldBe(AppFileType.Avatar);
+        item.AllowedFileTypeDisplayName.ShouldBe(FileType.Avatar.DisplayName);
     }
 
     [Fact(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]
@@ -124,6 +128,7 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
     [InlineData("?allowedFileType=Personal&pageNumber=0")]
     [InlineData("?allowedFileType=Personal&pageSize=201")]
     [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc")]
+    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc")]
     public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");
