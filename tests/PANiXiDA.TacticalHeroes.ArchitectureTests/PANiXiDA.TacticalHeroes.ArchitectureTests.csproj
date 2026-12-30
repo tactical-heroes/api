@@ -20,9 +20,4 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\**\*.csproj" />
     </ItemGroup>
-
-    <ItemGroup>
-        <Using Include="PANiXiDA.TacticalHeroes.ArchitectureTests.Definitions" />
-        <Using Include="Xunit" />
-    </ItemGroup>
 </Project>

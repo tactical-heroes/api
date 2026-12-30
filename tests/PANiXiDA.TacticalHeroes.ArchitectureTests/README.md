@@ -9,9 +9,3 @@ Presentation.
 ```powershell
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
-
-## Контракты модулей
-
-1. `ModuleApis_Should_BeImplementedInOwningPresentation_When_ApiContractsAreDeclared` —
-    в сборках Contracts есть публичные интерфейсы с суффиксом `Api`.
-    У каждого из них ровно одна реализация в Presentation своего модуля.
