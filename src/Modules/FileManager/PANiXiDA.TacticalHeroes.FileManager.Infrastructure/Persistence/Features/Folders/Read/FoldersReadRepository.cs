@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
+using PANiXiDA.Core.Application.Querying.Limiting;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetSelectOptions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
@@ -14,6 +16,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fo
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetList;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.GetSelectOptions;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read;
 
@@ -24,6 +27,19 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
 {
     private readonly DatabaseFacade _database = dbContext.Database;
     private readonly IQueryable<FileReadDbModel> _files = dbContext.Set<FileReadDbModel>().AsNoTracking();
+
+    public Task<List<FolderSelectOptionReadModel>> GetSelectOptionsAsync(
+        FoldersFilter filter,
+        LimitParameters limit,
+        CancellationToken cancellationToken)
+    {
+        var query = ApplyFilter(Query, filter);
+        var options = FolderSelectOptionReadModelMapper.ProjectTo(query);
+
+        return FolderSelectOptionReadModelSorting.ApplySorting(options, SortingParameters.None)
+            .Take(limit.Limit)
+            .ToListAsync(cancellationToken);
+    }
 
     public Task<PaginationResult<FolderListItemReadModel>> GetPageAsync(
         FoldersFilter filter,

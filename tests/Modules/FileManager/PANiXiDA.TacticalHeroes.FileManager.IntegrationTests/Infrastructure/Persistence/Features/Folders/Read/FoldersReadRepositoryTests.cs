@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.Core.Application.Querying.Limiting;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
@@ -20,6 +21,30 @@ namespace PANiXiDA.TacticalHeroes.FileManager.IntegrationTests.Infrastructure.Pe
 public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
     : IntegrationTestBase(fixture)
 {
+    [Fact(DisplayName = "GetSelectOptionsAsync should limit matching folders when owner and type are supplied")]
+    public async Task GetSelectOptionsAsync_Should_LimitMatchingFolders_When_OwnerAndTypeAreSupplied()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var owner = Guid.NewGuid();
+        await AddFolderAsync("Archive", "Personal", owner);
+        await AddFolderAsync("Atlas", "Personal", Guid.NewGuid());
+        await AddFolderAsync("Atlas", "Avatar", null);
+        await AddFolderAsync("Atlas", "Personal", owner, deleted: true);
+        await AddFolderAsync("Zulu atlas", "Personal", owner);
+        var first = await AddFolderAsync("North atlas", "Personal", owner);
+        await using var scope = Fixture.CreateScope();
+        var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
+
+        var options = await repository.GetSelectOptionsAsync(
+            new FoldersFilter(" ATL ", "Personal", owner),
+            new LimitParameters(1),
+            cancellationToken);
+
+        var option = options.ShouldHaveSingleItem();
+        option.Id.ShouldBe(first.Id.Value);
+        option.Name.ShouldBe("North atlas");
+    }
+
     [Fact(DisplayName = "Folder read repository should find persisted identifiers when folder exists")]
     public async Task ExistsByIdAsync_Should_MatchPersistedIdentifiers_When_FolderExists()
     {
