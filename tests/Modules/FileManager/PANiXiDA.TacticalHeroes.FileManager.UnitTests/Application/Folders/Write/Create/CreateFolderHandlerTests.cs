@@ -1,5 +1,4 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
@@ -10,6 +9,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 
@@ -43,10 +44,21 @@ public sealed class CreateFolderHandlerTests
         result.IsSuccess.ShouldBeTrue();
         _folders.Received(1).Add(Arg.Is<Folder>(folder => folder.Id.Value == result.Value
             && folder.Name.Value == "Documents"
-            && folder.AllowedFileType.Name == type.ToString()
+            && folder.AllowedFileType == type.ToDomain()
             && folder.UserId == (type == AppFileType.Personal ? UserId.Create(ownerId!.Value).Value : null)
             && folder.ParentId == null));
         await _folders.DidNotReceiveWithAnyArgs().GetByIdAsync(default, TestContext.Current.CancellationToken);
+    }
+
+    [Fact(DisplayName = "Create folder handler should reject the type when type is unknown")]
+    public async Task HandleAsync_Should_RejectType_When_TypeIsUnknown()
+    {
+        var command = new CreateFolderCommand("Documents", (AppFileType)99, _userId, ParentId: null);
+
+        var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
+
+        result.ShouldHaveSingleError(ErrorType.Validation, "File type '99' is invalid.");
+        _folders.ReceivedCalls().ShouldBeEmpty();
     }
 
     [Theory(DisplayName = "Create folder handler should inherit parent metadata when a child is created")]
@@ -57,7 +69,7 @@ public sealed class CreateFolderHandlerTests
     {
         var parent = Folder.Create(
             FolderName.Create("Parent").Value,
-            FileType.FromName(type.ToString()),
+            type.ToDomain(),
             type == AppFileType.Personal ? UserId.Create(foreignOwner ? Guid.NewGuid() : _userId).Value : null).Value;
         _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
         var permission = type == AppFileType.Personal

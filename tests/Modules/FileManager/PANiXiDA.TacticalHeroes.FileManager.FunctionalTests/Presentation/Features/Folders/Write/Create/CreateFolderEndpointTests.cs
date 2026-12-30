@@ -2,8 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
-
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
@@ -12,6 +10,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Create;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 
@@ -239,7 +239,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     {
         var parent = Folder.Create(
             FolderName.Create("Parent").Value,
-            FileType.FromName(type.ToString()),
+            type.ToDomain(),
             userId is { } id ? UserId.Create(id).Value : null).Value;
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersRepository>();

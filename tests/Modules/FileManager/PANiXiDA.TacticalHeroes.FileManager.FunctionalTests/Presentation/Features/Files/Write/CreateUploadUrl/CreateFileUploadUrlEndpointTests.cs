@@ -3,9 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Recurring.ReconcileUploads;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
@@ -13,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreateUploadUrl;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
@@ -245,7 +245,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
     private async Task<Folder> AddFolderAsync(AppFileType type, Guid? ownerId, bool deleted = false)
     {
         var folder = Folder.Create(
-            FolderName.Create("Folder").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Folder").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         db.Add(folder);

@@ -1,10 +1,10 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Builds;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Abstractions;
-using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.ValueObjects;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Players;
 
@@ -31,8 +31,10 @@ public sealed class StartMatchSearchHandler(
         }
 
         var buildId = BuildId.Create(command.BuildId);
-        var mode = MatchmakingMode.Create(command.Mode.ToString());
-        var validation = Result.Combine(buildId, mode);
+        var modeValidation = Enum.IsDefined(command.Mode)
+            ? Result.Success()
+            : Result.Failure(Error.Validation("Unknown MatchmakingMode."));
+        var validation = Result.Combine(buildId, modeValidation);
         if (validation.IsFailure)
         {
             return Result.Failure(validation.Errors);
@@ -67,7 +69,7 @@ public sealed class StartMatchSearchHandler(
             playerId: playerId.Value,
             buildId: buildId.Value,
             rating: Rating.Create(player.Rating),
-            mode: mode.Value,
+            mode: command.Mode.ToDomain(),
             queuedAt: now);
         if (created.IsFailure)
         {

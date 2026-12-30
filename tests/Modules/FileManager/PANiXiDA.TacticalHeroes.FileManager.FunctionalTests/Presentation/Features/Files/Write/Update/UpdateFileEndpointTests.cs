@@ -4,9 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Recurring.ReconcileUploads;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Recurring.ReconcileDeletions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
@@ -20,6 +18,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fo
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Update;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatusExtensions;
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
@@ -236,7 +237,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         stored.Type.ShouldBe(AppFileType.Personal);
         stored.UserId.ShouldBe(actorId);
         stored.FolderId.ShouldBe(original.Id.Value);
-        stored.Status.ToString().ShouldBe(file.Status.Name);
+        stored.Status.ShouldBe(file.Status.ToEnum());
         stored.VersionId.ShouldBe(file.VersionId?.Value);
         stored.OperationAttemptId.ShouldBe(file.OperationAttemptId?.Value);
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
@@ -469,7 +470,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     {
         return File.Create(
             FileName.Create("before.txt").Value,
-            FileType.FromName(type.ToString()),
+            type.ToDomain(),
             type == AppFileType.Personal ? UserId.Create(ownerId).Value : null)
             .Value;
     }
@@ -478,7 +479,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     {
         return Folder.Create(
             FolderName.Create("Documents").Value,
-            FileType.FromName(type.ToString()),
+            type.ToDomain(),
             UserId.Create(ownerId).Value)
             .Value;
     }

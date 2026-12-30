@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
@@ -11,6 +10,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
@@ -411,7 +412,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     private static Folder CreateFolder(AppFileType type, Guid? ownerId)
     {
         return Folder.Create(
-            FolderName.Create("Before").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Before").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
     }
 
     private static File CreateFile(Folder folder)

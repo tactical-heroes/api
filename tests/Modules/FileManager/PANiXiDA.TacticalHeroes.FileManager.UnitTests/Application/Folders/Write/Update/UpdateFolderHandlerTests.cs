@@ -1,5 +1,4 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
@@ -10,6 +9,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 
@@ -39,7 +40,7 @@ public sealed class UpdateFolderHandlerTests
         var folder = CreateFolder(_userId);
         var ownerId = type == AppFileType.Personal ? Guid.NewGuid() : (Guid?)null;
         var parent = Folder.Create(
-            FolderName.Create("Parent").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Parent").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         _folders.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
 
@@ -49,7 +50,7 @@ public sealed class UpdateFolderHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         folder.Name.Value.ShouldBe("After");
-        folder.AllowedFileType.ShouldBe(FileType.FromName(type.ToString()));
+        folder.AllowedFileType.ShouldBe(type.ToDomain());
         (folder.UserId?.Value).ShouldBe(ownerId);
         folder.ParentId.ShouldBe(parent.Id);
         _folders.Received(1).Update(Arg.Any<Folder>());

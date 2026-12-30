@@ -3,9 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
@@ -13,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreateUploadUrl;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
@@ -274,7 +274,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     private async Task<File> AddFileAsync(AppFileType type, Guid? ownerId, bool deleted = false, bool deleting = false)
     {
         var file = File.Create(
-            FileName.Create("file.txt").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
+            FileName.Create("file.txt").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         if (deleting)
         {
             file.BeginDeletion();

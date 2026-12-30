@@ -3,7 +3,6 @@ using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Models;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
@@ -11,13 +10,14 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.Create;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Services;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
@@ -67,7 +67,7 @@ public sealed class CreateFileHandlerTests
         Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : _userId : null;
         var folder = Folder.Create(
             FolderName.Create("Folder").Value,
-            FileType.FromName(type.ToString()),
+            type.ToDomain(),
             UserId.Create(ownerId).Value)
             .Value;
         _folders.GetByIdAsync(folder.Id, cancellationToken).Returns(folder);
@@ -90,7 +90,8 @@ public sealed class CreateFileHandlerTests
         saved.ShouldNotBeNull();
         saved.Id.Value.ShouldBe(result.Value);
         saved.Name.Value.ShouldBe("File.txt");
-        saved.Type.ShouldBe(FileType.FromName(type.ToString()));
+        saved.Type.Id.ShouldBe((int)type);
+        saved.Type.Name.ShouldBe(type.ToString());
         (saved.UserId?.Value).ShouldBe(ownerId);
         (saved.FolderId?.Value).ShouldBe(inFolder ? folder.Id.Value : null);
         saved.Status.ShouldBe(FileStatus.Ready);

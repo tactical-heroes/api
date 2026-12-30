@@ -1,5 +1,5 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetList;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
 
 using Riok.Mapperly.Abstractions;
@@ -27,6 +27,6 @@ internal sealed partial class UserListItemReadModelMapper
     private static partial UserListItemReadModel ToReadModel(UserReadDbModel user);
 
     [UserMapping(Default = false)]
-    private static string ToStatusDisplayName(Application.Enumerations.UserStatus status) =>
-        UserStatus.FromName(name: status.ToString()).DisplayName;
+    private static string ToStatusDisplayName(UserStatus status) =>
+        status.ToDomain().DisplayName;
 }

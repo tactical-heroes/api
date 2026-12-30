@@ -6,7 +6,6 @@ using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
@@ -22,6 +21,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
 
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
@@ -58,7 +59,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         var cancellationToken = TestContext.Current.CancellationToken;
         var ownerId = type == AppFileType.Personal ? _userId : (Guid?)null;
         var folder = Folder.Create(
-            FolderName.Create("Folder").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Folder").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         _folders.GetByIdAsync(folder.Id, cancellationToken).Returns(folder);
         var upload = new PresignedUploadUrl(
             Url: "https://storage.example/key?signature=original",
@@ -86,7 +87,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         result.Value.Id.ShouldBe(saved.Id.Value);
         result.Value.Upload.ShouldBeSameAs(upload);
         saved.Name.Value.ShouldBe("File.txt");
-        saved.Type.ShouldBe(FileType.FromName(type.ToString()));
+        saved.Type.ShouldBe(type.ToDomain());
         (saved.UserId?.Value).ShouldBe(ownerId);
         saved.Status.ShouldBe(FileStatus.PendingUpload);
         saved.ContentType.ShouldBeNull();

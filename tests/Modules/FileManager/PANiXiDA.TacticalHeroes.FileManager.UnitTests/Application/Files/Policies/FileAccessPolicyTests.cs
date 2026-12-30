@@ -6,6 +6,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
 using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
@@ -193,7 +195,7 @@ public sealed class FileAccessPolicyTests
         var currentUser = CreateCurrentUser(userId);
         currentUser.HasPermission(permission).Returns(true);
         var file = CreateFile(type, own ? userId : Guid.NewGuid());
-        var filter = new FilesFilter(Type: Enum.Parse<AppFileType>(file.Type.Name), UserId: file.UserId?.Value);
+        var filter = new FilesFilter(Type: file.Type.ToEnum(), UserId: file.UserId?.Value);
         var policy = new FileAccessPolicy(currentUser);
 
         var aggregateAllowed = policy.CanRead(file);

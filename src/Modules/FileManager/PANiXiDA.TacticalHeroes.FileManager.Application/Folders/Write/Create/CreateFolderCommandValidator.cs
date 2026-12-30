@@ -1,4 +1,3 @@
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
@@ -13,7 +12,7 @@ public sealed class CreateFolderCommandValidator : AbstractValidator<CreateFolde
             .MustBeValidDomainValue(FolderName.Create);
 
         RuleFor(command => command.AllowedFileType)
-            .MustBeValidDomainValue(value => FileType.Create(value.ToString()));
+            .IsInEnum();
 
         RuleFor(command => command.UserId)
             .MustBeValidDomainValue(UserId.Create);

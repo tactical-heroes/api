@@ -194,7 +194,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
                 [],
                 claims.Select(claim => (claim.Type, claim.Value)),
                 userName,
-                Domain.Users.Enumerations.UserStatus.FromName(status.ToString())),
+                status.ToDomain()),
             Password,
             cancellationToken);
 

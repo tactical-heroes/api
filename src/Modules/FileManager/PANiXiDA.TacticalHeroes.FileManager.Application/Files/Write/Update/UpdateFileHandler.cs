@@ -1,17 +1,17 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Services;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
+using FileStatus = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations.FileStatus;
+using FileType = PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations.FileType;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.Update;
 
@@ -27,7 +27,7 @@ public sealed class UpdateFileHandler(
     {
         var id = FileId.Create(command.Id);
         var name = FileName.Create(command.Name);
-        var type = FileType.Create(command.Type.ToString());
+        var type = command.Type.ToDomainResult();
         var ownerId = UserId.Create(command.UserId);
         var folderId = FolderId.Create(command.FolderId);
         var validation = Result.Combine(id, name, type, ownerId, folderId);
