@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Recurring.Expire;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.ValueObjects;
@@ -50,8 +51,8 @@ public sealed class MatchSearchExpirationScheduleTests(BackgroundExpirationTestF
         expired.PlayerId.ShouldBe(previous.PlayerId.Value);
         var rows = await ReadAsync(fixture.Services, [previous.Id.Value, next.Id.Value, active.Id.Value], ct);
         rows.Count.ShouldBe(3);
-        rows.Single(search => search.Id == previous.Id.Value).Status.ShouldBe("Expired");
-        rows.Single(search => search.Id == next.Id.Value).Status.ShouldBe("Searching");
-        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe("Searching");
+        rows.Single(search => search.Id == previous.Id.Value).Status.ShouldBe(MatchSearchStatus.Expired);
+        rows.Single(search => search.Id == next.Id.Value).Status.ShouldBe(MatchSearchStatus.Searching);
+        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe(MatchSearchStatus.Searching);
     }
 }

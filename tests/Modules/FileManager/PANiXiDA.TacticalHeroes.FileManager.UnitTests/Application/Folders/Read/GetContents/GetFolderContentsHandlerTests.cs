@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
@@ -11,11 +12,11 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read
 public sealed class GetFolderContentsHandlerTests
 {
     [Theory(DisplayName = "Folder contents should query the folder scope when read access is granted")]
-    [InlineData("Personal", true, "file-manager.personal-files.read.own")]
-    [InlineData("Personal", false, "file-manager.personal-files.read.all")]
-    [InlineData("Avatar", false, "file-manager.avatars.read")]
+    [InlineData(FileType.Personal, true, "file-manager.personal-files.read.own")]
+    [InlineData(FileType.Personal, false, "file-manager.personal-files.read.all")]
+    [InlineData(FileType.Avatar, false, "file-manager.avatars.read")]
     public async Task HandleAsync_Should_QueryFolderScope_When_ReadAccessIsGranted(
-        string type, bool own, string permission)
+        FileType type, bool own, string permission)
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
@@ -58,7 +59,7 @@ public sealed class GetFolderContentsHandlerTests
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
         var breadcrumbs = CreateBreadcrumbs(
-            scenario == "avatar" ? "Avatar" : "Personal",
+            scenario == "avatar" ? FileType.Avatar : FileType.Personal,
             scenario == "foreign" ? Guid.NewGuid() : userId);
         var details = breadcrumbs[^1];
         var repository = Substitute.For<IFoldersReadRepository>();
@@ -84,7 +85,7 @@ public sealed class GetFolderContentsHandlerTests
     {
         var ct = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
-        var breadcrumbs = CreateBreadcrumbs("Personal", userId);
+        var breadcrumbs = CreateBreadcrumbs(FileType.Personal, userId);
         var folderId = breadcrumbs[^1].Id;
         var parent = breadcrumbs[0];
         breadcrumbs[0] = scenario switch
@@ -109,14 +110,14 @@ public sealed class GetFolderContentsHandlerTests
     }
 
     [Theory(DisplayName = "Root contents should pass the authorized scope when read permissions vary")]
-    [InlineData("file-manager.personal-files.read.own", "Personal", true, false)]
-    [InlineData("file-manager.personal-files.read.own", "Personal", true, true)]
-    [InlineData("file-manager.personal-files.read.all", "Personal", false, false)]
-    [InlineData("file-manager.personal-files.read.all", "Personal", false, true)]
-    [InlineData("file-manager.avatars.read", "Avatar", false, false)]
+    [InlineData("file-manager.personal-files.read.own", FileType.Personal, true, false)]
+    [InlineData("file-manager.personal-files.read.own", FileType.Personal, true, true)]
+    [InlineData("file-manager.personal-files.read.all", FileType.Personal, false, false)]
+    [InlineData("file-manager.personal-files.read.all", FileType.Personal, false, true)]
+    [InlineData("file-manager.avatars.read", FileType.Avatar, false, false)]
     public async Task HandleAsync_Should_PassAuthorizedScope_When_ReadPermissionsVary(
         string permission,
-        string type,
+        FileType type,
         bool ownOnly,
         bool includeAvatars)
     {
@@ -134,14 +135,15 @@ public sealed class GetFolderContentsHandlerTests
         var repository = Substitute.For<IFoldersReadRepository>();
         var pagination = new PaginationParameters();
         var sorting = SortingParameters.None;
-        string[] allowedTypes = includeAvatars ? [type, "Avatar"] : [type];
+        HashSet<FileType> allowedTypes = includeAvatars ? [type, FileType.Avatar] : [type];
         Guid? ownerId = ownOnly ? userId : null;
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         repository.GetContentsPageAsync(
             Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == null
                     && filter.AllowedFileTypes != null
-                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.AllowedFileTypes.Length == allowedTypes.Count
+                    && allowedTypes.SetEquals(filter.AllowedFileTypes)
                     && filter.UserId == ownerId),
             pagination,
             sorting,
@@ -189,9 +191,9 @@ public sealed class GetFolderContentsHandlerTests
         await repository.DidNotReceiveWithAnyArgs().GetContentsPageAsync(default!, default!, default!, ct);
     }
 
-    private static List<FolderBreadcrumbReadModel> CreateBreadcrumbs(string type, Guid ownerId)
+    private static List<FolderBreadcrumbReadModel> CreateBreadcrumbs(FileType type, Guid ownerId)
     {
-        Guid? userId = type == "Personal" ? ownerId : null;
+        Guid? userId = type == FileType.Personal ? ownerId : null;
         var parentId = Guid.NewGuid();
         return
         [

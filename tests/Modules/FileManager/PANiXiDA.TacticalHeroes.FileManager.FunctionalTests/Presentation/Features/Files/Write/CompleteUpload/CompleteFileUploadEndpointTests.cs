@@ -3,9 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
@@ -14,6 +12,10 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreateUploadUrl;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.CompleteUpload;
@@ -25,29 +27,29 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     private const string Route = "/api/v1/files";
 
     [Theory(DisplayName = "Complete upload endpoint should allow immediate download when presigned upload succeeds")]
-    [InlineData("Personal", true, false, "file-manager.personal-files.create.own")]
-    [InlineData("Personal", false, true, "file-manager.personal-files.create.all")]
-    [InlineData("Avatar", false, false, "file-manager.avatars.create")]
+    [InlineData(AppFileType.Personal, true, false, "file-manager.personal-files.create.own")]
+    [InlineData(AppFileType.Personal, false, true, "file-manager.personal-files.create.all")]
+    [InlineData(AppFileType.Avatar, false, false, "file-manager.avatars.create")]
     public async Task HandleAsync_Should_AllowImmediateDownload_When_PresignedUploadSucceeds(
-        string type, bool personalRoute, bool foreignOwner, string permission)
+        AppFileType type, bool personalRoute, bool foreignOwner, string permission)
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : actorId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : actorId : null;
         var upload = await ReserveAsync(type, personalRoute, actorId, ownerId, permission);
         using var premature = await SendAsync(upload.Id, actorId, permission);
         premature.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-        (await ReadAsync(upload.Id)).Status.ShouldBe("PendingUpload");
+        (await ReadAsync(upload.Id)).Status.ShouldBe(AppFileStatus.PendingUpload);
         using var client = new HttpClient();
         await PutAsync(client, upload, [1, 2, 3, 4]);
-        (await ReadAsync(upload.Id)).Status.ShouldBe("PendingUpload");
+        (await ReadAsync(upload.Id)).Status.ShouldBe(AppFileStatus.PendingUpload);
 
         using var completed = await SendAsync(upload.Id, actorId, permission);
 
         completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await completed.Content.ReadAsByteArrayAsync(ct)).ShouldBeEmpty();
         var stored = await ReadAsync(upload.Id);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.ContentType.ShouldBe("text/plain");
         stored.Size.ShouldBe(4);
         stored.UserId.ShouldBe(ownerId);
@@ -57,7 +59,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         using var repeated = await SendAsync(upload.Id, actorId, permission);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await VersionAsync(upload.Id)).ShouldBe(version);
-        var readPermission = type == "Avatar" ? "file-manager.avatars.read" : foreignOwner
+        var readPermission = type == AppFileType.Avatar ? "file-manager.avatars.read" : foreignOwner
             ? "file-manager.personal-files.read.all" : "file-manager.personal-files.read.own";
         await AssertDownloadUrlAsync(client, upload.Id, actorId, readPermission, [1, 2, 3, 4]);
     }
@@ -73,7 +75,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         const string ReadPermission = "file-manager.personal-files.read.own";
         byte[] original = [1, 2, 3, 4];
         var upload = await ReserveAsync(
-            type: "Personal",
+            type: AppFileType.Personal,
             personalRoute: personalRoute,
             actorId: actorId,
             ownerId: actorId,
@@ -83,7 +85,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         using var completed = await SendAsync(upload.Id, actorId, CreatePermission);
         completed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var accepted = await ReadAsync(upload.Id);
-        accepted.Status.ShouldBe("Ready");
+        accepted.Status.ShouldBe(AppFileStatus.Ready);
         accepted.VersionId.ShouldNotBeNullOrEmpty();
 
         await PutAsync(client, upload, [5, 6, 7, 8]);
@@ -118,17 +120,17 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     }
 
     [Theory(DisplayName = "Complete upload endpoint should conceal the file when creation scope is denied")]
-    [InlineData("Personal", true, "file-manager.personal-files.create.own")]
-    [InlineData("Personal", false, "file-manager.personal-files.read.own")]
-    [InlineData("Personal", false, "file-manager.personal-files.update.all")]
-    [InlineData("Personal", false, "")]
-    [InlineData("Avatar", false, "file-manager.personal-files.create.all")]
-    [InlineData("Avatar", false, "file-manager.avatars.read")]
+    [InlineData(AppFileType.Personal, true, "file-manager.personal-files.create.own")]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.read.own")]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.update.all")]
+    [InlineData(AppFileType.Personal, false, "")]
+    [InlineData(AppFileType.Avatar, false, "file-manager.personal-files.create.all")]
+    [InlineData(AppFileType.Avatar, false, "file-manager.avatars.read")]
     public async Task HandleAsync_Should_ConcealFile_When_CreationScopeIsDenied(
-        string type, bool foreignOwner, string permission)
+        AppFileType type, bool foreignOwner, string permission)
     {
         var actorId = Guid.NewGuid();
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : actorId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : actorId : null;
         var file = await AddFileAsync(type, ownerId);
         await UploadAsync(file, [1, 2, 3, 4]);
         var version = await VersionAsync(file.Id.Value);
@@ -136,7 +138,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         using var response = await SendAsync(file.Id.Value, actorId, permission);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await ReadAsync(file.Id.Value)).Status.ShouldBe("PendingUpload");
+        (await ReadAsync(file.Id.Value)).Status.ShouldBe(AppFileStatus.PendingUpload);
         (await VersionAsync(file.Id.Value)).ShouldBe(version);
     }
 
@@ -151,7 +153,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         var id = scenario == "empty" ? Guid.Empty : Guid.NewGuid();
         if (scenario == "deleted")
         {
-            var file = await AddFileAsync("Personal", actorId, deleted: true);
+            var file = await AddFileAsync(AppFileType.Personal, actorId, deleted: true);
             id = file.Id.Value;
         }
 
@@ -166,7 +168,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     public async Task HandleAsync_Should_PreservePendingFiles_When_StoredContentIsUnusable(bool emptyObject)
     {
         var actorId = Guid.NewGuid();
-        var file = await AddFileAsync("Personal", actorId);
+        var file = await AddFileAsync(AppFileType.Personal, actorId);
         if (emptyObject)
         {
             await UploadAsync(file, []);
@@ -177,7 +179,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadAsync(file.Id.Value);
-        stored.Status.ShouldBe("PendingUpload");
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
         stored.ContentType.ShouldBeNull();
         stored.Size.ShouldBeNull();
         stored.DeletedAt.ShouldBeNull();
@@ -188,7 +190,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     public async Task HandleAsync_Should_PreserveDeletionIntent_When_FileIsBeingDeleted()
     {
         var actorId = Guid.NewGuid();
-        var file = await AddFileAsync("Personal", actorId, deleting: true);
+        var file = await AddFileAsync(AppFileType.Personal, actorId, deleting: true);
         await UploadAsync(file, [1, 2, 3, 4]);
         var version = await VersionAsync(file.Id.Value);
 
@@ -196,7 +198,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadAsync(file.Id.Value);
-        stored.Status.ShouldBe("Deleting");
+        stored.Status.ShouldBe(AppFileStatus.Deleting);
         stored.DeletedAt.ShouldBeNull();
         (await VersionAsync(file.Id.Value)).ShouldBe(version);
     }
@@ -205,12 +207,12 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     public async Task HandleAsync_Should_RequireAuthentication_When_CallerIsAnonymous()
     {
         var actorId = Guid.NewGuid();
-        var file = await AddFileAsync("Personal", actorId);
+        var file = await AddFileAsync(AppFileType.Personal, actorId);
 
         using var response = await SendAsync(file.Id.Value, actorId: null, permission: "");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        (await ReadAsync(file.Id.Value)).Status.ShouldBe("PendingUpload");
+        (await ReadAsync(file.Id.Value)).Status.ShouldBe(AppFileStatus.PendingUpload);
     }
 
     private static async Task PutAsync(HttpClient client, CreateFileUploadUrlResponse upload, byte[] bytes)
@@ -226,7 +228,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
     }
 
     private async Task<CreateFileUploadUrlResponse> ReserveAsync(
-        string type, bool personalRoute, Guid actorId, Guid? ownerId, string permission)
+        AppFileType type, bool personalRoute, Guid actorId, Guid? ownerId, string permission)
     {
         var ct = TestContext.Current.CancellationToken;
         var createRoute = personalRoute ? $"{Route}/personal/upload-url" : $"{Route}/upload-url";
@@ -269,10 +271,10 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         return await Fixture.Client.SendAsync(message, TestContext.Current.CancellationToken);
     }
 
-    private async Task<File> AddFileAsync(string type, Guid? ownerId, bool deleted = false, bool deleting = false)
+    private async Task<File> AddFileAsync(AppFileType type, Guid? ownerId, bool deleted = false, bool deleting = false)
     {
         var file = File.Create(
-            FileName.Create("file.txt").Value, FileType.FromName(type), UserId.Create(ownerId).Value).Value;
+            FileName.Create("file.txt").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         if (deleting)
         {
             file.BeginDeletion();

@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Common.Filters;
@@ -57,12 +58,11 @@ public sealed class FoldersFilterValidatorTests
 
     [Theory(DisplayName = "Folder filter should validate allowed type when optional type varies")]
     [InlineData(null, true)]
-    [InlineData("Personal", true)]
-    [InlineData("Avatar", true)]
-    [InlineData(" Personal ", true)]
-    [InlineData("Unknown", false)]
-    [InlineData("", false)]
-    public void Validate_Should_ValidateAllowedType_When_OptionalTypeVaries(string? type, bool valid)
+    [InlineData(FileType.Personal, true)]
+    [InlineData(FileType.Avatar, true)]
+    [InlineData((FileType)99, false)]
+    [InlineData((FileType)0, false)]
+    public void Validate_Should_ValidateAllowedType_When_OptionalTypeVaries(FileType? type, bool valid)
     {
         var filter = new FoldersFilter(AllowedFileType: type);
 

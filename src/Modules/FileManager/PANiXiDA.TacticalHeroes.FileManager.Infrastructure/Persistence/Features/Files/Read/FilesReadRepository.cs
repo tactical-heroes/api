@@ -1,12 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.Common;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
@@ -49,7 +48,7 @@ public sealed class FilesReadRepository(FileManagerReadDbContext dbContext)
     {
         var query = Query.Where(file => file.Id == id
             && file.StorageKey == storageKey
-            && file.Status == FileStatus.Ready.Name
+            && file.Status == FileStatus.Ready
             && file.VersionId != null);
 
         return FileVersionReadModelMapper.ProjectTo(query).SingleOrDefaultAsync(cancellationToken);
@@ -61,12 +60,12 @@ public sealed class FilesReadRepository(FileManagerReadDbContext dbContext)
     {
         if (filter.UserId is { } userId)
         {
-            query = query.Where(file => file.Type != FileType.Personal.Name || file.UserId == userId);
+            query = query.Where(file => file.Type != FileType.Personal || file.UserId == userId);
         }
 
         if (filter.Type is { } type)
         {
-            query = query.Where(file => file.Type == type.Trim());
+            query = query.Where(file => file.Type == type);
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))

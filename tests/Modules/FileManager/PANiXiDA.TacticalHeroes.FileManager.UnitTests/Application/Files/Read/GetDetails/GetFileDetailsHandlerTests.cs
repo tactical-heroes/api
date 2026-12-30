@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
@@ -9,15 +10,15 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Read.G
 public sealed class GetFileDetailsHandlerTests
 {
     [Theory(DisplayName = "File details handler should apply the read policy when type owner and permissions vary")]
-    [InlineData("Personal", true, "file-manager.personal-files.read.own", true)]
-    [InlineData("Personal", false, "file-manager.personal-files.read.own", false)]
-    [InlineData("Personal", false, "file-manager.personal-files.read.all", true)]
-    [InlineData("Personal", true, "file-manager.avatars.read", false)]
-    [InlineData("Personal", true, "", false)]
-    [InlineData("Avatar", false, "file-manager.avatars.read", true)]
-    [InlineData("Avatar", false, "file-manager.personal-files.read.all", false)]
+    [InlineData(FileType.Personal, true, "file-manager.personal-files.read.own", true)]
+    [InlineData(FileType.Personal, false, "file-manager.personal-files.read.own", false)]
+    [InlineData(FileType.Personal, false, "file-manager.personal-files.read.all", true)]
+    [InlineData(FileType.Personal, true, "file-manager.avatars.read", false)]
+    [InlineData(FileType.Personal, true, "", false)]
+    [InlineData(FileType.Avatar, false, "file-manager.avatars.read", true)]
+    [InlineData(FileType.Avatar, false, "file-manager.personal-files.read.all", false)]
     public async Task HandleAsync_Should_ApplyReadPolicy_When_TypeOwnerAndPermissionsVary(
-        string type, bool own, string permission, bool allowed)
+        FileType type, bool own, string permission, bool allowed)
     {
         var userId = Guid.NewGuid();
         var currentUser = CreateCurrentUser(userId);
@@ -26,9 +27,9 @@ public sealed class GetFileDetailsHandlerTests
             Guid.NewGuid(),
             "file.txt",
             type,
-            type == "Personal" ? own ? userId : Guid.NewGuid() : null,
+            type == FileType.Personal ? own ? userId : Guid.NewGuid() : null,
             null,
-            "Ready",
+            FileStatus.Ready,
             "text/plain",
             1024);
         var repository = Substitute.For<IFilesReadRepository>();

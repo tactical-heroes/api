@@ -16,6 +16,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDo
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Move;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.Move;
@@ -59,10 +61,10 @@ public sealed class MoveFileEndpointTests(ManualReconciliationTestFixture fixtur
         response.StatusCode.ShouldBe(allowed ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
         var stored = await ReadAsync(file.Id.Value);
         stored.FolderId.ShouldBe(allowed ? folder.Id.Value : null);
-        stored.Type.ShouldBe(type);
+        stored.Type.ToString().ShouldBe(type);
         stored.UserId.ShouldBe(file.UserId?.Value);
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
-        stored.Status.ShouldBe("PendingUpload");
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
         stored.Name.ShouldBe("file.txt");
     }
 
@@ -115,8 +117,8 @@ public sealed class MoveFileEndpointTests(ManualReconciliationTestFixture fixtur
         stored.Name.ShouldBe("file.txt");
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
         stored.UserId.ShouldBe(file.UserId?.Value);
-        stored.Type.ShouldBe(type);
-        stored.Status.ShouldBe("Ready");
+        stored.Type.ToString().ShouldBe(type);
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.ContentType.ShouldBe("text/plain");
         stored.Size.ShouldBe(bytes.Length);
         await using var verification = Fixture.CreateScope();
@@ -296,7 +298,7 @@ public sealed class MoveFileEndpointTests(ManualReconciliationTestFixture fixtur
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/folders/{folder.Id.Value}");
         request.Content = JsonContent.Create(new UpdateFolderRequest(
             "After",
-            changeType ? "Avatar" : "Personal",
+            changeType ? AppFileType.Avatar : AppFileType.Personal,
             changeType ? null : Guid.NewGuid()));
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
         request.Headers.Add(TestAuthenticationHandler.PermissionsHeader, AllUpdates);

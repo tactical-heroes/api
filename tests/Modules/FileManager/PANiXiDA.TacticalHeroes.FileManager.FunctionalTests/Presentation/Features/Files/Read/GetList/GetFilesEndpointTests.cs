@@ -11,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetList;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Read.GetList;
@@ -52,8 +54,8 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
         page.PageSize.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
-        item.Type.ShouldBe("Personal");
-        item.Status.ShouldBe("Ready");
+        item.Type.ShouldBe(AppFileType.Personal);
+        item.Status.ShouldBe(AppFileStatus.Ready);
         item.ContentType.ShouldBe("text/plain");
         item.Size.ShouldBe(4);
         using var json = JsonDocument.Parse(
@@ -79,7 +81,7 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
-        item.Type.ShouldBe("Avatar");
+        item.Type.ShouldBe(AppFileType.Avatar);
     }
 
     [Fact(DisplayName = "File list endpoint should filter and sort metadata when search and sorting are provided")]

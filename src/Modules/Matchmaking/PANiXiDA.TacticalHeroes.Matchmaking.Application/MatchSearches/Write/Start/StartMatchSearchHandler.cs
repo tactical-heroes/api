@@ -1,10 +1,10 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Builds;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Abstractions;
-using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.ValueObjects;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Players;
 
@@ -31,7 +31,7 @@ public sealed class StartMatchSearchHandler(
         }
 
         var buildId = BuildId.Create(command.BuildId);
-        var mode = MatchmakingMode.Create(command.Mode);
+        var mode = command.Mode.ToDomainResult();
         var validation = Result.Combine(buildId, mode);
         if (validation.IsFailure)
         {

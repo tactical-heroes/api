@@ -6,7 +6,6 @@ using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
 using PANiXiDA.Core.Application.Storage.Models;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Deferred.ReconcileVersions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
@@ -23,6 +22,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.CreateUploadUrl;
@@ -46,16 +48,18 @@ public sealed class CreateFileUploadUrlHandlerTests
     }
 
     [Theory(DisplayName = "Upload URL handler should reserve a pending file when metadata and access are valid")]
-    [InlineData("Personal", false)]
-    [InlineData("Personal", true)]
-    [InlineData("Avatar", false)]
-    [InlineData("Avatar", true)]
-    public async Task HandleAsync_Should_ReservePendingFile_When_MetadataAndAccessAreValid(string type, bool inFolder)
+    [InlineData(AppFileType.Personal, false)]
+    [InlineData(AppFileType.Personal, true)]
+    [InlineData(AppFileType.Avatar, false)]
+    [InlineData(AppFileType.Avatar, true)]
+    public async Task HandleAsync_Should_ReservePendingFile_When_MetadataAndAccessAreValid(
+        AppFileType type,
+        bool inFolder)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var ownerId = type == "Personal" ? _userId : (Guid?)null;
+        var ownerId = type == AppFileType.Personal ? _userId : (Guid?)null;
         var folder = Folder.Create(
-            FolderName.Create("Folder").Value, FileType.FromName(type), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Folder").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         _folders.GetByIdAsync(folder.Id, cancellationToken).Returns(folder);
         var upload = new PresignedUploadUrl(
             Url: "https://storage.example/key?signature=original",
@@ -83,7 +87,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         result.Value.Id.ShouldBe(saved.Id.Value);
         result.Value.Upload.ShouldBeSameAs(upload);
         saved.Name.Value.ShouldBe("File.txt");
-        saved.Type.ShouldBe(FileType.FromName(type));
+        saved.Type.ShouldBe(type.ToDomain());
         (saved.UserId?.Value).ShouldBe(ownerId);
         saved.Status.ShouldBe(FileStatus.PendingUpload);
         saved.ContentType.ShouldBeNull();
@@ -118,17 +122,17 @@ public sealed class CreateFileUploadUrlHandlerTests
     public async Task HandleAsync_Should_RejectCreation_When_MetadataOwnershipOrAccessIsInvalid(
         string scenario, ErrorType expected)
     {
-        var command = new CreateFileUploadUrlCommand("file.txt", "Personal", "text/plain", 4, _userId);
+        var command = new CreateFileUploadUrlCommand("file.txt", AppFileType.Personal, "text/plain", 4, _userId);
         command = scenario switch
         {
             "name" => command with { Name = "../file.txt" },
-            "type" => command with { Type = "Unknown" },
+            "type" => command with { Type = (AppFileType)99 },
             "size" => command with { Size = 0 },
             "content-type" => command with { ContentType = "text/*" },
             "user-id" => command with { UserId = Guid.Empty },
             "folder-id" => command with { FolderId = Guid.Empty },
             "missing-owner" => command with { UserId = null },
-            "avatar-owner" => command with { Type = "Avatar" },
+            "avatar-owner" => command with { Type = AppFileType.Avatar },
             "foreign-owner" => command with { UserId = Guid.NewGuid() },
             _ => command
         };
@@ -165,7 +169,7 @@ public sealed class CreateFileUploadUrlHandlerTests
         }
 
         var result = await CreateHandler().HandleAsync(
-            new CreateFileUploadUrlCommand("file.txt", "Personal", "text/plain", 4, _userId, folder.Id.Value),
+            new CreateFileUploadUrlCommand("file.txt", AppFileType.Personal, "text/plain", 4, _userId, folder.Id.Value),
             TestContext.Current.CancellationToken);
 
         result.Errors.ShouldContain(error => error.Type == expected);
@@ -192,7 +196,7 @@ public sealed class CreateFileUploadUrlHandlerTests
             .ThrowsAsync(failure);
 
         var thrown = await Should.ThrowAsync<InvalidOperationException>(() => CreateHandler().HandleAsync(
-            new CreateFileUploadUrlCommand("file.txt", "Personal", "text/plain", 4, _userId),
+            new CreateFileUploadUrlCommand("file.txt", AppFileType.Personal, "text/plain", 4, _userId),
             TestContext.Current.CancellationToken));
 
         thrown.ShouldBeSameAs(failure);

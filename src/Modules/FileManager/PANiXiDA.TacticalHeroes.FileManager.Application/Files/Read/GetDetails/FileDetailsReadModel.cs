@@ -1,11 +1,13 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 
 public sealed record FileDetailsReadModel(
     Guid Id,
     string Name,
-    string Type,
+    FileType Type,
     Guid? UserId,
     Guid? FolderId,
-    string Status,
+    FileStatus Status,
     string? ContentType,
     long? Size) : IReadModel;

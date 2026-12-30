@@ -7,6 +7,7 @@ using PANiXiDA.Core.Application.Persistence.Errors;
 using PANiXiDA.TacticalHeroes.Games.Domain.Games;
 using PANiXiDA.TacticalHeroes.Games.Domain.Games.Events;
 using PANiXiDA.TacticalHeroes.Games.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Deferred.ConfirmMatch;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Events;
@@ -63,7 +64,7 @@ public sealed class GameCreationTests(FunctionalTestFixture fixture)
         created.FirstMatchSearchId.ShouldBe(first.Id.Value);
         created.SecondMatchSearchId.ShouldBe(second.Id.Value);
         var rows = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
-        rows.ShouldAllBe(search => search.GameId == created.GameId && search.Status == "Matched");
+        rows.ShouldAllBe(search => search.GameId == created.GameId && search.Status == MatchSearchStatus.Matched);
         await using var scope = fixture.Services.CreateAsyncScope();
         var game = await scope.ServiceProvider.GetRequiredService<GamesWriteDbContext>()
             .Set<Game>()
@@ -249,8 +250,8 @@ public sealed class GameCreationTests(FunctionalTestFixture fixture)
 
         var rows = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
         rows.ShouldAllBe(search => search.GameId == null);
-        rows.Single(search => search.Id == first.Id.Value).Status.ShouldBe("Matched");
-        rows.Single(search => search.Id == second.Id.Value).Status.ShouldBe("Closed");
+        rows.Single(search => search.Id == first.Id.Value).Status.ShouldBe(MatchSearchStatus.Matched);
+        rows.Single(search => search.Id == second.Id.Value).Status.ShouldBe(MatchSearchStatus.Closed);
         fixture.Services.GetRequiredService<MatchSearchStateChangedProbe>().Events
             .ShouldNotContain(item => item.GameId == gameId);
     }

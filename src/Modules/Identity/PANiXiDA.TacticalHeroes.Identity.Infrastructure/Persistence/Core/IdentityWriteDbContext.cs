@@ -66,8 +66,9 @@ public sealed class IdentityWriteDbContext(
 
             builder.Property(user => user.Id).ValueGeneratedNever();
             builder.Property(user => user.Status)
+                .HasConversion<string>()
                 .HasMaxLength(UserStatus.MaxNameLength)
-                .HasDefaultValue(UserStatus.Active.Name)
+                .HasDefaultValue(Application.Enumerations.UserStatus.Active)
                 .IsRequired();
             builder.Property(user => user.Email).HasMaxLength(Email.MaxLength).IsRequired();
             builder.Property(user => user.NormalizedEmail).HasMaxLength(Email.MaxLength).IsRequired();

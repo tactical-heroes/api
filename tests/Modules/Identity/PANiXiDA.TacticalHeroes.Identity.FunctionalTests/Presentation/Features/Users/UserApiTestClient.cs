@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Read.GetList;
@@ -22,7 +23,7 @@ internal sealed class UserApiTestClient(FunctionalTestFixture fixture)
             "StrongPassword1!",
             isConfirmed,
             [],
-            "Active",
+            UserStatus.Active,
             RoleIds: []);
     }
 

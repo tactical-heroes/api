@@ -20,6 +20,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fo
 
 using Wolverine.Tracking;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Write.Delete;
@@ -151,7 +152,7 @@ public sealed class DeleteFolderEndpointTests(ManualReconciliationTestFixture fi
         }
         var preserved = await db.Set<FileReadDbModel>()
             .SingleAsync(file => file.Id == otherFile.Id.Value, TestContext.Current.CancellationToken);
-        preserved.Status.ShouldBe("Ready");
+        preserved.Status.ShouldBe(AppFileStatus.Ready);
         using var repeated = await SendAsync(root.Id.Value, userId.ToString(), permission);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
@@ -446,7 +447,8 @@ public sealed class DeleteFolderEndpointTests(ManualReconciliationTestFixture fi
                     TestContext.Current.CancellationToken);
             var deleting = await db.Set<FileReadDbModel>().IgnoreQueryFilters()
                 .CountAsync(
-                    file => fileIds.Contains(file.Id) && (file.Status == "Deleting" || file.DeletedAt != null),
+                    file => fileIds.Contains(file.Id)
+                        && (file.Status == AppFileStatus.Deleting || file.DeletedAt != null),
                     TestContext.Current.CancellationToken);
             if (deleted == folderIds.Length && deleting == fileIds.Length)
             {

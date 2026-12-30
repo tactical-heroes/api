@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Write.Create;
 
 namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Write.Create;
@@ -18,7 +19,7 @@ public sealed class CreateUserCommandValidatorTests
                 "StrongPassword1!",
                 true,
                 [new Claim("permission", "compendium.heroes.read")],
-                "Active",
+                UserStatus.Active,
                 RoleIds: []));
 
         result.IsValid.ShouldBeTrue();
@@ -36,7 +37,7 @@ public sealed class CreateUserCommandValidatorTests
                 "",
                 false,
                 [new Claim("", "")],
-                "Deleted",
+                (UserStatus)99,
                 []));
 
         result.Errors.ShouldContain(error => error.PropertyName == nameof(CreateUserCommand.Email));
@@ -66,7 +67,7 @@ public sealed class CreateUserCommandValidatorTests
                 Password: "StrongPassword1!",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: UserStatus.Active,
                 RoleIds: roleIds));
 
         result.IsValid.ShouldBe(expectedValid);

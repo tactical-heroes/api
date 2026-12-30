@@ -1,7 +1,6 @@
 using PANiXiDA.TacticalHeroes.Identity.Application.Claims;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Roles;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Entities.UserClaims.ValueObjects;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Application.Users.Write.Create;
@@ -37,6 +36,6 @@ public sealed class CreateUserCommandValidator : AbstractValidator<CreateUserCom
             .MustBeValidDomainValue(RoleId.Create);
 
         RuleFor(command => command.Status)
-            .MustBeValidDomainValue(UserStatus.Create);
+            .IsInEnum();
     }
 }

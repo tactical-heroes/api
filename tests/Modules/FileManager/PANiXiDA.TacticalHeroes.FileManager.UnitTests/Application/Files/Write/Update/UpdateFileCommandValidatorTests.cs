@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.Update;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.Update;
@@ -5,9 +6,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.
 public sealed class UpdateFileCommandValidatorTests
 {
     [Theory(DisplayName = "Update file validator should accept nullable identifiers when command is valid")]
-    [InlineData("Personal", true)]
-    [InlineData("Avatar", false)]
-    public void Validate_Should_AcceptNullableIdentifiers_When_CommandIsValid(string type, bool owned)
+    [InlineData(FileType.Personal, true)]
+    [InlineData(FileType.Avatar, false)]
+    public void Validate_Should_AcceptNullableIdentifiers_When_CommandIsValid(FileType type, bool owned)
     {
         var command = new UpdateFileCommand(Guid.NewGuid(), " File ", type, owned ? Guid.NewGuid() : null);
 
@@ -27,7 +28,7 @@ public sealed class UpdateFileCommandValidatorTests
         var command = new UpdateFileCommand(
             field == "Id" ? Guid.Empty : Guid.NewGuid(),
             field == "Name" ? "../file" : "File",
-            field == "Type" ? "unknown" : "Personal",
+            field == "Type" ? (FileType)99 : FileType.Personal,
             field == "UserId" ? Guid.Empty : Guid.NewGuid(),
             field == "FolderId" ? Guid.Empty : null);
 

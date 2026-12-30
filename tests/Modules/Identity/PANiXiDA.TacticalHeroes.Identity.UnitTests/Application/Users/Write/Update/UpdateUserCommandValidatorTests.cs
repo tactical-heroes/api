@@ -1,5 +1,6 @@
 using System.Security.Claims;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Write.Update;
 
 namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Write.Update;
@@ -18,7 +19,7 @@ public sealed class UpdateUserCommandValidatorTests
                 "hero",
                 true,
                 [new Claim("permission", "compendium.heroes.update")],
-                "Blocked",
+                UserStatus.Blocked,
                 RoleIds: []));
 
         result.IsValid.ShouldBeTrue();
@@ -36,7 +37,7 @@ public sealed class UpdateUserCommandValidatorTests
                 "",
                 false,
                 [new Claim("", "")],
-                "Deleted",
+                (UserStatus)99,
                 RoleIds: []));
 
         result.Errors.ShouldContain(error => error.PropertyName == nameof(UpdateUserCommand.Id));
@@ -66,7 +67,7 @@ public sealed class UpdateUserCommandValidatorTests
                 UserName: "hero",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: UserStatus.Active,
                 RoleIds: roleIds));
 
         result.IsValid.ShouldBe(expectedValid);

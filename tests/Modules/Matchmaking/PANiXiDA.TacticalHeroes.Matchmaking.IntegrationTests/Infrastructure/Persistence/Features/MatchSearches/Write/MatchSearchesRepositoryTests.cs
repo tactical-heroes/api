@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 using PANiXiDA.Core.Application.Persistence.Errors;
-
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Games;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
@@ -13,7 +12,10 @@ using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Players;
 using PANiXiDA.TacticalHeroes.Matchmaking.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Matchmaking.Infrastructure.Persistence.Features.MatchSearches.Read.DbModels;
 
+using static PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatusExtensions;
 using static PANiXiDA.TacticalHeroes.Matchmaking.IntegrationTests.Matchmaking.MatchmakingTestData;
+
+using AppMatchSearchStatus = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatus;
 
 namespace PANiXiDA.TacticalHeroes.Matchmaking.IntegrationTests.Infrastructure.Persistence.Features
     .MatchSearches.Write;
@@ -129,11 +131,11 @@ public sealed class MatchSearchesRepositoryTests(IntegrationTestFixture fixture)
         var read = readScope.ServiceProvider.GetRequiredService<MatchmakingReadDbContext>();
         var row = await read.Set<MatchSearchReadDbModel>()
             .SingleAsync(value => value.Id == search.Id.Value, cancellationToken);
-        row.Status.ShouldBe(MatchSearchStatus.Cancelled.Name);
+        row.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
         row.PlayerId.ShouldBe(search.PlayerId.Value);
         row.BuildId.ShouldBe(search.BuildId.Value);
         row.GameId.ShouldBeNull();
-        row.Mode.ShouldBe(mode);
+        row.Mode.ToString().ShouldBe(mode);
     }
 
     [Theory(DisplayName = "Repository should reject second active search when player queues across modes")]
@@ -251,7 +253,7 @@ public sealed class MatchSearchesRepositoryTests(IntegrationTestFixture fixture)
         var row = await read.Set<MatchSearchReadDbModel>()
             .SingleAsync(value => value.Id == search.Id.Value, cancellationToken);
 
-        row.Status.ShouldBe(MatchSearchStatus.Matched.Name);
+        row.Status.ShouldBe(AppMatchSearchStatus.Matched);
         row.PlayerId.ShouldBe(search.PlayerId.Value);
         row.BuildId.ShouldBe(search.BuildId.Value);
     }
@@ -307,7 +309,7 @@ public sealed class MatchSearchesRepositoryTests(IntegrationTestFixture fixture)
             .Where(row => row.GameId == gameId.Value)
             .ToListAsync(cancellationToken);
         rows.Count.ShouldBe(2);
-        rows.ShouldAllBe(row => row.Status == expectedStatus.Name);
+        rows.ShouldAllBe(row => row.Status == expectedStatus.ToEnum());
     }
 
     [Fact(DisplayName = "Repository should reject stale cancellation when search was matched concurrently")]

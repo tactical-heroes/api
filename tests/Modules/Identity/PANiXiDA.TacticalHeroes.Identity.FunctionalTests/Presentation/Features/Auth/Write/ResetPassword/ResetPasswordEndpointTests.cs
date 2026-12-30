@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using OpenIddict.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
@@ -151,7 +152,7 @@ public sealed class ResetPasswordEndpointTests(FunctionalTestFixture fixture)
             oldToken = await manager.GeneratePasswordResetTokenAsync(user);
         }
         await api.UpdateAsync(
-            created.Id, new UpdateUserRequest("changed@example.test", "hero", true, [], "Active", []), ct);
+            created.Id, new UpdateUserRequest("changed@example.test", "hero", true, [], UserStatus.Active, []), ct);
 
         using var response = await Client.PostAsJsonAsync(
             "/api/v1/auth/reset-password",

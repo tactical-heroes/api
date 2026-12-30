@@ -4,9 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Constants;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Recurring.ReconcileUploads;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Recurring.ReconcileDeletions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
@@ -21,6 +19,11 @@ using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDo
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Update;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatusExtensions;
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.Update;
@@ -32,17 +35,17 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     private const string AllUpdates = "file-manager.personal-files.update.all,file-manager.avatars.update";
 
     [Theory(DisplayName = "PUT file should preserve downloadable content when type and owner change")]
-    [InlineData("Personal", "Personal")]
-    [InlineData("Personal", "Avatar")]
-    [InlineData("Avatar", "Personal")]
-    [InlineData("Avatar", "Avatar")]
+    [InlineData(AppFileType.Personal, AppFileType.Personal)]
+    [InlineData(AppFileType.Personal, AppFileType.Avatar)]
+    [InlineData(AppFileType.Avatar, AppFileType.Personal)]
+    [InlineData(AppFileType.Avatar, AppFileType.Avatar)]
     public async Task HandleAsync_Should_PreserveDownloadableContent_When_TypeAndOwnerChange(
-        string sourceType,
-        string targetType)
+        AppFileType sourceType,
+        AppFileType targetType)
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        var ownerId = targetType == "Personal" ? Guid.NewGuid() : (Guid?)null;
+        var ownerId = targetType == AppFileType.Personal ? Guid.NewGuid() : (Guid?)null;
         var file = CreateFile(sourceType, actorId);
         var folder = CreateFolder(targetType, ownerId);
         byte[] bytes = [1, 2, 3, 4];
@@ -74,10 +77,10 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         stored.Type.ShouldBe(targetType);
         stored.UserId.ShouldBe(ownerId);
         stored.FolderId.ShouldBe(folder.Id.Value);
-        stored.StorageKey.ShouldBe(targetType == "Personal"
+        stored.StorageKey.ShouldBe(targetType == AppFileType.Personal
             ? $"personal/{ownerId}/{file.Id.Value}"
             : $"avatar/{file.Id.Value}");
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.ContentType.ShouldBe("text/plain");
         stored.Size.ShouldBe(bytes.Length);
         stored.VersionId.ShouldNotBeNullOrWhiteSpace();
@@ -90,7 +93,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, (ownerId ?? actorId).ToString());
         request.Headers.Add(
             TestAuthenticationHandler.PermissionsHeader,
-            targetType == "Personal" ? "file-manager.personal-files.read.own" : "file-manager.avatars.read");
+            targetType == AppFileType.Personal ? "file-manager.personal-files.read.own" : "file-manager.avatars.read");
         using var downloadResponse = await Fixture.Client.SendAsync(request, ct);
         downloadResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var download = await downloadResponse.Content.ReadFromJsonAsync<GetFileDownloadUrlResponse>(ct);
@@ -100,7 +103,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         downloaded.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await downloaded.Content.ReadAsByteArrayAsync(ct)).ShouldBe(bytes);
         downloaded.Content.Headers.ContentDisposition!.FileNameStar.ShouldBe("after.txt");
-        if (sourceType == "Personal" && targetType == "Personal")
+        if (sourceType == AppFileType.Personal && targetType == AppFileType.Personal)
         {
             using var previousOwnerRequest = new HttpRequestMessage(
                 HttpMethod.Get,
@@ -114,14 +117,14 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     }
 
     [Theory(DisplayName = "PUT file should apply update scopes when type and ownership vary")]
-    [InlineData("Personal", true, "file-manager.personal-files.update.own", 204)]
-    [InlineData("Personal", false, "file-manager.personal-files.update.own", 404)]
-    [InlineData("Personal", false, "file-manager.personal-files.update.all", 204)]
-    [InlineData("Personal", true, "file-manager.personal-files.read.all", 404)]
-    [InlineData("Avatar", false, "file-manager.avatars.update", 204)]
-    [InlineData("Avatar", false, "file-manager.personal-files.update.all", 404)]
+    [InlineData(AppFileType.Personal, true, "file-manager.personal-files.update.own", 204)]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.update.own", 404)]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.update.all", 204)]
+    [InlineData(AppFileType.Personal, true, "file-manager.personal-files.read.all", 404)]
+    [InlineData(AppFileType.Avatar, false, "file-manager.avatars.update", 204)]
+    [InlineData(AppFileType.Avatar, false, "file-manager.personal-files.update.all", 404)]
     public async Task HandleAsync_Should_ApplyUpdateScopes_When_TypeAndOwnershipVary(
-        string type,
+        AppFileType type,
         bool own,
         string permission,
         int code)
@@ -141,12 +144,12 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     }
 
     [Theory(DisplayName = "PUT file should deny the transition when new scope is forbidden")]
-    [InlineData("Personal", "Personal", "file-manager.personal-files.update.own")]
-    [InlineData("Personal", "Avatar", "file-manager.personal-files.update.all")]
-    [InlineData("Avatar", "Personal", "file-manager.avatars.update")]
+    [InlineData(AppFileType.Personal, AppFileType.Personal, "file-manager.personal-files.update.own")]
+    [InlineData(AppFileType.Personal, AppFileType.Avatar, "file-manager.personal-files.update.all")]
+    [InlineData(AppFileType.Avatar, AppFileType.Personal, "file-manager.avatars.update")]
     public async Task HandleAsync_Should_DenyTransition_When_NewScopeIsForbidden(
-        string sourceType,
-        string targetType,
+        AppFileType sourceType,
+        AppFileType targetType,
         string permission)
     {
         var actorId = Guid.NewGuid();
@@ -155,7 +158,8 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
 
         using var response = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", targetType, targetType == "Personal" ? Guid.NewGuid() : null),
+            new UpdateFileRequest(
+                "after.txt", targetType, targetType == AppFileType.Personal ? Guid.NewGuid() : null),
             actorId,
             permission);
 
@@ -186,10 +190,10 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     public async Task HandleAsync_Should_PreserveAllFields_When_RequestIsInvalidOrUnavailable(string kind, int code)
     {
         var actorId = Guid.NewGuid();
-        var file = CreateFile("Personal", actorId);
-        var original = CreateFolder("Personal", actorId);
+        var file = CreateFile(AppFileType.Personal, actorId);
+        var original = CreateFolder(AppFileType.Personal, actorId);
         var folder = CreateFolder(
-            kind == "folder-type" ? "Avatar" : "Personal",
+            kind == "folder-type" ? AppFileType.Avatar : AppFileType.Personal,
             kind == "folder-type" ? null : kind is "folder-owner" or "folder-forbidden" ? Guid.NewGuid() : actorId);
         file.MoveTo(original);
         if (kind == "deleting")
@@ -213,11 +217,13 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
                 await db.Set<File>().SingleAsync(item => item.Id == file.Id, TestContext.Current.CancellationToken));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-        var request = new UpdateFileRequest(
-            kind == "name" ? "../file.txt" : "after.txt",
-            kind == "type" ? "unknown" : kind == "unexpected-owner" ? "Avatar" : "Personal",
-            kind == "owner" ? Guid.Empty : kind == "missing-owner" ? null : actorId,
-            kind == "folder" ? Guid.Empty : kind == "folder-missing" ? Guid.NewGuid() : folder.Id.Value);
+        var request = new
+        {
+            Name = kind == "name" ? "../file.txt" : "after.txt",
+            Type = kind == "type" ? "unknown" : kind == "unexpected-owner" ? "Avatar" : "Personal",
+            UserId = kind == "owner" ? (Guid?)Guid.Empty : kind == "missing-owner" ? null : actorId,
+            FolderId = kind == "folder" ? Guid.Empty : kind == "folder-missing" ? Guid.NewGuid() : folder.Id.Value
+        };
 
         using var response = await SendAsync(
             kind == "missing" ? Guid.NewGuid() : kind == "id" ? Guid.Empty : file.Id.Value,
@@ -228,10 +234,10 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         ((int)response.StatusCode).ShouldBe(code);
         var stored = await ReadAsync(file.Id.Value);
         stored.Name.ShouldBe("before.txt");
-        stored.Type.ShouldBe("Personal");
+        stored.Type.ShouldBe(AppFileType.Personal);
         stored.UserId.ShouldBe(actorId);
         stored.FolderId.ShouldBe(original.Id.Value);
-        stored.Status.ShouldBe(file.Status.Name);
+        stored.Status.ShouldBe(file.Status.ToEnum());
         stored.VersionId.ShouldBe(file.VersionId?.Value);
         stored.OperationAttemptId.ShouldBe(file.OperationAttemptId?.Value);
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
@@ -243,25 +249,25 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     public async Task HandleAsync_Should_ClearOptionalFields_When_FieldsAreNullOrOmitted(bool omitted)
     {
         var actorId = Guid.NewGuid();
-        var file = CreateFile("Personal", actorId);
-        var folder = CreateFolder("Personal", actorId);
+        var file = CreateFile(AppFileType.Personal, actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         file.MoveTo(folder);
         await UploadFileAsync(file);
         await SaveAsync(file, folder);
         object body = omitted
             ? new { Name = "after.txt", Type = "Avatar" }
-            : new UpdateFileRequest("after.txt", "Avatar");
+            : new UpdateFileRequest("after.txt", AppFileType.Avatar);
 
         using var response = await SendAsync(file.Id.Value, body, actorId, AllUpdates);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var stored = await ReadAsync(file.Id.Value);
         stored.Name.ShouldBe("after.txt");
-        stored.Type.ShouldBe("Avatar");
+        stored.Type.ShouldBe(AppFileType.Avatar);
         stored.UserId.ShouldBeNull();
         stored.FolderId.ShouldBeNull();
         stored.StorageKey.ShouldBe($"avatar/{file.Id.Value}");
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
     }
 
     [Theory(DisplayName = "PUT file should preserve scope consistency when folder update runs concurrently")]
@@ -271,8 +277,8 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        var file = CreateFile("Personal", actorId);
-        var folder = CreateFolder("Personal", actorId);
+        var file = CreateFile(AppFileType.Personal, actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         await SaveAsync(file, folder);
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
@@ -281,14 +287,14 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/folders/{folder.Id.Value}");
         request.Content = JsonContent.Create(new UpdateFolderRequest(
             "After",
-            changeType ? "Avatar" : "Personal",
+            changeType ? AppFileType.Avatar : AppFileType.Personal,
             changeType ? null : Guid.NewGuid()));
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
         request.Headers.Add(TestAuthenticationHandler.PermissionsHeader, AllUpdates);
         var update = Fixture.Client.SendAsync(request, ct);
         var fileUpdate = SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", "Personal", actorId, folder.Id.Value),
+            new UpdateFileRequest("after.txt", AppFileType.Personal, actorId, folder.Id.Value),
             actorId,
             AllUpdates);
         bool waiting;
@@ -331,19 +337,19 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     public async Task HandleAsync_Should_RejectRelocation_When_OriginalUploadIsPending()
     {
         var actorId = Guid.NewGuid();
-        var file = CreateFile("Personal", actorId);
+        var file = CreateFile(AppFileType.Personal, actorId);
         await SaveAsync(file);
 
         using var response = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", "Avatar"),
+            new UpdateFileRequest("after.txt", AppFileType.Avatar),
             actorId,
             AllUpdates);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadAsync(file.Id.Value);
-        stored.Status.ShouldBe("PendingUpload");
-        stored.Type.ShouldBe("Personal");
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
+        stored.Type.ShouldBe(AppFileType.Personal);
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
     }
 
@@ -354,8 +360,8 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        var file = CreateFile("Personal", actorId);
-        var destination = CreateFolder("Avatar", null);
+        var file = CreateFile(AppFileType.Personal, actorId);
+        var destination = CreateFolder(AppFileType.Avatar, null);
         await UploadFileAsync(file);
         var oldKey = file.StorageKey;
         var oldVersion = file.VersionId!;
@@ -367,7 +373,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         await SaveAsync(file, destination);
         var pending = await ReadAsync(file.Id.Value);
         pending.Name.ShouldBe("relocated.txt");
-        pending.Type.ShouldBe("Avatar");
+        pending.Type.ShouldBe(AppFileType.Avatar);
         pending.UserId.ShouldBeNull();
         pending.FolderId.ShouldBe(destination.Id.Value);
         pending.OperationAttemptId.ShouldBe(attemptId.Value);
@@ -412,7 +418,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         }
         using (var blocked = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("blocked.txt", "Avatar"),
+            new UpdateFileRequest("blocked.txt", AppFileType.Avatar),
             actorId,
             AllUpdates))
         {
@@ -426,7 +432,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         }
 
         var stored = await ReadAsync(file.Id.Value);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.StorageKey.ShouldBe(destinationKey.Value);
         stored.VersionId.ShouldBe(copiedVersion);
         stored.Name.ShouldBe("relocated.txt");
@@ -460,20 +466,20 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         }
     }
 
-    private static File CreateFile(string type, Guid ownerId)
+    private static File CreateFile(AppFileType type, Guid ownerId)
     {
         return File.Create(
             FileName.Create("before.txt").Value,
-            FileType.FromName(type),
-            type == "Personal" ? UserId.Create(ownerId).Value : null)
+            type.ToDomain(),
+            type == AppFileType.Personal ? UserId.Create(ownerId).Value : null)
             .Value;
     }
 
-    private static Folder CreateFolder(string type, Guid? ownerId)
+    private static Folder CreateFolder(AppFileType type, Guid? ownerId)
     {
         return Folder.Create(
             FolderName.Create("Documents").Value,
-            FileType.FromName(type),
+            type.ToDomain(),
             UserId.Create(ownerId).Value)
             .Value;
     }
@@ -512,7 +518,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         var deadline = TimeProvider.System.GetUtcNow().AddSeconds(20);
         while (TimeProvider.System.GetUtcNow() < deadline)
         {
-            if ((await ReadAsync(id)).Status == "Deleting")
+            if ((await ReadAsync(id)).Status == AppFileStatus.Deleting)
             {
                 return;
             }

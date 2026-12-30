@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using PANiXiDA.Core.Application.Messaging.Mediator;
 using PANiXiDA.Core.ResultPattern;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Deferred.ConfirmMatch;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Recurring.Process;
 
@@ -43,9 +44,9 @@ public sealed class MatchmakingMediatorTests(FunctionalTestFixture fixture)
             outlier.Id.Value
         ];
         var rows = await ReadAsync(fixture.Services, ids, ct);
-        rows.Count(search => search.Status == "Matched").ShouldBe(4);
-        rows.Single(search => search.Id == outlier.Id.Value).Status.ShouldBe("Searching");
-        rows.Where(search => search.Status == "Matched").ShouldAllBe(search => search.GameId != null);
+        rows.Count(search => search.Status == MatchSearchStatus.Matched).ShouldBe(4);
+        rows.Single(search => search.Id == outlier.Id.Value).Status.ShouldBe(MatchSearchStatus.Searching);
+        rows.Where(search => search.Status == MatchSearchStatus.Matched).ShouldAllBe(search => search.GameId != null);
         rows.Single(search => search.Id == outlier.Id.Value).GameId.ShouldBeNull();
     }
 
@@ -91,7 +92,7 @@ public sealed class MatchmakingMediatorTests(FunctionalTestFixture fixture)
             await reached.WaitAsync(TimeSpan.FromSeconds(15), ct);
             var beforeCommit = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
             beforeCommit.Count.ShouldBe(2);
-            beforeCommit.ShouldAllBe(search => search.Status == "Searching");
+            beforeCommit.ShouldAllBe(search => search.Status == MatchSearchStatus.Searching);
             fixture.Services.GetRequiredService<MatchFoundProbe>().Events.ShouldNotContain(
                 found => found.FirstMatchSearchId == first.Id.Value || found.SecondMatchSearchId == first.Id.Value);
         }
@@ -108,7 +109,7 @@ public sealed class MatchmakingMediatorTests(FunctionalTestFixture fixture)
         found.SecondMatchSearchId.ShouldBe(second.Id.Value);
         var afterCommit = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
         afterCommit.Count.ShouldBe(2);
-        afterCommit.ShouldAllBe(search => search.Status == "Matched");
+        afterCommit.ShouldAllBe(search => search.Status == MatchSearchStatus.Matched);
     }
 
     [Theory(DisplayName = "Confirmation should preserve searches when pair became stale")]
@@ -131,8 +132,9 @@ public sealed class MatchmakingMediatorTests(FunctionalTestFixture fixture)
 
         result.IsSuccess.ShouldBeTrue();
         var rows = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
-        rows.Single(search => search.Id == first.Id.Value).Status.ShouldBe("Searching");
-        rows.Single(search => search.Id == second.Id.Value).Status.ShouldBe(cancelled ? "Cancelled" : "Searching");
+        rows.Single(search => search.Id == first.Id.Value).Status.ShouldBe(MatchSearchStatus.Searching);
+        rows.Single(search => search.Id == second.Id.Value).Status.ShouldBe(
+            cancelled ? MatchSearchStatus.Cancelled : MatchSearchStatus.Searching);
         fixture.Services.GetRequiredService<MatchFoundProbe>().Events.ShouldNotContain(
             found => found.FirstMatchSearchId == first.Id.Value || found.SecondMatchSearchId == first.Id.Value);
     }
@@ -156,9 +158,9 @@ public sealed class MatchmakingMediatorTests(FunctionalTestFixture fixture)
         results.Count(result => result.IsSuccess).ShouldBe(1);
         results.Single(result => result.IsFailure).Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
         var rows = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value, third.Id.Value], ct);
-        rows.Count(search => search.Status == "Matched").ShouldBe(2);
-        rows.Count(search => search.Status == "Searching").ShouldBe(1);
-        rows.Single(search => search.Id == found.SecondMatchSearchId).Status.ShouldBe("Matched");
+        rows.Count(search => search.Status == MatchSearchStatus.Matched).ShouldBe(2);
+        rows.Count(search => search.Status == MatchSearchStatus.Searching).ShouldBe(1);
+        rows.Single(search => search.Id == found.SecondMatchSearchId).Status.ShouldBe(MatchSearchStatus.Matched);
         var published = fixture.Services.GetRequiredService<MatchFoundProbe>().Events;
         published.Count(found => found.FirstMatchSearchId == first.Id.Value).ShouldBe(1);
     }

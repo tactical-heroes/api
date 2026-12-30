@@ -12,6 +12,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Create;
 using PANiXiDA.TacticalHeroes.Testing.Storage;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.Create;
 
 public sealed class CreateFileEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
@@ -50,10 +52,10 @@ public sealed class CreateFileEndpointTests(FunctionalTestFixture fixture) : Fun
             .SingleAsync(cancellationToken);
         stored.Id.ShouldBe(created.Id);
         stored.Name.ShouldBe("file.txt");
-        stored.Type.ShouldBe(type);
+        stored.Type.ToString().ShouldBe(type);
         stored.UserId.ShouldBe(ownerId);
         stored.FolderId.ShouldBe(folder?.Id.Value);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.ContentType.ShouldBe("text/plain");
         stored.Size.ShouldBe(4);
         stored.StorageKey.ShouldBe(type == "Personal"

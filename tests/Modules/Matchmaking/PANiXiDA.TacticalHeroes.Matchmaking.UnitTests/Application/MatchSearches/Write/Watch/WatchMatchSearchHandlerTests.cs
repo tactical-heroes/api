@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Write.Watch;
@@ -18,7 +19,7 @@ public sealed class WatchMatchSearchHandlerTests
         var userId = Guid.NewGuid();
         var player = new PlayerReadModel(Guid.NewGuid(), 1500);
         var ct = TestContext.Current.CancellationToken;
-        var current = new MatchSearchReadModel(Guid.NewGuid(), "Searching", null, null, null);
+        var current = new MatchSearchReadModel(Guid.NewGuid(), MatchSearchStatus.Searching, null, null, null);
         user.UserId.Returns(userId);
         players.GetByUserIdAsync(userId, ct).Returns(player);
         repository.GetStateByPlayerIdAsync(player.Id, ct).Returns(current);

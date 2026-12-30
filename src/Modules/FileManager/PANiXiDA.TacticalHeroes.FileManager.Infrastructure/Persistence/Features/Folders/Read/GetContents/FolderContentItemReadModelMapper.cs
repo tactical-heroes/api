@@ -1,5 +1,5 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
@@ -53,7 +53,7 @@ internal sealed class FolderContentItemReadModelMapper
                 Name: item.Name,
                 IsFolder: item.IsFolder,
                 Type: item.Type,
-                TypeDisplayName: FileType.FromName(name: item.Type).DisplayName,
+                TypeDisplayName: item.Type.ToDomain().DisplayName,
                 UserId: item.UserId,
                 ContentType: item.ContentType,
                 Size: item.Size));

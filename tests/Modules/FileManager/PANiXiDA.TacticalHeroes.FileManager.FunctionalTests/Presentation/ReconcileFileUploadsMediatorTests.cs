@@ -12,6 +12,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation;
@@ -56,7 +57,7 @@ public sealed class ReconcileFileUploadsMediatorTests(ManualReconciliationTestFi
         var stored = await readScope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>()
             .Set<FileReadDbModel>()
             .SingleAsync(item => item.Id == file.Id.Value, cancellationToken);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.Size.ShouldBe(4);
         stored.ContentType.ShouldBe("text/plain");
     }

@@ -6,6 +6,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Policies;
@@ -192,7 +195,7 @@ public sealed class FileAccessPolicyTests
         var currentUser = CreateCurrentUser(userId);
         currentUser.HasPermission(permission).Returns(true);
         var file = CreateFile(type, own ? userId : Guid.NewGuid());
-        var filter = new FilesFilter(Type: file.Type.Name, UserId: file.UserId?.Value);
+        var filter = new FilesFilter(Type: file.Type.ToEnum(), UserId: file.UserId?.Value);
         var policy = new FileAccessPolicy(currentUser);
 
         var aggregateAllowed = policy.CanRead(file);
@@ -222,19 +225,18 @@ public sealed class FileAccessPolicyTests
     }
 
     [Theory(DisplayName = "File access policy should apply owner restriction when type and owner vary")]
-    [InlineData("Personal", "own", false, true, false, true, "Personal", "own")]
-    [InlineData("Personal", "foreign", false, true, false, false, null, "none")]
-    [InlineData("Personal", "none", false, true, false, true, "Personal", "own")]
-    [InlineData("Personal", "foreign", true, false, false, true, "Personal", "foreign")]
-    [InlineData("Personal", "foreign", true, true, false, true, "Personal", "foreign")]
-    [InlineData("Personal", "none", true, true, false, true, "Personal", "none")]
-    [InlineData(" Personal ", "none", false, true, false, true, " Personal ", "own")]
-    [InlineData("Avatar", "none", false, false, true, true, "Avatar", "none")]
+    [InlineData(AppFileType.Personal, "own", false, true, false, true, AppFileType.Personal, "own")]
+    [InlineData(AppFileType.Personal, "foreign", false, true, false, false, null, "none")]
+    [InlineData(AppFileType.Personal, "none", false, true, false, true, AppFileType.Personal, "own")]
+    [InlineData(AppFileType.Personal, "foreign", true, false, false, true, AppFileType.Personal, "foreign")]
+    [InlineData(AppFileType.Personal, "foreign", true, true, false, true, AppFileType.Personal, "foreign")]
+    [InlineData(AppFileType.Personal, "none", true, true, false, true, AppFileType.Personal, "none")]
+    [InlineData(AppFileType.Avatar, "none", false, false, true, true, AppFileType.Avatar, "none")]
     [InlineData(null, "own", false, true, true, true, null, "own")]
     [InlineData(null, "own", false, true, false, false, null, "none")]
     [InlineData(null, "foreign", false, true, true, false, null, "none")]
-    [InlineData("Unknown", "none", true, true, true, false, null, "none")]
-    [InlineData("", "none", true, true, true, false, null, "none")]
+    [InlineData((AppFileType)99, "none", true, true, true, false, null, "none")]
+    [InlineData((AppFileType)0, "none", true, true, true, false, null, "none")]
     [InlineData(null, "none", false, false, true, false, null, "none")]
     [InlineData(null, "none", false, true, false, false, null, "none")]
     [InlineData(null, "none", false, true, true, true, null, "own")]
@@ -242,13 +244,13 @@ public sealed class FileAccessPolicyTests
     [InlineData(null, "none", true, true, true, true, null, "none")]
     [InlineData(null, "none", false, false, false, false, null, "none")]
     public void ApplyReadRestrictions_Should_ApplyOwnerRestriction_When_TypeAndOwnerVary(
-        string? type,
+        AppFileType? type,
         string owner,
         bool all,
         bool own,
         bool avatars,
         bool expected,
-        string? expectedType,
+        AppFileType? expectedType,
         string expectedOwner)
     {
         var userId = Guid.NewGuid();

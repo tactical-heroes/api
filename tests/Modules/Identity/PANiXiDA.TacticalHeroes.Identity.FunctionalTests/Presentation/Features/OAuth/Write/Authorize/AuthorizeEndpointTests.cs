@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Auth.Write.Login;
 
@@ -33,11 +34,11 @@ public sealed class AuthorizeEndpointTests(FunctionalTestFixture fixture)
     }
 
     [Theory(DisplayName = "GetAuthorize should reject session when user becomes unavailable")]
-    [InlineData("Blocked", true, false)]
-    [InlineData("Active", false, false)]
-    [InlineData("Active", true, true)]
+    [InlineData(UserStatus.Blocked, true, false)]
+    [InlineData(UserStatus.Active, false, false)]
+    [InlineData(UserStatus.Active, true, true)]
     public async Task GetAuthorize_Should_RejectSession_When_UserBecomesUnavailable(
-        string status,
+        UserStatus status,
         bool isConfirmed,
         bool isDeleted)
     {

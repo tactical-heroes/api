@@ -1,3 +1,5 @@
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Matchmaking.Infrastructure.Persistence.Features.MatchSearches.Read.DbModels;
 
 public sealed class MatchSearchReadDbModel : AuditableReadDbModel<Guid>
@@ -6,8 +8,8 @@ public sealed class MatchSearchReadDbModel : AuditableReadDbModel<Guid>
     public Guid BuildId { get; set; }
     public Guid? GameId { get; set; }
     public int Rating { get; set; }
-    public string Mode { get; set; } = string.Empty;
+    public MatchmakingMode Mode { get; set; }
     public DateTimeOffset QueuedAt { get; set; }
     public DateTimeOffset ExpiresAt { get; set; }
-    public string Status { get; set; } = string.Empty;
+    public MatchSearchStatus Status { get; set; }
 }

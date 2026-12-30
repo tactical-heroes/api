@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using PANiXiDA.Core.Application.Storage;
 
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
@@ -14,6 +13,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Rename;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.Rename;
@@ -54,11 +54,11 @@ public sealed class RenameFileEndpointTests(ManualReconciliationTestFixture fixt
         response.StatusCode.ShouldBe(allowed ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
         var stored = await ReadAsync(file.Id.Value);
         stored.Name.ShouldBe(allowed ? "Heroes" : "file.txt");
-        stored.Type.ShouldBe(type);
+        stored.Type.ToString().ShouldBe(type);
         stored.UserId.ShouldBe(file.UserId?.Value);
         stored.FolderId.ShouldBeNull();
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
-        stored.Status.ShouldBe(FileStatus.PendingUpload.Name);
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
         stored.ContentType.ShouldBeNull();
         stored.Size.ShouldBeNull();
         stored.DeletedAt.ShouldBeNull();
@@ -196,10 +196,10 @@ public sealed class RenameFileEndpointTests(ManualReconciliationTestFixture fixt
         var stored = await ReadAsync(file.Id.Value);
         stored.Name.ShouldBe("отчёт 2026.txt");
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
-        stored.Type.ShouldBe(type);
+        stored.Type.ToString().ShouldBe(type);
         stored.UserId.ShouldBe(file.UserId?.Value);
         stored.FolderId.ShouldBe(folder.Id.Value);
-        stored.Status.ShouldBe(FileStatus.Ready.Name);
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.ContentType.ShouldBe("text/plain");
         stored.Size.ShouldBe(bytes.Length);
         stored.DeletedAt.ShouldBeNull();
@@ -239,7 +239,7 @@ public sealed class RenameFileEndpointTests(ManualReconciliationTestFixture fixt
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadAsync(file.Id.Value);
         stored.Name.ShouldBe("file.txt");
-        stored.Status.ShouldBe(FileStatus.Deleting.Name);
+        stored.Status.ShouldBe(AppFileStatus.Deleting);
     }
 
     [Fact(DisplayName = "PATCH file name should preserve the name when name exceeds maximum length")]

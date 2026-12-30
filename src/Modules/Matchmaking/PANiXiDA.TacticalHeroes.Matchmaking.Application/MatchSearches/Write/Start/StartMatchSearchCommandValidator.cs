@@ -1,5 +1,4 @@
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Builds;
-using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Write.Start;
 
@@ -8,6 +7,6 @@ public sealed class StartMatchSearchCommandValidator : AbstractValidator<StartMa
     public StartMatchSearchCommandValidator()
     {
         RuleFor(command => command.BuildId).MustBeValidDomainValue(BuildId.Create);
-        RuleFor(command => command.Mode).MustBeValidDomainValue(MatchmakingMode.Create);
+        RuleFor(command => command.Mode).IsInEnum();
     }
 }

@@ -1,9 +1,9 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Services;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
@@ -22,7 +22,7 @@ public sealed class UpdateFolderHandler(
     {
         var id = FolderId.Create(command.Id);
         var name = FolderName.Create(command.Name);
-        var type = FileType.Create(command.AllowedFileType);
+        var type = command.AllowedFileType.ToDomainResult();
         var ownerId = UserId.Create(command.UserId);
         var parentId = FolderId.Create(command.ParentId);
         var validation = Result.Combine(id, name, type, ownerId, parentId);

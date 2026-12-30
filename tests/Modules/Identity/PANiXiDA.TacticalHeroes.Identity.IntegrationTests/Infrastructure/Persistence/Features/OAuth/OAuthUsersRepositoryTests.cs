@@ -8,8 +8,8 @@ using Microsoft.Extensions.Options;
 
 using OpenIddict.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.OAuth.Abstractions;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Claims;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.OAuth;
@@ -38,7 +38,7 @@ public sealed class OAuthUsersRepositoryTests(IntegrationTestFixture fixture)
             Id = Guid.CreateVersion7(),
             Email = "availability@example.test",
             UserName = "availability-user",
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             EmailConfirmed = true,
             Claims = [new ApplicationUserClaim { ClaimType = "custom", ClaimValue = "private" }]
         };
@@ -65,10 +65,10 @@ public sealed class OAuthUsersRepositoryTests(IntegrationTestFixture fixture)
     }
 
     [Theory(DisplayName = "CheckAvailabilityByUserIdAsync should return forbidden when user is unavailable")]
-    [InlineData("Blocked", true)]
-    [InlineData("Active", false)]
+    [InlineData(UserStatus.Blocked, true)]
+    [InlineData(UserStatus.Active, false)]
     public async Task CheckAvailabilityByUserIdAsync_Should_ReturnForbidden_When_UserIsUnavailable(
-        string status,
+        UserStatus status,
         bool isConfirmed)
     {
         var user = new ApplicationUser
@@ -128,7 +128,7 @@ public sealed class OAuthUsersRepositoryTests(IntegrationTestFixture fixture)
             Email = "hero@example.com",
             UserName = "hero",
             EmailConfirmed = true,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true,
             Claims =
             [
@@ -189,7 +189,7 @@ public sealed class OAuthUsersRepositoryTests(IntegrationTestFixture fixture)
             Email = "userinfo@example.com",
             UserName = "userinfo-hero",
             EmailConfirmed = true,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true
         };
 
@@ -222,7 +222,7 @@ public sealed class OAuthUsersRepositoryTests(IntegrationTestFixture fixture)
             Email = "blocked@example.com",
             UserName = "blocked-hero",
             EmailConfirmed = true,
-            Status = UserStatus.Blocked.Name,
+            Status = UserStatus.Blocked,
             LockoutEnabled = true
         };
 

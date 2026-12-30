@@ -3,7 +3,6 @@ using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Persistence;
 using PANiXiDA.Core.Application.Storage;
 using PANiXiDA.Core.Application.Storage.Models;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
@@ -11,7 +10,6 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.Create;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Services;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -19,6 +17,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.Create;
@@ -53,20 +54,20 @@ public sealed class CreateFileHandlerTests
     }
 
     [Theory(DisplayName = "Create file handler should upload the requested scope when creation is permitted")]
-    [InlineData("Personal", false, false)]
-    [InlineData("Personal", true, true)]
-    [InlineData("Avatar", false, false)]
-    [InlineData("Avatar", false, true)]
+    [InlineData(AppFileType.Personal, false, false)]
+    [InlineData(AppFileType.Personal, true, true)]
+    [InlineData(AppFileType.Avatar, false, false)]
+    [InlineData(AppFileType.Avatar, false, true)]
     public async Task HandleAsync_Should_UploadRequestedScope_When_CreationIsPermitted(
-        string type,
+        AppFileType type,
         bool foreignOwner,
         bool inFolder)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : _userId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : _userId : null;
         var folder = Folder.Create(
             FolderName.Create("Folder").Value,
-            FileType.FromName(type),
+            type.ToDomain(),
             UserId.Create(ownerId).Value)
             .Value;
         _folders.GetByIdAsync(folder.Id, cancellationToken).Returns(folder);
@@ -89,7 +90,8 @@ public sealed class CreateFileHandlerTests
         saved.ShouldNotBeNull();
         saved.Id.Value.ShouldBe(result.Value);
         saved.Name.Value.ShouldBe("File.txt");
-        saved.Type.ShouldBe(FileType.FromName(type));
+        saved.Type.Id.ShouldBe((int)type);
+        saved.Type.Name.ShouldBe(type.ToString());
         (saved.UserId?.Value).ShouldBe(ownerId);
         (saved.FolderId?.Value).ShouldBe(inFolder ? folder.Id.Value : null);
         saved.Status.ShouldBe(FileStatus.Ready);
@@ -119,12 +121,13 @@ public sealed class CreateFileHandlerTests
         ErrorType expected)
     {
         await using var content = new MemoryStream([1]);
-        var command = new CreateFileCommand("file.txt", "Personal", "text/plain", content.Length, content, _userId);
+        var command = new CreateFileCommand(
+            "file.txt", AppFileType.Personal, "text/plain", content.Length, content, _userId);
         command = scenario switch
         {
-            "unknown-type" => command with { Type = "Unknown" },
+            "unknown-type" => command with { Type = (AppFileType)99 },
             "missing-owner" => command with { UserId = null },
-            "avatar-owner" => command with { Type = "Avatar" },
+            "avatar-owner" => command with { Type = AppFileType.Avatar },
             "empty-owner" => command with { UserId = Guid.Empty },
             "foreign-own" => command with { UserId = Guid.NewGuid() },
             _ => command

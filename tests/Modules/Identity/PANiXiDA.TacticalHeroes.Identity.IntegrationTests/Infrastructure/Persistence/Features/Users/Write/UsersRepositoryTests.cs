@@ -16,6 +16,8 @@ using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Roles
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
 using PANiXiDA.TacticalHeroes.Identity.IntegrationTests.Users;
 
+using AppUserStatus = PANiXiDA.TacticalHeroes.Identity.Application.Enumerations.UserStatus;
+
 namespace PANiXiDA.TacticalHeroes.Identity.IntegrationTests.Infrastructure.Persistence.Features.Users.Write;
 
 public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
@@ -38,7 +40,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "hero",
             false,
             [new Claim("permission", "heroes.read")],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             ct);
         var baselineCommands = 0;
 
@@ -98,7 +100,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
     {
         var ct = TestContext.Current.CancellationToken;
         var id = await AddUserAsync(
-            "hero@example.com", "hero", wasConfirmed, [], UserStatus.Active.Name, ct);
+            "hero@example.com", "hero", wasConfirmed, [], AppUserStatus.Active, ct);
 
         await using (var scope = Fixture.CreateScope())
         {
@@ -165,7 +167,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             " hero ",
             isConfirmed: false,
             [new Claim("permission", "heroes.read")],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             cancellationToken);
 
         await using var scope = Fixture.CreateScope();
@@ -178,7 +180,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         user.Email.ShouldBe("hero@example.com");
         user.UserName.ShouldBe("hero");
         user.EmailConfirmed.ShouldBeFalse();
-        user.Status.ShouldBe(UserStatus.Active.Name);
+        user.Status.ShouldBe(AppUserStatus.Active);
         user.Claims.ShouldHaveSingleItem().ClaimValue.ShouldBe("heroes.read");
     }
 
@@ -191,7 +193,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "original-hero",
             isConfirmed: false,
             [],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             cancellationToken);
 
         await using (var scope = Fixture.CreateScope())
@@ -224,7 +226,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         user.Email.ShouldBe("updated@example.com");
         user.UserName.ShouldBe("updated-hero");
         user.EmailConfirmed.ShouldBeTrue();
-        user.Status.ShouldBe(UserStatus.Blocked.Name);
+        user.Status.ShouldBe(AppUserStatus.Blocked);
         user.Claims.ShouldHaveSingleItem().ClaimValue.ShouldBe("heroes.manage");
     }
 
@@ -237,7 +239,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "delete-hero",
             isConfirmed: true,
             [],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             cancellationToken);
 
         await using (var scope = Fixture.CreateScope())
@@ -276,7 +278,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "block-hero",
             isConfirmed: true,
             [],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             cancellationToken);
 
         await using (var scope = Fixture.CreateScope())
@@ -285,7 +287,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             (await repository.BlockAsync(userId, cancellationToken)).IsSuccess.ShouldBeTrue();
         }
 
-        (await ReadStatusAsync(userId, cancellationToken)).ShouldBe(UserStatus.Blocked.Name);
+        (await ReadStatusAsync(userId, cancellationToken)).ShouldBe(AppUserStatus.Blocked);
     }
 
     [Theory(DisplayName = "User blocking should invalidate sessions when block entry points vary")]
@@ -297,8 +299,8 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         bool generalUpdate, bool rollback)
     {
         var ct = TestContext.Current.CancellationToken;
-        var id = await AddUserAsync("hero@example.com", "hero", true, [], UserStatus.Active.Name, ct);
-        var otherId = await AddUserAsync("other@example.com", "other", true, [], UserStatus.Active.Name, ct);
+        var id = await AddUserAsync("hero@example.com", "hero", true, [], AppUserStatus.Active, ct);
+        var otherId = await AddUserAsync("other@example.com", "other", true, [], AppUserStatus.Active, ct);
         await using var scope = Fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityWriteDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersRepository>();
@@ -344,7 +346,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
 
         result.IsSuccess.ShouldBeTrue();
         var blocked = await dbContext.Users.AsNoTracking().SingleAsync(user => user.Id == id, ct);
-        blocked.Status.ShouldBe(UserStatus.Blocked.Name);
+        blocked.Status.ShouldBe(AppUserStatus.Blocked);
         blocked.SecurityStamp.ShouldNotBe(originalStamps[id]);
         if (rollback)
         {
@@ -357,7 +359,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         await using var verification = Fixture.CreateScope();
         var persisted = verification.ServiceProvider.GetRequiredService<IdentityWriteDbContext>();
         var users = await persisted.Users.AsNoTracking().ToDictionaryAsync(user => user.Id, ct);
-        users[id].Status.ShouldBe(rollback ? UserStatus.Active.Name : UserStatus.Blocked.Name);
+        users[id].Status.ShouldBe(rollback ? AppUserStatus.Active : AppUserStatus.Blocked);
         users[id].SecurityStamp.ShouldBe(rollback ? originalStamps[id] : blocked.SecurityStamp);
         users[otherId].SecurityStamp.ShouldBe(originalStamps[otherId]);
         var storedAuthorizations = await persisted.Set<OpenIddictEntityFrameworkCoreAuthorization<Guid>>()
@@ -379,8 +381,8 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
     public async Task UpdateAsync_Should_PreserveSessions_When_BlockOnlyUpdateFailsValidation()
     {
         var ct = TestContext.Current.CancellationToken;
-        var id = await AddUserAsync("hero@example.com", "hero", true, [], UserStatus.Active.Name, ct);
-        await AddUserAsync("occupied@example.com", "occupied", true, [], UserStatus.Active.Name, ct);
+        var id = await AddUserAsync("hero@example.com", "hero", true, [], AppUserStatus.Active, ct);
+        await AddUserAsync("occupied@example.com", "occupied", true, [], AppUserStatus.Active, ct);
         await using var scope = Fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityWriteDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersRepository>();
@@ -421,7 +423,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         await using var verification = Fixture.CreateScope();
         var persisted = verification.ServiceProvider.GetRequiredService<IdentityWriteDbContext>();
         var user = await persisted.Users.AsNoTracking().SingleAsync(user => user.Id == id, ct);
-        user.Status.ShouldBe(UserStatus.Active.Name);
+        user.Status.ShouldBe(AppUserStatus.Active);
         user.SecurityStamp.ShouldBe(before.SecurityStamp);
         var persistedAuthorization = await persisted.Set<OpenIddictEntityFrameworkCoreAuthorization<Guid>>()
             .AsNoTracking()
@@ -442,7 +444,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "unblock-hero",
             isConfirmed: true,
             [],
-            UserStatus.Blocked.Name,
+            AppUserStatus.Blocked,
             cancellationToken);
 
         await using (var scope = Fixture.CreateScope())
@@ -451,7 +453,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             (await repository.UnblockAsync(userId, cancellationToken)).IsSuccess.ShouldBeTrue();
         }
 
-        (await ReadStatusAsync(userId, cancellationToken)).ShouldBe(UserStatus.Active.Name);
+        (await ReadStatusAsync(userId, cancellationToken)).ShouldBe(AppUserStatus.Active);
     }
 
     [Theory(DisplayName = "User updates should synchronize roles when role assignments vary")]
@@ -631,9 +633,9 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
             "hero",
             true,
             [new("permission", "identity.users.read"), new("permission", "identity.roles.read")],
-            UserStatus.Active.Name,
+            AppUserStatus.Active,
             ct);
-        var otherId = await AddUserAsync("other@example.com", "other", true, [], UserStatus.Active.Name, ct);
+        var otherId = await AddUserAsync("other@example.com", "other", true, [], AppUserStatus.Active, ct);
         await using var scope = Fixture.CreateScope();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityWriteDbContext>();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersRepository>();
@@ -744,7 +746,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         string userName,
         bool isConfirmed,
         IReadOnlyCollection<Claim> claims,
-        string status,
+        AppUserStatus status,
         CancellationToken cancellationToken)
     {
         await using var scope = Fixture.CreateScope();
@@ -757,7 +759,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
                 roleIds: [],
                 claims: claims.Select(claim => (claim.Type, claim.Value)),
                 userName: userName,
-                status: UserStatus.Create(value: status).Value),
+                status: UserStatus.Create(value: status.ToString()).Value),
             Password,
             cancellationToken);
 
@@ -766,7 +768,7 @@ public sealed class UsersRepositoryTests(IntegrationTestFixture fixture)
         return result.Value;
     }
 
-    private async Task<string> ReadStatusAsync(
+    private async Task<AppUserStatus> ReadStatusAsync(
         Guid userId,
         CancellationToken cancellationToken)
     {

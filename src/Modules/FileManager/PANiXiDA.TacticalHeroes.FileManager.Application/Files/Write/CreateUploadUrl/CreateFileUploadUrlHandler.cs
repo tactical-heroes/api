@@ -3,9 +3,9 @@ using System.Collections.ObjectModel;
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.Core.Application.Storage.Models;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Models;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreateUploadUrl;
 
@@ -16,7 +16,7 @@ public sealed class CreateFileUploadUrlHandler(FileCreationService fileCreationS
         CreateFileUploadUrlCommand command,
         CancellationToken cancellationToken)
     {
-        var type = FileType.Create(command.Type);
+        var type = command.Type.ToDomainResult();
         if (type.IsFailure)
         {
             return Task.FromResult(Result.Failure<FileUploadUrl>(type.Errors));

@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.Mappers;
 using PANiXiDA.TacticalHeroes.Testing.Assertions;
@@ -49,7 +50,7 @@ public sealed class ApplicationUserMapperTests
             [roleId, roleId],
             [(" permission ", " heroes.read "), ("permission", "heroes.read")],
             userName: " restored-hero ",
-            status: " Blocked "));
+            status: UserStatus.Blocked));
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Email.Value.ShouldBe("hero@example.com");
@@ -62,12 +63,12 @@ public sealed class ApplicationUserMapperTests
     }
 
     [Theory(DisplayName = "User mapper should reject invalid profile values when profile is invalid")]
-    [InlineData("", "Active")]
-    [InlineData("hero", "")]
-    [InlineData("hero", "Unknown")]
+    [InlineData("", UserStatus.Active)]
+    [InlineData("hero", (UserStatus)0)]
+    [InlineData("hero", (UserStatus)99)]
     public void ToDomain_Should_ReturnValidationFailure_When_ProfileIsInvalid(
         string userName,
-        string status)
+        UserStatus status)
     {
         var dbModel = CreateDbModel(
             Guid.CreateVersion7(), "hero@example.com", false, [], [], userName, status);
@@ -85,7 +86,7 @@ public sealed class ApplicationUserMapperTests
         IEnumerable<Guid> roleIds,
         IEnumerable<(string Type, string Value)> claims,
         string userName = "hero",
-        string status = "Active")
+        UserStatus status = UserStatus.Active)
     {
         return new ApplicationUser
         {

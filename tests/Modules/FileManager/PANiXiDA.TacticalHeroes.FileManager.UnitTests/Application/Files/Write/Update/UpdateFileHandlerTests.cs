@@ -20,6 +20,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.Update;
@@ -64,7 +65,7 @@ public sealed class UpdateFileHandlerTests
                 NullLogger<FileRelocationService>.Instance));
 
         var pending = handler.HandleAsync(
-            new UpdateFileCommand(file.Id.Value, "after.txt", "Personal", actorId, folder.Id.Value),
+            new UpdateFileCommand(file.Id.Value, "after.txt", AppFileType.Personal, actorId, folder.Id.Value),
             TestContext.Current.CancellationToken);
         var folderWasRead = folders.ReceivedCalls().Any();
         var originalName = file.Name.Value;
@@ -107,7 +108,7 @@ public sealed class UpdateFileHandlerTests
                 NullLogger<FileRelocationService>.Instance));
 
         var result = await handler.HandleAsync(
-            new UpdateFileCommand(Guid.Empty, "../file.txt", "unknown", Guid.Empty, Guid.Empty),
+            new UpdateFileCommand(Guid.Empty, "../file.txt", (AppFileType)99, Guid.Empty, Guid.Empty),
             TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();
@@ -151,7 +152,7 @@ public sealed class UpdateFileHandlerTests
                 NullLogger<FileRelocationService>.Instance));
 
         var result = await handler.HandleAsync(
-            new UpdateFileCommand(file.Id.Value, "after.bin", "Personal", Guid.NewGuid()),
+            new UpdateFileCommand(file.Id.Value, "after.bin", AppFileType.Personal, Guid.NewGuid()),
             ct);
 
         result.IsFailure.ShouldBeTrue();

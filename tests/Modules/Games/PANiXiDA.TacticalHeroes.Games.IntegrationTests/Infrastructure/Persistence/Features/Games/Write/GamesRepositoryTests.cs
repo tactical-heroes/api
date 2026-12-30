@@ -14,6 +14,8 @@ using PANiXiDA.TacticalHeroes.Games.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Games.Infrastructure.Persistence.Features.Games.Read.DbModels;
 using PANiXiDA.TacticalHeroes.Games.IntegrationTests.Games;
 
+using static PANiXiDA.TacticalHeroes.Games.Application.Enumerations.GameStatusExtensions;
+
 namespace PANiXiDA.TacticalHeroes.Games.IntegrationTests.Infrastructure.Persistence.Features.Games.Write;
 
 public sealed class GamesRepositoryTests(IntegrationTestFixture fixture) : IntegrationTestBase(fixture)
@@ -96,7 +98,7 @@ public sealed class GamesRepositoryTests(IntegrationTestFixture fixture) : Integ
         restored.ShouldNotBeNull();
         restored.Participants.Count.ShouldBe(2);
         readModel.Participants.Count.ShouldBe(2);
-        readModel.Status.ShouldBe(restored.Status.Name);
+        readModel.Status.ShouldBe(restored.Status.ToEnum());
         readModel.StartedAt.ShouldBe(restored.StartedAt?.Value);
         readModel.FinishedAt.ShouldBe(restored.FinishedAt?.Value);
         readModel.BattleId.ShouldBe(restored.BattleId?.Value);

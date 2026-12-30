@@ -28,6 +28,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Write;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Scheduling.Options.FileUploadReconciliation;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.IntegrationTests.Infrastructure.Scheduling.Reconciliation;
@@ -49,7 +50,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             TestContext.Current.CancellationToken);
 
         var stored = await ReadFileAsync(file.Id);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.Size.ShouldBe(4);
         stored.ContentType.ShouldBe("text/plain");
         stored.StorageKey.ShouldBe(file.StorageKey.Value);
@@ -62,12 +63,12 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
         await using var scope = Fixture.CreateScope();
         var job = CreateHandler(scope.ServiceProvider);
         await job.HandleAsync(new ReconcileFileUploadsCommand(), TestContext.Current.CancellationToken);
-        (await ReadFileAsync(file.Id)).Status.ShouldBe("PendingUpload");
+        (await ReadFileAsync(file.Id)).Status.ShouldBe(AppFileStatus.PendingUpload);
 
         await UploadAsync(file);
         await job.HandleAsync(new ReconcileFileUploadsCommand(), TestContext.Current.CancellationToken);
 
-        (await ReadFileAsync(file.Id)).Status.ShouldBe("Ready");
+        (await ReadFileAsync(file.Id)).Status.ShouldBe(AppFileStatus.Ready);
     }
 
     [Theory(DisplayName = "Reconciliation should leave unrelated records unchanged when file is ineligible")]
@@ -102,9 +103,9 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
         await CreateHandler(scope.ServiceProvider, batchSize: 1)
             .HandleAsync(new ReconcileFileUploadsCommand(), TestContext.Current.CancellationToken);
 
-        (await ReadFileAsync(ordered[0].Id)).Status.ShouldBe("PendingUpload");
-        (await ReadFileAsync(ordered[1].Id)).Status.ShouldBe("Ready");
-        (await ReadFileAsync(ordered[2].Id)).Status.ShouldBe("Ready");
+        (await ReadFileAsync(ordered[0].Id)).Status.ShouldBe(AppFileStatus.PendingUpload);
+        (await ReadFileAsync(ordered[1].Id)).Status.ShouldBe(AppFileStatus.Ready);
+        (await ReadFileAsync(ordered[2].Id)).Status.ShouldBe(AppFileStatus.Ready);
     }
 
     [Fact(DisplayName = "Reconciliation should preserve pending state when storage is unavailable")]
@@ -140,7 +141,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             await Fixture.Storage.EnableVersioningAsync(TestContext.Current.CancellationToken);
         }
 
-        stored.Status.ShouldBe("PendingUpload");
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
     }
 
     [Fact(DisplayName = "Reconciliation should propagate cancellation when cancellation is requested")]
@@ -174,7 +175,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             TestContext.Current.CancellationToken);
 
         var stored = await ReadFileAsync(file.Id);
-        stored.Status.ShouldBe("PendingUpload");
+        stored.Status.ShouldBe(AppFileStatus.PendingUpload);
         stored.Size.ShouldBeNull();
         stored.ContentType.ShouldBeNull();
     }
@@ -208,11 +209,11 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
         var retried = await ReadFileAsync(changedFile.Id);
 
         exception.ShouldBeOfType<ConcurrencyException>();
-        pending.Status.ShouldBe("PendingUpload");
+        pending.Status.ShouldBe(AppFileStatus.PendingUpload);
         pending.Name.ShouldBe("renamed.txt");
         pending.Size.ShouldBeNull();
-        completed.Status.ShouldBe("Ready");
-        retried.Status.ShouldBe("Ready");
+        completed.Status.ShouldBe(AppFileStatus.Ready);
+        retried.Status.ShouldBe(AppFileStatus.Ready);
         retried.Name.ShouldBe("renamed.txt");
         retried.Size.ShouldBe(4);
     }
@@ -230,7 +231,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             TestContext.Current.CancellationToken);
 
         var stored = await ReadFileAsync(file.Id);
-        stored.Status.ShouldBe("Deleting");
+        stored.Status.ShouldBe(AppFileStatus.Deleting);
         stored.Size.ShouldBeNull();
         stored.DeletedAt.ShouldNotBeNull();
         var aggregate = await scope.ServiceProvider.GetRequiredService<IFilesRepository>()
@@ -278,7 +279,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             new ReconcileFileUploadsCommand(),
             TestContext.Current.CancellationToken);
 
-        (await ReadFileAsync(file.Id)).Status.ShouldBe("Ready");
+        (await ReadFileAsync(file.Id)).Status.ShouldBe(AppFileStatus.Ready);
         var metadata = await scope.ServiceProvider.GetRequiredService<IFileStorage>()
             .GetMetadataAsync(file.StorageKey.Value, TestContext.Current.CancellationToken);
         metadata.ShouldNotBeNull();
@@ -331,7 +332,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
                 TestContext.Current.CancellationToken);
 
             var deleting = await ReadFileAsync(file.Id);
-            deleting.Status.ShouldBe("Deleting");
+            deleting.Status.ShouldBe(AppFileStatus.Deleting);
             deleting.DeletedAt.ShouldBeNull();
         }
         finally
@@ -421,7 +422,7 @@ public sealed class ReconcileFileUploadsHandlerTests(IntegrationTestFixture fixt
             TestContext.Current.CancellationToken);
 
         exception.ShouldBeOfType<ConcurrencyException>();
-        pending.Status.ShouldBe("Deleting");
+        pending.Status.ShouldBe(AppFileStatus.Deleting);
         pending.DeletedAt.ShouldBeNull();
         metadata.ShouldBeNull();
         (await ReadFileAsync(file.Id)).DeletedAt.ShouldNotBeNull();

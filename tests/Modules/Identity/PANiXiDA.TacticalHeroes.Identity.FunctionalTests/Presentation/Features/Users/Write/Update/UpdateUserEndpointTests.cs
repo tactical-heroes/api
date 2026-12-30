@@ -14,6 +14,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
 using OpenIddict.Server;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Events;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Roles;
@@ -46,7 +47,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             UserName: "confirmed-hero",
             IsConfirmed: true,
             Claims: [],
-            Status: "Active",
+            Status: UserStatus.Active,
             RoleIds: []);
 
         await client.UpdateAsync(created.Id, request, ct);
@@ -85,7 +86,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             userId: user.Id,
             roles: [],
             accessToken: tokens.AccessToken,
-            status: "Active",
+            status: UserStatus.Active,
             isConfirmed: true,
             claims: [new("permission", "identity.users.update"), new("permission", "identity.roles.read")],
             ct: ct);
@@ -127,7 +128,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 "updated-hero",
                 false,
                 [new Claim("permission", "compendium.heroes.update")],
-                "Blocked",
+                UserStatus.Blocked,
                 RoleIds: []),
             cancellationToken);
         var user = await UserDatabaseTestHelper.FindAsync(
@@ -139,7 +140,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         user.Email.ShouldBe("updated@example.com");
         user.UserName.ShouldBe("updated-hero");
         user.EmailConfirmed.ShouldBeFalse();
-        user.Status.ShouldBe("Blocked");
+        user.Status.ShouldBe(UserStatus.Blocked);
         user.Claims.ShouldHaveSingleItem().ClaimValue.ShouldBe("compendium.heroes.update");
     }
 
@@ -163,7 +164,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 UserName: "edited",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: UserStatus.Active,
                 RoleIds: selected),
             JsonOptions)!
             .AsObject();
@@ -207,7 +208,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 UserName: "hero",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: UserStatus.Active,
                 RoleIds: roleIds),
             JsonOptions)!
             .AsObject();
@@ -250,7 +251,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                     UserName: "hero",
                     IsConfirmed: true,
                     Claims: [new Claim(type, "unknown")],
-                    Status: "Active",
+                    Status: UserStatus.Active,
                     RoleIds: []),
                 options: JsonOptions)
         };
@@ -269,20 +270,19 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         details.Claims.ShouldBeEmpty();
     }
 
-    [Theory(DisplayName = "PUT user should return domain validation errors when status is invalid")]
-    [InlineData("", "User status is required.")]
-    [InlineData("   ", "User status is required.")]
-    [InlineData("Deleted", "User status 'Deleted' is invalid.")]
-    public async Task PutUser_Should_ReturnValidationProblem_When_StatusIsInvalid(
-        string status,
-        string expectedMessage)
+    [Theory(DisplayName = "PUT user should return bad request when status is invalid")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Deleted")]
+    [InlineData("1")]
+    [InlineData(1)]
+    public async Task PutUser_Should_ReturnBadRequest_When_StatusIsInvalid(object status)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var client = new UserApiTestClient(Fixture);
         var user = await client.CreateAsync(request: null, cancellationToken: cancellationToken);
-        var payload = JsonSerializer.SerializeToNode(
-            UserApiTestClient.CreateDefaultRequest() with { Status = status }, JsonOptions)!
-            .AsObject();
+        var payload = JsonSerializer.SerializeToNode(UserApiTestClient.CreateDefaultRequest(), JsonOptions)!.AsObject();
+        payload["status"] = JsonSerializer.SerializeToNode(status);
         payload.Remove("password");
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{user.Id}")
         {
@@ -293,13 +293,6 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, responseBody);
-        using var problem = JsonDocument.Parse(responseBody);
-        var errors = problem.RootElement.GetProperty("errors")
-            .GetProperty("status")
-            .EnumerateArray()
-            .Select(error => error.GetString())
-            .ToArray();
-        errors.ShouldBe([expectedMessage]);
     }
 
     [Theory(DisplayName = "PUT user should return bad request when status is missing or null")]
@@ -370,7 +363,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             userId: user.Id,
             roles: changeClaims || removePermission ? [] : [roleId],
             accessToken: self ? tokens.AccessToken : unrelatedTokens.AccessToken,
-            status: "Active",
+            status: UserStatus.Active,
             isConfirmed: true,
             claims: changeClaims && !removePermission
                 ? [new("permission", "identity.users.update"), new("permission", "identity.roles.read")]
@@ -469,7 +462,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             userId: user.Id,
             roles: change == "roles" ? [roleId] : [],
             accessToken: self ? tokens.AccessToken : unrelatedTokens.AccessToken,
-            status: "Active",
+            status: UserStatus.Active,
             isConfirmed: false,
             claims: change == "claims"
                 ? [new("permission", "identity.users.update"), new("permission", "identity.roles.read")]
@@ -603,7 +596,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{user.Id}")
         {
             Content = JsonContent.Create(new UpdateUserRequest(
-                Email, "renamed-session", true, [new("permission", "identity.users.update")], "Active", []))
+                Email, "renamed-session", true, [new("permission", "identity.users.update")], UserStatus.Active, []))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", self ? tokens.AccessToken : null);
 
@@ -664,7 +657,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                     new("permission", "identity.roles.read"),
                     new("permission", "identity.users.update")
                 ],
-                Status: "Active",
+                Status: UserStatus.Active,
                 RoleIds: invalid ? [Guid.CreateVersion7()] : [roleId]))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
@@ -711,7 +704,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             userId: user.Id,
             roles: [roleId],
             accessToken: tokens.AccessToken,
-            status: "Active",
+            status: UserStatus.Active,
             isConfirmed: true,
             claims: null,
             ct: ct);
@@ -725,11 +718,11 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
     }
 
     [Theory(DisplayName = "PUT user should revoke current session when user becomes unavailable")]
-    [InlineData("Blocked", true, false)]
-    [InlineData("Blocked", true, true)]
-    [InlineData("Active", false, true)]
+    [InlineData(UserStatus.Blocked, true, false)]
+    [InlineData(UserStatus.Blocked, true, true)]
+    [InlineData(UserStatus.Active, false, true)]
     public async Task PutUser_Should_RevokeCurrentSession_When_UserBecomesUnavailable(
-        string status, bool isConfirmed, bool changeRoles)
+        UserStatus status, bool isConfirmed, bool changeRoles)
     {
         var ct = TestContext.Current.CancellationToken;
         var (user, roleId) = await CreateUserAsync(assigned: false, claims: null, ct: ct);
@@ -753,7 +746,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         response.Headers.Contains("X-Session-Refresh-Required").ShouldBeFalse();
         var unavailable = await UserDatabaseTestHelper.FindAsync(Fixture, user.Id, ct);
         unavailable!.SecurityStamp.ShouldNotBe(before!.SecurityStamp);
-        if (status == "Blocked")
+        if (status == UserStatus.Blocked)
         {
             await new UserApiTestClient(Fixture).UnblockAsync(user.Id, ct);
             var active = await UserDatabaseTestHelper.FindAsync(Fixture, user.Id, ct);
@@ -777,7 +770,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         refresh.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         using var otherRefresh = await RefreshAsync(other, otherTokens.RefreshToken, ct);
         otherRefresh.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        if (status == "Blocked")
+        if (status == UserStatus.Blocked)
         {
             var newTokens = await OAuthAuthorizationRequestTestHelper.IssueUserTokensAsync(
                 current, Email, Password, ct);
@@ -829,7 +822,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 userId: user.Id,
                 roles: changeClaims || removeConfirmation ? [] : [roleId],
                 accessToken: tokens.AccessToken,
-                status: "Active",
+                status: UserStatus.Active,
                 isConfirmed: !removeConfirmation,
                 claims: changeClaims
                     ? [new("permission", "identity.users.update"), new("permission", "identity.roles.read")]
@@ -871,7 +864,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 userId: user.Id,
                 roles: changeClaims || removeConfirmation ? [] : [roleId],
                 accessToken: tokens.AccessToken,
-                status: "Active",
+                status: UserStatus.Active,
                 isConfirmed: !removeConfirmation,
                 claims: changeClaims
                     ? [new("permission", "identity.users.update"), new("permission", "identity.roles.read")]
@@ -927,7 +920,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 userId: user.Id,
                 roles: removeConfirmation ? [roleId] : [],
                 accessToken: tokens.AccessToken,
-                status: "Active",
+                status: UserStatus.Active,
                 isConfirmed: !removeConfirmation,
                 claims: null,
                 ct: ct);
@@ -1011,7 +1004,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{userId}")
         {
             Content = JsonContent.Create(new UpdateUserRequest(
-                email, "role-session", true, [new("permission", "identity.users.update")], "Active", []))
+                email, "role-session", true, [new("permission", "identity.users.update")], UserStatus.Active, []))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
@@ -1041,7 +1034,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         Guid userId,
         IReadOnlyCollection<Guid> roles,
         string? accessToken,
-        string status,
+        UserStatus status,
         bool isConfirmed,
         IReadOnlyCollection<Claim>? claims,
         CancellationToken ct)

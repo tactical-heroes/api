@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Recurring.Process;
 
 using Wolverine.Runtime;
@@ -37,6 +38,6 @@ public sealed class MatchmakingScheduleTests(BackgroundMatchmakingTestFixture fi
 
         found.SecondMatchSearchId.ShouldBe(second.Id.Value);
         var rows = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
-        rows.ShouldAllBe(search => search.Status == "Matched");
+        rows.ShouldAllBe(search => search.Status == MatchSearchStatus.Matched);
     }
 }

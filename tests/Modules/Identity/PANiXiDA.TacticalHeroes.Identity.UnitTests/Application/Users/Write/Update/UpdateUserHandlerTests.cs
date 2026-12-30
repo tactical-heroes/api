@@ -8,6 +8,8 @@ using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
 
+using AppUserStatus = PANiXiDA.TacticalHeroes.Identity.Application.Enumerations.UserStatus;
+
 namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Write.Update;
 
 public sealed class UpdateUserHandlerTests
@@ -45,7 +47,7 @@ public sealed class UpdateUserHandlerTests
                 "hero",
                 true,
                 claims,
-                "Blocked",
+                AppUserStatus.Blocked,
                 RoleIds: []),
             cancellationToken);
 
@@ -67,14 +69,14 @@ public sealed class UpdateUserHandlerTests
 
     [Theory(
         DisplayName = "Update user handler should reject invalid values without persistence when command is invalid")]
-    [InlineData("invalid-email", "hero", "Active", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "", "Active", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "hero", "Unknown", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "hero", "Active", "", "")]
+    [InlineData("invalid-email", "hero", AppUserStatus.Active, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "", AppUserStatus.Active, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "hero", (AppUserStatus)99, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "hero", AppUserStatus.Active, "", "")]
     public async Task HandleAsync_Should_ReturnValidationFailuresWithoutPersisting_When_CommandIsInvalid(
         string email,
         string userName,
-        string status,
+        AppUserStatus status,
         string claimType,
         string claimValue)
     {
@@ -125,7 +127,7 @@ public sealed class UpdateUserHandlerTests
                 UserName: "hero",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: AppUserStatus.Active,
                 RoleIds: [roleId]),
             cancellationToken);
 
@@ -150,7 +152,7 @@ public sealed class UpdateUserHandlerTests
                 UserName: "hero",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: AppUserStatus.Active,
                 RoleIds: [Guid.Empty]),
             cancellationToken);
 
@@ -179,7 +181,7 @@ public sealed class UpdateUserHandlerTests
         var handler = new UpdateUserHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
-            new UpdateUserCommand(userId, "hero@example.com", "hero", true, [], "Active", []),
+            new UpdateUserCommand(userId, "hero@example.com", "hero", true, [], AppUserStatus.Active, []),
             cancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
@@ -200,7 +202,7 @@ public sealed class UpdateUserHandlerTests
         var cancellationToken = TestContext.Current.CancellationToken;
 
         var result = await handler.HandleAsync(
-            new UpdateUserCommand(userId, "hero@example.com", "hero", true, [], "Active", []),
+            new UpdateUserCommand(userId, "hero@example.com", "hero", true, [], AppUserStatus.Active, []),
             cancellationToken);
 
         result.ShouldHaveSingleError(ErrorType.NotFound, "User was not found.");

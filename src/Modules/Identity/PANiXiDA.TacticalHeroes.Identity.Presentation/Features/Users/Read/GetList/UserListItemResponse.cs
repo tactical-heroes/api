@@ -1,3 +1,5 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Read.GetList;
 
 public sealed record UserListItemResponse(
@@ -5,5 +7,5 @@ public sealed record UserListItemResponse(
     string Email,
     string UserName,
     bool IsConfirmed,
-    string Status,
+    UserStatus Status,
     string StatusDisplayName);

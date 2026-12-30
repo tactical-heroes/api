@@ -9,6 +9,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetContents;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Read.GetContents;
@@ -84,7 +85,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         page.Items.Select(item => item.IsFolder).ShouldBe([true, true, false]);
         page.Items.Select(item => item.TypeDisplayName).ShouldBe(["Личный", "Личный", "Личный"]);
         var fileEntry = page.Items[2];
-        fileEntry.Type.ShouldBe("Personal");
+        fileEntry.Type.ShouldBe(AppFileType.Personal);
         fileEntry.ContentType.ShouldBe("text/plain");
         fileEntry.Size.ShouldBe(3);
         nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);

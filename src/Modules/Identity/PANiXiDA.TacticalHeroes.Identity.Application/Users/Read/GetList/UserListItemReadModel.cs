@@ -1,3 +1,5 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetList;
 
 public sealed record UserListItemReadModel(
@@ -5,5 +7,5 @@ public sealed record UserListItemReadModel(
     string Email,
     string UserName,
     bool IsConfirmed,
-    string Status,
+    UserStatus Status,
     string StatusDisplayName) : IReadModel;

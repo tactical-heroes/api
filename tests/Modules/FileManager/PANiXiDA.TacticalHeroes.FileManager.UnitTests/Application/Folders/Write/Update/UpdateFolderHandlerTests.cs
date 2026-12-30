@@ -1,5 +1,4 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
-
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
@@ -10,6 +9,10 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
+
+using static PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileTypeExtensions;
+
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Write.Update;
 
@@ -30,14 +33,14 @@ public sealed class UpdateFolderHandlerTests
     }
 
     [Theory(DisplayName = "Update folder handler should replace metadata when scope transition is permitted")]
-    [InlineData("Personal")]
-    [InlineData("Avatar")]
-    public async Task HandleAsync_Should_ReplaceMetadata_When_ScopeTransitionIsPermitted(string type)
+    [InlineData(AppFileType.Personal)]
+    [InlineData(AppFileType.Avatar)]
+    public async Task HandleAsync_Should_ReplaceMetadata_When_ScopeTransitionIsPermitted(AppFileType type)
     {
         var folder = CreateFolder(_userId);
-        var ownerId = type == "Personal" ? Guid.NewGuid() : (Guid?)null;
+        var ownerId = type == AppFileType.Personal ? Guid.NewGuid() : (Guid?)null;
         var parent = Folder.Create(
-            FolderName.Create("Parent").Value, FileType.FromName(type), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Parent").Value, type.ToDomain(), UserId.Create(ownerId).Value).Value;
         _folders.GetByIdAsync(folder.Id, Arg.Any<CancellationToken>()).Returns(folder);
         _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
 
@@ -47,7 +50,7 @@ public sealed class UpdateFolderHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         folder.Name.Value.ShouldBe("After");
-        folder.AllowedFileType.ShouldBe(FileType.FromName(type));
+        folder.AllowedFileType.ShouldBe(type.ToDomain());
         (folder.UserId?.Value).ShouldBe(ownerId);
         folder.ParentId.ShouldBe(parent.Id);
         _folders.Received(1).Update(Arg.Any<Folder>());
@@ -63,7 +66,7 @@ public sealed class UpdateFolderHandlerTests
         _read.HasContentsAsync(folder.Id.Value, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await CreateHandler().HandleAsync(
-            new UpdateFolderCommand(folder.Id.Value, "After", "Personal", _userId),
+            new UpdateFolderCommand(folder.Id.Value, "After", AppFileType.Personal, _userId),
             TestContext.Current.CancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
@@ -79,7 +82,8 @@ public sealed class UpdateFolderHandlerTests
         _read.HasContentsAsync(folder.Id.Value, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await CreateHandler().HandleAsync(
-            new UpdateFolderCommand(folder.Id.Value, "After", "Avatar"), TestContext.Current.CancellationToken);
+            new UpdateFolderCommand(folder.Id.Value, "After", AppFileType.Avatar),
+            TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleError(
             ErrorType.Conflict, "Folder type and owner can only be changed when the folder is empty.");
@@ -98,7 +102,7 @@ public sealed class UpdateFolderHandlerTests
         _user.HasPermission("file-manager.personal-files.update.own").Returns(true);
 
         var result = await CreateHandler().HandleAsync(
-            new UpdateFolderCommand(folder.Id.Value, "After", "Personal", Guid.NewGuid()),
+            new UpdateFolderCommand(folder.Id.Value, "After", AppFileType.Personal, Guid.NewGuid()),
             TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleError(
@@ -117,7 +121,7 @@ public sealed class UpdateFolderHandlerTests
         _read.HasAncestorAsync(parent.Id.Value, folder.Id.Value, Arg.Any<CancellationToken>()).Returns(true);
 
         var result = await CreateHandler().HandleAsync(
-            new UpdateFolderCommand(folder.Id.Value, "After", "Personal", _userId, parent.Id.Value),
+            new UpdateFolderCommand(folder.Id.Value, "After", AppFileType.Personal, _userId, parent.Id.Value),
             TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleError(
@@ -144,7 +148,8 @@ public sealed class UpdateFolderHandlerTests
         }
 
         var result = await CreateHandler().HandleAsync(
-            new UpdateFolderCommand(folder.Id.Value, kind == "invalid" ? "../folder" : "After", "Personal", _userId),
+            new UpdateFolderCommand(
+                folder.Id.Value, kind == "invalid" ? "../folder" : "After", AppFileType.Personal, _userId),
             TestContext.Current.CancellationToken);
 
         result.IsFailure.ShouldBeTrue();

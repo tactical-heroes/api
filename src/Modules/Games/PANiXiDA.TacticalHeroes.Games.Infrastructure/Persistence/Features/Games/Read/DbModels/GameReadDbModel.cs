@@ -1,9 +1,11 @@
+using PANiXiDA.TacticalHeroes.Games.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Games.Infrastructure.Persistence.Features.Games.Read.DbModels;
 
 public sealed class GameReadDbModel : AuditableReadDbModel<Guid>
 {
-    public string Mode { get; set; } = string.Empty;
-    public string Status { get; set; } = string.Empty;
+    public GameMode Mode { get; set; }
+    public GameStatus Status { get; set; }
     public Guid? BattleId { get; set; }
     public DateTimeOffset? StartedAt { get; set; }
     public DateTimeOffset? FinishedAt { get; set; }

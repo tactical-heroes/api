@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Events;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
@@ -62,7 +63,7 @@ public sealed class ConfirmEmailEndpointTests(FunctionalTestFixture fixture)
             oldToken = await manager.GenerateEmailConfirmationTokenAsync(user);
         }
         await api.UpdateAsync(
-            created.Id, new UpdateUserRequest("changed@example.test", "hero", false, [], "Active", []), ct);
+            created.Id, new UpdateUserRequest("changed@example.test", "hero", false, [], UserStatus.Active, []), ct);
 
         using var response = await Client.PostAsJsonAsync(
             "/api/v1/auth/confirm-email", new ConfirmEmailRequest(created.Id, oldToken), JsonOptions, ct);

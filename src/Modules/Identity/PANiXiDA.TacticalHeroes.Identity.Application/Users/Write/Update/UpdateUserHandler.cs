@@ -1,11 +1,11 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.TacticalHeroes.Common.Authentication.Permissions;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Roles;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Entities.UserClaims;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Entities.UserClaims.ValueObjects;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Application.Users.Write.Update;
@@ -22,7 +22,7 @@ public sealed class UpdateUserHandler(IUsersRepository usersRepository, ICurrent
         var idResult = UserId.Create(value: command.Id);
         var emailResult = Email.Create(value: command.Email);
         var userNameResult = UserName.Create(value: command.UserName);
-        var statusResult = UserStatus.Create(value: command.Status);
+        var statusResult = command.Status.ToDomainResult();
         var roleIdsResult = RoleId.Create(command.RoleIds);
         var validationResult = Result.Combine(idResult, emailResult, userNameResult, statusResult, roleIdsResult);
 

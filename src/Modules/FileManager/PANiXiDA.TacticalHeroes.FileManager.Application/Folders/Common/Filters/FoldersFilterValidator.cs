@@ -1,4 +1,3 @@
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
@@ -9,7 +8,7 @@ public sealed class FoldersFilterValidator : AbstractValidator<FoldersFilter>
     public FoldersFilterValidator()
     {
         RuleFor(filter => filter.AllowedFileType)
-            .MustBeValidDomainValue(FileType.CreateOptional);
+            .IsInEnum();
 
         RuleFor(filter => filter.UserId)
             .MustBeValidDomainValue(value => UserId.Create(value.GetValueOrDefault()))
