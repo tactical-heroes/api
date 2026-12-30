@@ -31,10 +31,8 @@ public sealed class StartMatchSearchHandler(
         }
 
         var buildId = BuildId.Create(command.BuildId);
-        var modeValidation = Enum.IsDefined(command.Mode)
-            ? Result.Success()
-            : Result.Failure(Error.Validation("Unknown MatchmakingMode."));
-        var validation = Result.Combine(buildId, modeValidation);
+        var mode = command.Mode.ToDomainResult();
+        var validation = Result.Combine(buildId, mode);
         if (validation.IsFailure)
         {
             return Result.Failure(validation.Errors);
@@ -69,7 +67,7 @@ public sealed class StartMatchSearchHandler(
             playerId: playerId.Value,
             buildId: buildId.Value,
             rating: Rating.Create(player.Rating),
-            mode: command.Mode.ToDomain(),
+            mode: mode.Value,
             queuedAt: now);
         if (created.IsFailure)
         {

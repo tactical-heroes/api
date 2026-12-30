@@ -62,6 +62,9 @@ public sealed class StartMatchSearchHandlerTests
             new StartMatchSearchCommand(Guid.Empty, (AppMatchmakingMode)99), TestContext.Current.CancellationToken);
 
         result.Errors.Count.ShouldBe(2);
+        result.Errors.ShouldAllBe(error => error.Type == ErrorType.Validation);
+        result.Errors.ShouldContain(error =>
+            Equals(error.Metadata.GetValueOrDefault(Error.FieldMetadataKey), nameof(MatchmakingMode)));
         await context.Players.DidNotReceiveWithAnyArgs()
             .GetByUserIdAsync(default, TestContext.Current.CancellationToken);
         context.Repository.DidNotReceiveWithAnyArgs().Add(null!);
