@@ -2,10 +2,10 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.OAuth.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.OAuth.Read.ExchangeToken.GetUserTokenPrincipal;
 using PANiXiDA.TacticalHeroes.Identity.Application.OAuth.Read.GetUserInfo;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Claims;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
@@ -100,11 +100,7 @@ public sealed class OAuthUsersRepository(IdentityReadDbContext dbContext, IOptio
 
     private static Result EnsureAvailable(UserReadDbModel applicationUser)
     {
-        if (
-            string.Equals(
-                applicationUser.Status,
-                UserStatus.Blocked.Name,
-                StringComparison.Ordinal))
+        if (applicationUser.Status == UserStatus.Blocked)
         {
             return Result.Failure(error: Error.Forbidden(message: "User is blocked."));
         }

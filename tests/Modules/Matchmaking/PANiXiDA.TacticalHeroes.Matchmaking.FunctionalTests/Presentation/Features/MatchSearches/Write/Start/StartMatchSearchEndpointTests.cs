@@ -19,6 +19,8 @@ using PANiXiDA.TacticalHeroes.Players.Domain.Players.Abstractions;
 using PANiXiDA.TacticalHeroes.Players.Domain.Users;
 using PANiXiDA.TacticalHeroes.Players.Infrastructure.Persistence.Core;
 
+using AppMatchmakingMode = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchmakingMode;
+using AppMatchSearchStatus = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatus;
 using Build = PANiXiDA.TacticalHeroes.Builds.Domain.Builds.Build;
 using BuildPlayerId = PANiXiDA.TacticalHeroes.Builds.Domain.Players.PlayerId;
 using Player = PANiXiDA.TacticalHeroes.Players.Domain.Players.Player;
@@ -30,8 +32,6 @@ namespace PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Featu
 public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 {
     private const string Path = "/api/v1/match-searches";
-
-    private static readonly string[] s_modes = ["RankedDuel", "CasualDuel"];
 
     [Theory(DisplayName = "Endpoint should create search using server data when request is valid")]
     [InlineData("RankedDuel")]
@@ -56,13 +56,13 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
         var row = await scope.ServiceProvider.GetRequiredService<MatchmakingReadDbContext>()
             .Set<MatchSearchReadDbModel>()
             .SingleAsync(x => x.PlayerId == player.Id.Value, ct);
-        row.Status.ShouldBe("Searching");
+        row.Status.ShouldBe(AppMatchSearchStatus.Searching);
         row.QueuedAt.ShouldBeGreaterThanOrEqualTo(before);
         row.ExpiresAt.ShouldBe(row.QueuedAt.AddMinutes(5));
         row.PlayerId.ShouldBe(player.Id.Value);
         row.BuildId.ShouldBe(buildId);
         row.Rating.ShouldBe(1742);
-        row.Mode.ShouldBe(mode);
+        row.Mode.ToString().ShouldBe(mode);
         row.GameId.ShouldBeNull();
     }
 
@@ -71,7 +71,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
     {
         using var response = await PostAsync(
             null,
-            new StartMatchSearchRequest(Guid.CreateVersion7(), "RankedDuel"),
+            new StartMatchSearchRequest(Guid.CreateVersion7(), AppMatchmakingMode.RankedDuel),
             TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -110,7 +110,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         using var response = await PostAsync(
             player.UserId.Value,
-            new StartMatchSearchRequest(build.Id.Value, "CasualDuel"),
+            new StartMatchSearchRequest(build.Id.Value, AppMatchmakingMode.CasualDuel),
             ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync(ct));
@@ -132,7 +132,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         using var response = await PostAsync(
             player.UserId.Value,
-            new StartMatchSearchRequest(build.Id.Value, "RankedDuel"),
+            new StartMatchSearchRequest(build.Id.Value, AppMatchmakingMode.RankedDuel),
             ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -150,7 +150,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await fixture.ResetDatabaseAsync(ct);
         var player = await SeedPlayerAsync(ct);
         var buildId = (await SeedBuildAsync(player.Id.Value, deleted: false, ct)).Id.Value;
-        var requests = s_modes.Select(mode =>
+        var requests = Enum.GetValues<AppMatchmakingMode>().Select(mode =>
             PostAsync(player.UserId.Value, new StartMatchSearchRequest(buildId, mode), ct));
 
         var responses = await Task.WhenAll(requests);
@@ -176,7 +176,9 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await fixture.ResetDatabaseAsync(ct);
 
         using var response = await PostAsync(
-            Guid.CreateVersion7(), new StartMatchSearchRequest(Guid.CreateVersion7(), "RankedDuel"), ct);
+            Guid.CreateVersion7(),
+            new StartMatchSearchRequest(Guid.CreateVersion7(), AppMatchmakingMode.RankedDuel),
+            ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         await AssertSearchCountAsync(0, ct);
@@ -199,7 +201,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
                 ct)).Id.Value;
 
         using var response = await PostAsync(
-            player.UserId.Value, new StartMatchSearchRequest(buildId, "RankedDuel"), ct);
+            player.UserId.Value, new StartMatchSearchRequest(buildId, AppMatchmakingMode.RankedDuel), ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         await AssertSearchCountAsync(0, ct);

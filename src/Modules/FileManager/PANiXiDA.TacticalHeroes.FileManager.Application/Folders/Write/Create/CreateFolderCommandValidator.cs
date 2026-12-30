@@ -13,7 +13,7 @@ public sealed class CreateFolderCommandValidator : AbstractValidator<CreateFolde
             .MustBeValidDomainValue(FolderName.Create);
 
         RuleFor(command => command.AllowedFileType)
-            .MustBeValidDomainValue(FileType.Create);
+            .MustBeValidDomainValue(value => FileType.Create(value.ToString()));
 
         RuleFor(command => command.UserId)
             .MustBeValidDomainValue(UserId.Create);

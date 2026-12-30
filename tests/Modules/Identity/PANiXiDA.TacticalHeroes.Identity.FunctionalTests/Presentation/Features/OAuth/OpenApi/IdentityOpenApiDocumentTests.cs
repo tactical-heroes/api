@@ -4,6 +4,8 @@ using Microsoft.Extensions.Hosting;
 
 using OpenIddict.Abstractions;
 
+using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth.OpenApi;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
@@ -58,7 +60,8 @@ public sealed class IdentityOpenApiDocumentTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, responseBody);
         using var document = JsonDocument.Parse(responseBody);
-        var schema = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        var schema = schemas.GetProperty(schemaName);
         var requiredProperties = schema.GetProperty("required").EnumerateArray()
             .Select(property => property.GetString()!)
             .ToArray();
@@ -144,7 +147,8 @@ public sealed class IdentityOpenApiDocumentTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK, responseBody);
         using var document = JsonDocument.Parse(responseBody);
-        var schema = document.RootElement.GetProperty("components").GetProperty("schemas").GetProperty(schemaName);
+        var schemas = document.RootElement.GetProperty("components").GetProperty("schemas");
+        var schema = schemas.GetProperty(schemaName);
         var requiredProperties = schema.GetProperty("required")
             .EnumerateArray()
             .Select(property => property.GetString()!)
@@ -154,8 +158,10 @@ public sealed class IdentityOpenApiDocumentTests(FunctionalTestFixture fixture)
             : ["email", "userName", "isConfirmed", "claims", "status", "roleIds"];
         requiredProperties.ShouldBe(expectedProperties, ignoreOrder: true);
         var status = schema.GetProperty("properties").GetProperty("status");
-        status.GetProperty("type").GetString().ShouldBe("string");
-        status.TryGetProperty("maxLength", out _).ShouldBeFalse();
+        status.GetProperty("$ref").GetString().ShouldBe("#/components/schemas/UserStatus");
+        schemas.GetProperty(nameof(UserStatus)).GetProperty("enum").EnumerateArray()
+            .Select(item => item.GetString())
+            .ShouldBe(UserStatus.GetAll().Select(value => value.Name), ignoreOrder: true);
     }
 
     [Fact(DisplayName = "GET Identity OpenAPI document should declare registration not found when requested")]

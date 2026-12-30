@@ -6,8 +6,8 @@ using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Events;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Roles.Write.DbModels;
@@ -53,7 +53,7 @@ public sealed class UserCredentialsServiceTests(IntegrationTestFixture fixture)
             .ShouldBeOfType<User>();
         trackedUser.Id.Value.ShouldBe(result.Value);
         trackedUser.UserName.Value.ShouldBe("registered-hero");
-        trackedUser.Status.ShouldBe(UserStatus.Active);
+        trackedUser.Status.ShouldBe(Domain.Users.Enumerations.UserStatus.Active);
         var domainEvent = trackedUser.GetDomainEvents()
             .OfType<EmailConfirmationRequested>()
             .ShouldHaveSingleItem();
@@ -157,7 +157,7 @@ public sealed class UserCredentialsServiceTests(IntegrationTestFixture fixture)
             Email = "login@example.com",
             UserName = "login-user",
             EmailConfirmed = true,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true,
             Claims =
             [
@@ -200,7 +200,7 @@ public sealed class UserCredentialsServiceTests(IntegrationTestFixture fixture)
             Email = "invalid-password@example.com",
             UserName = "invalid-password-hero",
             EmailConfirmed = true,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true
         };
         await AddAsync(role, user);
@@ -231,7 +231,7 @@ public sealed class UserCredentialsServiceTests(IntegrationTestFixture fixture)
             Email = "change-password@example.com",
             UserName = "change-password-hero",
             EmailConfirmed = true,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true
         };
         await AddAsync(role, user);
@@ -704,7 +704,7 @@ public sealed class UserCredentialsServiceTests(IntegrationTestFixture fixture)
             Email = email,
             UserName = userName,
             EmailConfirmed = isConfirmed,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true
         };
     }

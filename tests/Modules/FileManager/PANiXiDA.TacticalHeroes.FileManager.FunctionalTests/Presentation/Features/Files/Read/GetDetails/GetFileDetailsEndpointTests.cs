@@ -11,6 +11,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDetails;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Read.GetDetails;
@@ -35,9 +36,9 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         details.ShouldNotBeNull();
         details.Id.ShouldBe(file.Id.Value);
         details.Name.ShouldBe(file.Name.Value);
-        details.Type.ShouldBe(type);
+        details.Type.ToString().ShouldBe(type);
         details.FolderId.ShouldBeNull();
-        details.Status.ShouldBe("PendingUpload");
+        details.Status.ShouldBe(AppFileStatus.PendingUpload);
         details.ContentType.ShouldBeNull();
         details.Size.ShouldBeNull();
         using var json = JsonDocument.Parse(
@@ -60,7 +61,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         var details = await response.Content
             .ReadFromJsonAsync<GetFileDetailsResponse>(TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
-        details.Status.ShouldBe("Ready");
+        details.Status.ShouldBe(AppFileStatus.Ready);
         details.ContentType.ShouldBe("text/plain");
         details.Size.ShouldBe(4);
     }

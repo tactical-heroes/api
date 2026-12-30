@@ -27,6 +27,6 @@ internal sealed partial class UserListItemReadModelMapper
     private static partial UserListItemReadModel ToReadModel(UserReadDbModel user);
 
     [UserMapping(Default = false)]
-    private static string ToStatusDisplayName(string status) =>
-        UserStatus.FromName(name: status).DisplayName;
+    private static string ToStatusDisplayName(Application.Enumerations.UserStatus status) =>
+        UserStatus.FromName(name: status.ToString()).DisplayName;
 }

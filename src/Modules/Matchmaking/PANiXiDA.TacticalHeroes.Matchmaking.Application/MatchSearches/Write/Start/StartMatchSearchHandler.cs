@@ -31,7 +31,7 @@ public sealed class StartMatchSearchHandler(
         }
 
         var buildId = BuildId.Create(command.BuildId);
-        var mode = MatchmakingMode.Create(command.Mode);
+        var mode = MatchmakingMode.Create(command.Mode.ToString());
         var validation = Result.Combine(buildId, mode);
         if (validation.IsFailure)
         {

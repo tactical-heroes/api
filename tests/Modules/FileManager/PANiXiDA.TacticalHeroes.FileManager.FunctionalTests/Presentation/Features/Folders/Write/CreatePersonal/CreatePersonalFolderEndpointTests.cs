@@ -15,6 +15,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fo
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.CreatePersonal;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Write.CreatePersonal;
 
 public sealed class CreatePersonalFolderEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
@@ -52,7 +54,7 @@ public sealed class CreatePersonalFolderEndpointTests(FunctionalTestFixture fixt
         var stored = await db.Set<FolderReadDbModel>()
             .SingleAsync(folder => folder.Id == body.Id, TestContext.Current.CancellationToken);
         stored.Name.ShouldBe("Documents");
-        stored.AllowedFileType.ShouldBe("Personal");
+        stored.AllowedFileType.ShouldBe(AppFileType.Personal);
         stored.UserId.ShouldBe(userId);
         stored.ParentId.ShouldBe(parent?.Id.Value);
         using var get = new HttpRequestMessage(HttpMethod.Get, location);
@@ -89,7 +91,7 @@ public sealed class CreatePersonalFolderEndpointTests(FunctionalTestFixture fixt
         var db = scope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>();
         var stored = await db.Set<FolderReadDbModel>().SingleAsync(TestContext.Current.CancellationToken);
         stored.UserId.ShouldBe(userId);
-        stored.AllowedFileType.ShouldBe("Personal");
+        stored.AllowedFileType.ShouldBe(AppFileType.Personal);
     }
 
     [Theory(

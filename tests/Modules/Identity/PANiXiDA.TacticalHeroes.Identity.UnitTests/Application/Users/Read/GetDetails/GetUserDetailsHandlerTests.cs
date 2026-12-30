@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetDetails;
 
@@ -14,8 +15,8 @@ public sealed class GetUserDetailsHandlerTests
             "hero@example.com",
             "hero",
             true,
-            "Active",
-            "Active",
+            UserStatus.Active,
+            "Активный",
             [],
             RoleIds: []);
         var usersReadRepository = Substitute.For<IUsersReadRepository>();

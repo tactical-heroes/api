@@ -38,6 +38,6 @@ public sealed class UpdateUserCommandValidator : AbstractValidator<UpdateUserCom
             .MustBeValidDomainValue(RoleId.Create);
 
         RuleFor(command => command.Status)
-            .MustBeValidDomainValue(UserStatus.Create);
+            .MustBeValidDomainValue(value => UserStatus.Create(value.ToString()));
     }
 }

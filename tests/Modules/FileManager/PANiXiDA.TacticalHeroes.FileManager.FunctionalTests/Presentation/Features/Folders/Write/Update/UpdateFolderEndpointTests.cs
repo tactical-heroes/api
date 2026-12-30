@@ -12,6 +12,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Write.Update;
@@ -23,19 +24,22 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     private const string AllUpdates = "file-manager.personal-files.update.all,file-manager.avatars.update";
 
     [Theory(DisplayName = "PUT folder should replace all fields when folder is empty")]
-    [InlineData("Personal")]
-    [InlineData("Avatar")]
-    public async Task HandleAsync_Should_ReplaceAllFields_When_FolderIsEmpty(string type)
+    [InlineData(AppFileType.Personal)]
+    [InlineData(AppFileType.Avatar)]
+    public async Task HandleAsync_Should_ReplaceAllFields_When_FolderIsEmpty(AppFileType type)
     {
         var actorId = Guid.NewGuid();
-        var ownerId = type == "Personal" ? Guid.NewGuid() : (Guid?)null;
-        var folder = CreateFolder("Personal", actorId);
+        var ownerId = type == AppFileType.Personal ? Guid.NewGuid() : (Guid?)null;
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         var parent = CreateFolder(type, ownerId);
         await SaveAsync(folder, parent);
         var version = await VersionAsync(parent.Id);
 
         using var response = await SendAsync(
-            folder.Id.Value, new UpdateFolderRequest(" After ", type, ownerId, parent.Id.Value), actorId, AllUpdates);
+            folder.Id.Value,
+            new UpdateFolderRequest(" After ", type, ownerId, parent.Id.Value),
+            actorId,
+            AllUpdates);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
@@ -48,12 +52,12 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     }
 
     [Theory(DisplayName = "PUT folder should preserve contents when only name and parent change")]
-    [InlineData("Personal")]
-    [InlineData("Avatar")]
-    public async Task HandleAsync_Should_PreserveContents_When_OnlyNameAndParentChange(string type)
+    [InlineData(AppFileType.Personal)]
+    [InlineData(AppFileType.Avatar)]
+    public async Task HandleAsync_Should_PreserveContents_When_OnlyNameAndParentChange(AppFileType type)
     {
         var actorId = Guid.NewGuid();
-        var ownerId = type == "Personal" ? actorId : (Guid?)null;
+        var ownerId = type == AppFileType.Personal ? actorId : (Guid?)null;
         var folder = CreateFolder(type, ownerId);
         var parent = CreateFolder(type, ownerId);
         var child = folder.CreateChild(FolderName.Create("Child").Value);
@@ -67,7 +71,10 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         }
 
         using var response = await SendAsync(
-            folder.Id.Value, new UpdateFolderRequest("After", type, ownerId, parent.Id.Value), actorId, AllUpdates);
+            folder.Id.Value,
+            new UpdateFolderRequest("After", type, ownerId, parent.Id.Value),
+            actorId,
+            AllUpdates);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         var stored = await ReadAsync(folder.Id.Value);
@@ -90,12 +97,12 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     public async Task HandleAsync_Should_DetachWhileRenaming_When_ParentIsNullOrOmitted(bool omitted)
     {
         var actorId = Guid.NewGuid();
-        var parent = CreateFolder("Personal", actorId);
+        var parent = CreateFolder(AppFileType.Personal, actorId);
         var folder = parent.CreateChild(FolderName.Create("Child").Value);
         await SaveAsync(parent, folder);
         object body = omitted
             ? new { Name = "After", AllowedFileType = "Personal", UserId = actorId }
-            : new UpdateFolderRequest("After", "Personal", actorId, ParentId: null);
+            : new UpdateFolderRequest("After", AppFileType.Personal, actorId, ParentId: null);
 
         using var response = await SendAsync(folder.Id.Value, body, actorId, AllUpdates);
 
@@ -112,7 +119,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     public async Task HandleAsync_Should_RequireMetadata_When_BodyOmitsMandatoryFields(bool missingName)
     {
         var actorId = Guid.NewGuid();
-        var folder = CreateFolder("Personal", actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         await SaveAsync(folder);
         object body = missingName
             ? new { AllowedFileType = "Personal", UserId = actorId }
@@ -135,9 +142,9 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         string contents, bool changeType)
     {
         var actorId = Guid.NewGuid();
-        var root = CreateFolder("Personal", actorId);
+        var root = CreateFolder(AppFileType.Personal, actorId);
         var folder = root.CreateChild(FolderName.Create("Before").Value);
-        var type = changeType ? "Avatar" : "Personal";
+        var type = changeType ? AppFileType.Avatar : AppFileType.Personal;
         var ownerId = changeType ? null : (Guid?)Guid.NewGuid();
         var target = CreateFolder(type, ownerId);
         await SaveAsync(root, folder, target);
@@ -161,51 +168,58 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         }
 
         using var response = await SendAsync(
-            folder.Id.Value, new UpdateFolderRequest("After", type, ownerId, target.Id.Value), actorId, AllUpdates);
+            folder.Id.Value,
+            new UpdateFolderRequest("After", type, ownerId, target.Id.Value),
+            actorId,
+            AllUpdates);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadAsync(folder.Id.Value);
         stored.Name.ShouldBe("Before");
-        stored.AllowedFileType.ShouldBe("Personal");
+        stored.AllowedFileType.ShouldBe(AppFileType.Personal);
         stored.UserId.ShouldBe(actorId);
         stored.ParentId.ShouldBe(root.Id.Value);
     }
 
     [Theory(DisplayName = "PUT folder should apply update scopes when type and ownership vary")]
-    [InlineData("Personal", true, "file-manager.personal-files.update.own", 204)]
-    [InlineData("Personal", false, "file-manager.personal-files.update.own", 404)]
-    [InlineData("Personal", false, "file-manager.personal-files.update.all", 204)]
-    [InlineData("Personal", true, "file-manager.personal-files.read.all", 404)]
-    [InlineData("Avatar", false, "file-manager.avatars.update", 204)]
-    [InlineData("Avatar", false, "file-manager.personal-files.update.all", 404)]
+    [InlineData(AppFileType.Personal, true, "file-manager.personal-files.update.own", 204)]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.update.own", 404)]
+    [InlineData(AppFileType.Personal, false, "file-manager.personal-files.update.all", 204)]
+    [InlineData(AppFileType.Personal, true, "file-manager.personal-files.read.all", 404)]
+    [InlineData(AppFileType.Avatar, false, "file-manager.avatars.update", 204)]
+    [InlineData(AppFileType.Avatar, false, "file-manager.personal-files.update.all", 404)]
     public async Task HandleAsync_Should_ApplyUpdateScopes_When_TypeAndOwnershipVary(
-        string type, bool own, string permission, int code)
+        AppFileType type, bool own, string permission, int code)
     {
         var actorId = Guid.NewGuid();
-        var folder = CreateFolder(type, type == "Personal" ? own ? actorId : Guid.NewGuid() : null);
+        var folder = CreateFolder(type, type == AppFileType.Personal ? own ? actorId : Guid.NewGuid() : null);
         await SaveAsync(folder);
 
         using var response = await SendAsync(
-            folder.Id.Value, new UpdateFolderRequest("After", type, folder.UserId?.Value), actorId, permission);
+            folder.Id.Value,
+            new UpdateFolderRequest("After", type, folder.UserId?.Value),
+            actorId,
+            permission);
 
         ((int)response.StatusCode).ShouldBe(code);
         (await ReadAsync(folder.Id.Value)).Name.ShouldBe(code == 204 ? "After" : "Before");
     }
 
     [Theory(DisplayName = "PUT folder should deny the transition when new scope is forbidden")]
-    [InlineData("Personal", "Personal", "file-manager.personal-files.update.own")]
-    [InlineData("Personal", "Avatar", "file-manager.personal-files.update.all")]
-    [InlineData("Avatar", "Personal", "file-manager.avatars.update")]
+    [InlineData(AppFileType.Personal, AppFileType.Personal, "file-manager.personal-files.update.own")]
+    [InlineData(AppFileType.Personal, AppFileType.Avatar, "file-manager.personal-files.update.all")]
+    [InlineData(AppFileType.Avatar, AppFileType.Personal, "file-manager.avatars.update")]
     public async Task HandleAsync_Should_DenyTransition_When_NewScopeIsForbidden(
-        string sourceType, string targetType, string permission)
+        AppFileType sourceType, AppFileType targetType, string permission)
     {
         var actorId = Guid.NewGuid();
-        var folder = CreateFolder(sourceType, sourceType == "Personal" ? actorId : null);
+        var folder = CreateFolder(sourceType, sourceType == AppFileType.Personal ? actorId : null);
         await SaveAsync(folder);
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", targetType, targetType == "Personal" ? Guid.NewGuid() : null),
+            new UpdateFolderRequest(
+                "After", targetType, targetType == AppFileType.Personal ? Guid.NewGuid() : null),
             actorId,
             permission);
 
@@ -229,7 +243,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     public async Task HandleAsync_Should_PreserveAllFields_When_RequestIsInvalidOrUnavailable(string kind, int code)
     {
         var actorId = Guid.NewGuid();
-        var folder = CreateFolder("Personal", actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         await SaveAsync(folder);
         if (kind == "deleted")
         {
@@ -239,11 +253,13 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
                 item => item.Id == folder.Id, TestContext.Current.CancellationToken));
             await db.SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-        var request = new UpdateFolderRequest(
-            kind == "name" ? "../folder" : "After",
-            kind == "type" ? "unknown" : "Personal",
-            kind == "owner" ? Guid.Empty : kind == "missing-owner" ? null : actorId,
-            kind == "parent" ? Guid.Empty : kind == "parent-missing" ? Guid.NewGuid() : null);
+        var request = new
+        {
+            Name = kind == "name" ? "../folder" : "After",
+            AllowedFileType = kind == "type" ? "unknown" : "Personal",
+            UserId = kind == "owner" ? (Guid?)Guid.Empty : kind == "missing-owner" ? null : actorId,
+            ParentId = kind == "parent" ? (Guid?)Guid.Empty : kind == "parent-missing" ? Guid.NewGuid() : null
+        };
 
         using var response = await SendAsync(
             kind == "missing" ? Guid.NewGuid() : folder.Id.Value,
@@ -254,7 +270,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         ((int)response.StatusCode).ShouldBe(code);
         var stored = await ReadAsync(folder.Id.Value);
         stored.Name.ShouldBe("Before");
-        stored.AllowedFileType.ShouldBe("Personal");
+        stored.AllowedFileType.ShouldBe(AppFileType.Personal);
         stored.UserId.ShouldBe(actorId);
         stored.ParentId.ShouldBeNull();
     }
@@ -266,7 +282,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     public async Task HandleAsync_Should_RejectCyclesAtomically_When_DestinationIsSelfOrADescendant(int depth)
     {
         var actorId = Guid.NewGuid();
-        var folder = CreateFolder("Personal", actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         List<Folder> chain = [folder];
         for (var index = 0; index < depth; index++)
         {
@@ -276,7 +292,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", "Personal", actorId, chain[^1].Id.Value),
+            new UpdateFolderRequest("After", AppFileType.Personal, actorId, chain[^1].Id.Value),
             actorId,
             AllUpdates);
 
@@ -292,20 +308,23 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
     {
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
-        var first = CreateFolder("Avatar", ownerId: null);
-        var second = CreateFolder("Avatar", ownerId: null);
+        var first = CreateFolder(AppFileType.Avatar, ownerId: null);
+        var second = CreateFolder(AppFileType.Avatar, ownerId: null);
         await SaveAsync(first, second);
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await scope.ServiceProvider.GetRequiredService<IFolderHierarchyLock>().AcquireAsync(ct);
         var firstRequest = SendAsync(
-            first.Id.Value, new UpdateFolderRequest("After", "Avatar", ParentId: second.Id.Value), actorId, AllUpdates);
+            first.Id.Value,
+            new UpdateFolderRequest("After", AppFileType.Avatar, ParentId: second.Id.Value),
+            actorId,
+            AllUpdates);
         var secondRequest = patch
             ? SendMoveAsync(second.Id.Value, first.Id.Value, actorId)
             : SendAsync(
                 second.Id.Value,
-                new UpdateFolderRequest("After", "Avatar", ParentId: first.Id.Value),
+                new UpdateFolderRequest("After", AppFileType.Avatar, ParentId: first.Id.Value),
                 actorId,
                 AllUpdates);
         bool waiting;
@@ -340,14 +359,14 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         var ct = TestContext.Current.CancellationToken;
         var actorId = Guid.NewGuid();
         var newOwnerId = Guid.NewGuid();
-        var folder = CreateFolder("Personal", actorId);
+        var folder = CreateFolder(AppFileType.Personal, actorId);
         await SaveAsync(folder);
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await scope.ServiceProvider.GetRequiredService<IFolderHierarchyLock>().AcquireAsync(ct);
         var update = SendAsync(
-            folder.Id.Value, new UpdateFolderRequest("After", "Personal", newOwnerId), actorId, AllUpdates);
+            folder.Id.Value, new UpdateFolderRequest("After", AppFileType.Personal, newOwnerId), actorId, AllUpdates);
         var creation = file
             ? SendFileAsync(folder.Id.Value, actorId)
             : SendChildAsync(folder.Id.Value, actorId);
@@ -389,10 +408,10 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         files.ShouldAllBe(item => item.UserId == stored.UserId && item.Type == stored.AllowedFileType);
     }
 
-    private static Folder CreateFolder(string type, Guid? ownerId)
+    private static Folder CreateFolder(AppFileType type, Guid? ownerId)
     {
         return Folder.Create(
-            FolderName.Create("Before").Value, FileType.FromName(type), UserId.Create(ownerId).Value).Value;
+            FolderName.Create("Before").Value, FileType.FromName(type.ToString()), UserId.Create(ownerId).Value).Value;
     }
 
     private static File CreateFile(Folder folder)

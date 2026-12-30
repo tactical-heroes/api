@@ -11,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetDetails;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Read.GetDetails;
 
 public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
@@ -33,7 +35,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
-        details.AllowedFileType.ShouldBe(type);
+        details.AllowedFileType.ToString().ShouldBe(type);
         details.UserId.ShouldBe(folder.UserId?.Value);
         details.ParentId.ShouldBeNull();
         details.ParentName.ShouldBeNull();
@@ -58,7 +60,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
-        details.AllowedFileType.ShouldBe("Personal");
+        details.AllowedFileType.ShouldBe(AppFileType.Personal);
         details.UserId.ShouldBe(folder.UserId?.Value);
     }
 
@@ -162,7 +164,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.ShouldNotBeNull();
         details.Id.ShouldBe(child.Id.Value);
         details.Name.ShouldBe("Child");
-        details.AllowedFileType.ShouldBe(type);
+        details.AllowedFileType.ToString().ShouldBe(type);
         details.UserId.ShouldBe(child.UserId?.Value);
         details.ParentId.ShouldBe(parent.Id.Value);
         details.ParentName.ShouldBe(parentDeleted ? null : "Parent");

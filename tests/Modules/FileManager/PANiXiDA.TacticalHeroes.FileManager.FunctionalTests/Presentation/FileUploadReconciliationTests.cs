@@ -13,6 +13,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 
 using Wolverine.Runtime;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation;
@@ -26,9 +27,9 @@ public sealed class FileUploadReconciliationTests(FunctionalTestFixture fixture)
     {
         var file = await CreatePendingUploadAsync(type: FileType.FromName(typeName));
 
-        var stored = await WaitForFileAsync(file.Id, item => item.Status == "Ready");
+        var stored = await WaitForFileAsync(file.Id, item => item.Status == AppFileStatus.Ready);
 
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.Size.ShouldBe(4);
         stored.ContentType.ShouldBe("text/plain");
     }
@@ -42,7 +43,7 @@ public sealed class FileUploadReconciliationTests(FunctionalTestFixture fixture)
 
         var stored = await WaitForFileAsync(file.Id, item => item.DeletedAt != null);
 
-        stored.Status.ShouldBe("Deleting");
+        stored.Status.ShouldBe(AppFileStatus.Deleting);
         stored.DeletedAt.ShouldNotBeNull();
         stored.Size.ShouldBeNull();
         if (file.UserId is { } userId)

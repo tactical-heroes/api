@@ -1,3 +1,5 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users.Read.GetDetails;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
@@ -17,6 +19,6 @@ public sealed class GetUserDetailsEndpointTests(FunctionalTestFixture fixture)
         response.Email.ShouldBe("hero@example.com");
         response.UserName.ShouldBe("hero");
         response.IsConfirmed.ShouldBeTrue();
-        response.Status.ShouldBe("Active");
+        response.Status.ShouldBe(UserStatus.Active);
     }
 }

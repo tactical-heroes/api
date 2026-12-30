@@ -7,12 +7,12 @@ using Npgsql;
 
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.IntegrationTests.Infrastructure.Persistence.Core.Migrations;
@@ -56,7 +56,7 @@ public sealed class FileManagerWriteDbContextMigrationTests(IntegrationTestFixtu
             var readContext = scope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>();
             var stored = await readContext.Set<FileReadDbModel>().IgnoreQueryFilters()
                 .SingleAsync(item => item.Id == file.Id.Value, cancellationToken);
-            stored.Status.ShouldBe(FileStatus.Deleting.Name);
+            stored.Status.ShouldBe(AppFileStatus.Deleting);
             stored.DeletedAt.ShouldBe(deletedAt ?? updatedAt);
             var repository = scope.ServiceProvider.GetRequiredService<IFilesRepository>();
             (await repository.GetByIdAsync(file.Id, cancellationToken)).ShouldBeNull();

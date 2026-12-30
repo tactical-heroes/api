@@ -55,7 +55,7 @@ public sealed class MoveFolderEndpointTests(ManualReconciliationTestFixture fixt
         stored.ParentId.ShouldBe(target.Id.Value);
         stored.Name.ShouldBe(source.Name.Value);
         stored.UserId.ShouldBe(source.UserId?.Value);
-        stored.AllowedFileType.ShouldBe(type);
+        stored.AllowedFileType.ToString().ShouldBe(type);
         (await ReadAsync(child.Id.Value)).ParentId.ShouldBe(source.Id.Value);
         await using var verification = Fixture.CreateScope();
         var read = verification.ServiceProvider.GetRequiredService<FileManagerReadDbContext>();

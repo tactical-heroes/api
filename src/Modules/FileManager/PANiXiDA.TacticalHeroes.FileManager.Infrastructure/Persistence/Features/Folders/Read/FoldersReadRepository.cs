@@ -2,14 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 
 using PANiXiDA.Core.Application.Querying.Limiting;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetSelectOptions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
@@ -70,7 +69,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
         var folderId = filter.FolderId;
         var types = filter.AllowedFileTypes ?? [];
         var ownerId = filter.UserId;
-        var personalType = FileType.Personal.Name;
+        var personalType = FileType.Personal;
         var folders = Query.Where(folder => folder.ParentId == folderId);
         var files = _files.Where(file => file.FolderId == folderId);
         var parent = Query.Where(folder => folder.Id == folderId && folder.UserId == ownerId);
@@ -119,7 +118,7 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
             .IgnoreQueryFilters()
             .Where(folder => folder.DeletedAt != null
                 && (folder.Children.Any(child => child.DeletedAt == null)
-                    || folder.Files.Any(file => file.DeletedAt == null && file.Status != FileStatus.Deleting.Name)))
+                    || folder.Files.Any(file => file.DeletedAt == null && file.Status != FileStatus.Deleting)))
             .Select(folder => folder.Id)
             .ToListAsync(cancellationToken);
     }
@@ -130,12 +129,12 @@ public sealed class FoldersReadRepository(FileManagerReadDbContext dbContext)
     {
         if (filter.UserId is { } userId)
         {
-            query = query.Where(folder => folder.AllowedFileType != FileType.Personal.Name || folder.UserId == userId);
+            query = query.Where(folder => folder.AllowedFileType != FileType.Personal || folder.UserId == userId);
         }
 
         if (filter.AllowedFileType is { } type)
         {
-            query = query.Where(folder => folder.AllowedFileType == type.Trim());
+            query = query.Where(folder => folder.AllowedFileType == type);
         }
 
         if (!string.IsNullOrWhiteSpace(filter.Search))

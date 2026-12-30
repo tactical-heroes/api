@@ -4,10 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Querying.Limiting;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.GetList;
@@ -26,10 +26,10 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
     public async Task GetSelectOptionsAsync_Should_LimitSortedUserNames_When_SearchIsSupplied()
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        await AddUserAsync("north@example.com", "alpha", true, [], UserStatus.Active.Name, cancellationToken);
-        await AddUserAsync("first@example.com", "zulu-north", true, [], UserStatus.Active.Name, cancellationToken);
+        await AddUserAsync("north@example.com", "alpha", true, [], UserStatus.Active, cancellationToken);
+        await AddUserAsync("first@example.com", "zulu-north", true, [], UserStatus.Active, cancellationToken);
         var first = await AddUserAsync(
-            "second@example.com", "beta-north", true, [], UserStatus.Active.Name, cancellationToken);
+            "second@example.com", "beta-north", true, [], UserStatus.Active, cancellationToken);
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
 
@@ -52,7 +52,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
             "details-hero",
             isConfirmed: true,
             [new Claim("permission", "heroes.read")],
-            UserStatus.Active.Name,
+            UserStatus.Active,
             cancellationToken);
 
         await using var scope = Fixture.CreateScope();
@@ -63,7 +63,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
         details.Email.ShouldBe("details@example.com");
         details.UserName.ShouldBe("details-hero");
         details.IsConfirmed.ShouldBeTrue();
-        details.Status.ShouldBe(UserStatus.Active.Name);
+        details.Status.ShouldBe(UserStatus.Active);
         details.Claims.ShouldHaveSingleItem().Value.ShouldBe("heroes.read");
     }
 
@@ -76,14 +76,14 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
             "first-hero",
             isConfirmed: true,
             [],
-            UserStatus.Active.Name,
+            UserStatus.Active,
             cancellationToken);
         await AddUserAsync(
             "second@example.com",
             "second-hero",
             isConfirmed: false,
             [],
-            UserStatus.Blocked.Name,
+            UserStatus.Blocked,
             cancellationToken);
 
         await using var scope = Fixture.CreateScope();
@@ -108,11 +108,11 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         await AddUserAsync(
-            "z-active@example.com", "last-active", true, [], UserStatus.Active.Name, cancellationToken);
+            "z-active@example.com", "last-active", true, [], UserStatus.Active, cancellationToken);
         await AddUserAsync(
-            "b-active@example.com", "first-active", true, [], UserStatus.Active.Name, cancellationToken);
+            "b-active@example.com", "first-active", true, [], UserStatus.Active, cancellationToken);
         await AddUserAsync(
-            "a-blocked@example.com", "blocked-hero", true, [], UserStatus.Blocked.Name, cancellationToken);
+            "a-blocked@example.com", "blocked-hero", true, [], UserStatus.Blocked, cancellationToken);
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IUsersReadRepository>();
         var dbContext = scope.ServiceProvider.GetRequiredService<IdentityReadDbContext>();
@@ -141,7 +141,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
             "exists-hero",
             isConfirmed: true,
             [],
-            UserStatus.Active.Name,
+            UserStatus.Active,
             cancellationToken);
 
         await using var scope = Fixture.CreateScope();
@@ -167,7 +167,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
             "any-hero",
             isConfirmed: true,
             [],
-            UserStatus.Active.Name,
+            UserStatus.Active,
             cancellationToken);
 
         await using var populatedScope = Fixture.CreateScope();
@@ -181,7 +181,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
         string userName,
         bool isConfirmed,
         IReadOnlyCollection<Claim> claims,
-        string status,
+        UserStatus status,
         CancellationToken cancellationToken)
     {
         await using var scope = Fixture.CreateScope();
@@ -194,7 +194,7 @@ public sealed class UsersReadRepositoryTests(IntegrationTestFixture fixture)
                 [],
                 claims.Select(claim => (claim.Type, claim.Value)),
                 userName,
-                UserStatus.Create(status).Value),
+                Domain.Users.Enumerations.UserStatus.FromName(status.ToString())),
             Password,
             cancellationToken);
 

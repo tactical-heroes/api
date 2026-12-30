@@ -26,6 +26,8 @@ using PANiXiDA.TacticalHeroes.Players.Infrastructure.Persistence.Core;
 
 using static PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Matching.MatchmakingTestSupport;
 
+using AppMatchmakingMode = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchmakingMode;
+using AppMatchSearchStatus = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatus;
 using Build = PANiXiDA.TacticalHeroes.Builds.Domain.Builds.Build;
 using BuildPlayerId = PANiXiDA.TacticalHeroes.Builds.Domain.Players.PlayerId;
 using Player = PANiXiDA.TacticalHeroes.Players.Domain.Players.Player;
@@ -60,9 +62,9 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         (await response.Content.ReadAsStringAsync(ct)).ShouldBeEmpty();
         var stored = await ReadSearchAsync(search.Id.Value, ct);
-        stored.Status.ShouldBe("Cancelled");
+        stored.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
         stored.PlayerId.ShouldBe(player.Id.Value);
-        stored.Mode.ShouldBe(mode);
+        stored.Mode.ToString().ShouldBe(mode);
         stored.GameId.ShouldBeNull();
     }
 
@@ -79,7 +81,7 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
 
         initial.StatusCode.ShouldBe(HttpStatusCode.NoContent);
         repeated.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ReadSearchAsync(search.Id.Value, ct)).Status.ShouldBe("Cancelled");
+        (await ReadSearchAsync(search.Id.Value, ct)).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
     }
 
     [Fact(DisplayName = "Endpoint should reject request when user is unauthenticated")]
@@ -130,7 +132,7 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         using var response = await CancelAsync(userId, searchId, ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        (await ReadSearchAsync(search.Id.Value, ct)).Status.ShouldBe("Searching");
+        (await ReadSearchAsync(search.Id.Value, ct)).Status.ShouldBe(AppMatchSearchStatus.Searching);
     }
 
     [Theory(DisplayName = "Endpoint should reject cancellation when search is no longer cancellable")]
@@ -155,7 +157,7 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
         var stored = await ReadSearchAsync(search.Id.Value, ct);
-        stored.Status.ShouldBe(status);
+        stored.Status.ToString().ShouldBe(status);
         stored.GameId.ShouldBe(search.GameId?.Value);
     }
 
@@ -172,7 +174,8 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         using var request = new HttpRequestMessage(HttpMethod.Post, Path);
         request.Headers.Add("X-Test-UserId", player.UserId.Value.ToString());
         request.Content = JsonContent.Create(
-            new StartMatchSearchRequest(buildId, "CasualDuel"), options: TestJsonSerializerOptions.Web);
+            new StartMatchSearchRequest(buildId, AppMatchmakingMode.CasualDuel),
+            options: TestJsonSerializerOptions.Web);
         using var restarted = await fixture.Client.SendAsync(request, ct);
         using var repeated = await CancelAsync(player.UserId.Value, previous.Id.Value, ct);
 
@@ -185,8 +188,8 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
             .Where(search => search.PlayerId == player.Id.Value)
             .ToListAsync(ct);
         rows.Count.ShouldBe(2);
-        rows.Single(search => search.Id == previous.Id.Value).Status.ShouldBe("Cancelled");
-        rows.Single(search => search.Id != previous.Id.Value).Status.ShouldBe("Searching");
+        rows.Single(search => search.Id == previous.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+        rows.Single(search => search.Id != previous.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Searching);
     }
 
     [Theory(DisplayName = "Endpoint should resolve concurrency when cancellation races with confirmation")]
@@ -242,7 +245,7 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         {
             response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
             confirmed.IsSuccess.ShouldBeTrue();
-            rows.ShouldAllBe(row => row.Status == "Matched");
+            rows.ShouldAllBe(row => row.Status == AppMatchSearchStatus.Matched);
             var found = await WaitForFoundAsync(fixture.Services, search.Id.Value, ct);
             found.SecondMatchSearchId.ShouldBe(opponent.Id.Value);
         }
@@ -250,8 +253,8 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         {
             response.StatusCode.ShouldBe(HttpStatusCode.NoContent);
             confirmed.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
-            rows.Single(row => row.Id == search.Id.Value).Status.ShouldBe("Cancelled");
-            rows.Single(row => row.Id == opponent.Id.Value).Status.ShouldBe("Searching");
+            rows.Single(row => row.Id == search.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+            rows.Single(row => row.Id == opponent.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Searching);
             fixture.Services.GetRequiredService<MatchFoundProbe>().Events.ShouldNotContain(
                 found => found.FirstMatchSearchId == search.Id.Value || found.SecondMatchSearchId == search.Id.Value);
         }

@@ -11,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetList;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Read.GetList;
 
 public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
@@ -45,7 +47,7 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         page.PageSize.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
-        item.AllowedFileType.ShouldBe("Personal");
+        item.AllowedFileType.ShouldBe(AppFileType.Personal);
         item.ParentId.ShouldBeNull();
         item.ParentName.ShouldBeNull();
         using var json = JsonDocument.Parse(
@@ -70,7 +72,7 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
-        item.AllowedFileType.ShouldBe("Avatar");
+        item.AllowedFileType.ShouldBe(AppFileType.Avatar);
     }
 
     [Fact(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]

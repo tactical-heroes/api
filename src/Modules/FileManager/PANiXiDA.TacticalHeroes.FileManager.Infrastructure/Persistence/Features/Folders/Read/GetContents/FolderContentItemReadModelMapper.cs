@@ -53,7 +53,7 @@ internal sealed class FolderContentItemReadModelMapper
                 Name: item.Name,
                 IsFolder: item.IsFolder,
                 Type: item.Type,
-                TypeDisplayName: FileType.FromName(name: item.Type).DisplayName,
+                TypeDisplayName: FileType.FromName(name: item.Type.ToString()).DisplayName,
                 UserId: item.UserId,
                 ContentType: item.ContentType,
                 Size: item.Size));

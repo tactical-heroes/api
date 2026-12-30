@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Abstractions;
@@ -60,12 +61,12 @@ public sealed class MatchSearchesReadRepositoryTests(IntegrationTestFixture fixt
         await unitOfWork.SaveChangesAsync(ct);
         var initial = (await reads.GetStateByPlayerIdAsync(first.PlayerId.Value, ct)).ShouldNotBeNull();
         initial.Id.ShouldBe(first.Id.Value);
-        initial.Status.ShouldBe("Searching");
+        initial.Status.ShouldBe(MatchSearchStatus.Searching);
         first.Cancel().IsSuccess.ShouldBeTrue();
         repository.Update(first);
         await unitOfWork.SaveChangesAsync(ct);
         var cancelled = (await reads.GetStateByPlayerIdAsync(first.PlayerId.Value, ct)).ShouldNotBeNull();
-        cancelled.Status.ShouldBe("Cancelled");
+        cancelled.Status.ShouldBe(MatchSearchStatus.Cancelled);
         var newer = MatchSearch.Create(
             first.PlayerId,
             first.BuildId,
@@ -86,6 +87,6 @@ public sealed class MatchSearchesReadRepositoryTests(IntegrationTestFixture fixt
         await unitOfWork.SaveChangesAsync(ct);
         var terminal = (await reads.GetStateByPlayerIdAsync(first.PlayerId.Value, ct)).ShouldNotBeNull();
         terminal.Id.ShouldBe(newer.Id.Value);
-        terminal.Status.ShouldBe("Cancelled");
+        terminal.Status.ShouldBe(MatchSearchStatus.Cancelled);
     }
 }

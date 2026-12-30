@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.Core.Application.Querying.Limiting;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
@@ -11,11 +12,11 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Read
 public sealed class GetFolderSelectOptionsHandlerTests
 {
     [Theory(DisplayName = "Folder options handler should pass policy access to the repository when reading is allowed")]
-    [InlineData(" Personal ", "file-manager.personal-files.read.own", true)]
-    [InlineData("Personal", "file-manager.personal-files.read.all", false)]
-    [InlineData("Avatar", "file-manager.avatars.read", false)]
+    [InlineData(FileType.Personal, "file-manager.personal-files.read.own", true)]
+    [InlineData(FileType.Personal, "file-manager.personal-files.read.all", false)]
+    [InlineData(FileType.Avatar, "file-manager.avatars.read", false)]
     public async Task HandleAsync_Should_PassPolicyAccessToRepository_When_ReadingIsAllowed(
-        string type, string permission, bool own)
+        FileType type, string permission, bool own)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();

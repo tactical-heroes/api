@@ -27,6 +27,7 @@ using PANiXiDA.TacticalHeroes.Players.Infrastructure.Persistence.Core;
 using Wolverine;
 using Wolverine.Tracking;
 
+using AppMatchSearchStatus = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatus;
 using Build = PANiXiDA.TacticalHeroes.Builds.Domain.Builds.Build;
 using BuildPlayerId = PANiXiDA.TacticalHeroes.Builds.Domain.Players.PlayerId;
 using Player = PANiXiDA.TacticalHeroes.Players.Domain.Players.Player;
@@ -95,7 +96,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         var state = await ReadAsync(socket);
 
         state.Id.ShouldNotBeNull();
-        state.Status.ShouldBe("Searching");
+        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
     }
 
     [Fact(DisplayName = "Endpoint should stream and recover state when search changes")]
@@ -108,13 +109,13 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await using var second = await ConnectAsync(player.UserId.Value, messagePack: true);
         var searching = await ReadAsync(first);
         (await ReadAsync(second)).ShouldBe(searching);
-        searching.Status.ShouldBe("Searching");
+        searching.Status.ShouldBe(AppMatchSearchStatus.Searching);
         searching.ExpiresAt.ShouldBe(searching.QueuedAt!.Value.AddMinutes(5));
 
         await CancelAsync(player, searching.Id!.Value);
         var cancelled = await ReadAsync(first, searching);
         (await ReadAsync(second, searching)).ShouldBe(cancelled);
-        cancelled.Status.ShouldBe("Cancelled");
+        cancelled.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
 
         await using var reconnected = await ConnectAsync(player.UserId.Value);
         (await ReadAsync(reconnected)).ShouldBe(cancelled);
@@ -127,7 +128,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await CancelAsync(player, newer.Id!.Value);
         var next = await ReadAsync(first, newer);
         next.Id.ShouldBe(newer.Id);
-        next.Status.ShouldBe("Cancelled");
+        next.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
     }
 
     [Fact(DisplayName = "Endpoint should read only own state when another player has an active search")]
@@ -141,7 +142,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         var state = await ReadAsync(socket);
 
-        state.Status.ShouldBe("Searching");
+        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
         state.Id.ShouldBe(search.Id.Value);
         await using var scope = fixture.Services.CreateAsyncScope();
         var own = await scope.ServiceProvider.GetRequiredService<IMatchSearchesReadRepository>()
@@ -171,7 +172,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         await using var socket = await connecting;
         var state = await ReadAsync(socket);
-        state.Status.ShouldBe("Searching");
+        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
     }
 
     [Fact(DisplayName = "Endpoint should stream domain transitions when match and game state change")]
@@ -195,7 +196,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
             previous = state;
         }
 
-        previous.Status.ShouldBe("Closed");
+        previous.Status.ShouldBe(AppMatchSearchStatus.Closed);
         previous.GameId.ShouldBe(gameId.Value);
     }
 
@@ -211,7 +212,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await TransitionAsync(search.Id, aggregate => aggregate.Expire(now));
 
         var state = await ReadAsync(socket);
-        state.Status.ShouldBe("Expired");
+        state.Status.ShouldBe(AppMatchSearchStatus.Expired);
         await using var reconnected = await ConnectAsync(player.UserId.Value);
         (await ReadAsync(reconnected)).ShouldBe(state);
     }
@@ -232,7 +233,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         var notifier = notifierScope.ServiceProvider.GetRequiredService<IMatchSearchStateNotifier>();
         var queuedAt = DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(3));
         var expected = new MatchSearchReadModel(
-            Guid.NewGuid(), "Matched", Guid.NewGuid(), queuedAt, queuedAt.AddMinutes(5));
+            Guid.NewGuid(), AppMatchSearchStatus.Matched, Guid.NewGuid(), queuedAt, queuedAt.AddMinutes(5));
 
         await notifier.PublishAsync(player.Id.Value, expected, TestContext.Current.CancellationToken);
 

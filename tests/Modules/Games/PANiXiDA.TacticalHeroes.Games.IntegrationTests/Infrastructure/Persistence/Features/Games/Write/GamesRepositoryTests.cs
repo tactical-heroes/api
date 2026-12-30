@@ -96,7 +96,7 @@ public sealed class GamesRepositoryTests(IntegrationTestFixture fixture) : Integ
         restored.ShouldNotBeNull();
         restored.Participants.Count.ShouldBe(2);
         readModel.Participants.Count.ShouldBe(2);
-        readModel.Status.ShouldBe(restored.Status.Name);
+        readModel.Status.ToString().ShouldBe(restored.Status.Name);
         readModel.StartedAt.ShouldBe(restored.StartedAt?.Value);
         readModel.FinishedAt.ShouldBe(restored.FinishedAt?.Value);
         readModel.BattleId.ShouldBe(restored.BattleId?.Value);

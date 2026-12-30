@@ -13,7 +13,7 @@ public sealed class CreateFileCommandValidator : AbstractValidator<CreateFileCom
             .MustBeValidDomainValue(FileName.Create);
 
         RuleFor(command => command.Type)
-            .MustBeValidDomainValue(FileType.Create);
+            .MustBeValidDomainValue(value => FileType.Create(value.ToString()));
 
         RuleFor(command => command.ContentType)
             .MustBeValidDomainValue(FileContentType.Create);

@@ -11,6 +11,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Write.Create;
 
 public sealed class CreateFolderHandlerTests
@@ -26,14 +28,14 @@ public sealed class CreateFolderHandlerTests
     }
 
     [Theory(DisplayName = "Create folder handler should add the root when creation is permitted")]
-    [InlineData("Personal", "file-manager.personal-files.create.own", false)]
-    [InlineData("Personal", "file-manager.personal-files.create.all", true)]
-    [InlineData("Avatar", "file-manager.avatars.create", false)]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.own", false)]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.all", true)]
+    [InlineData(AppFileType.Avatar, "file-manager.avatars.create", false)]
     public async Task HandleAsync_Should_AddRoot_When_CreationIsPermitted(
-        string type, string permission, bool foreignOwner)
+        AppFileType type, string permission, bool foreignOwner)
     {
         _currentUser.HasPermission(permission).Returns(true);
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : _userId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : _userId : null;
         var command = new CreateFolderCommand(" Documents ", type, ownerId, ParentId: null);
 
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
@@ -41,24 +43,24 @@ public sealed class CreateFolderHandlerTests
         result.IsSuccess.ShouldBeTrue();
         _folders.Received(1).Add(Arg.Is<Folder>(folder => folder.Id.Value == result.Value
             && folder.Name.Value == "Documents"
-            && folder.AllowedFileType.Name == type
-            && folder.UserId == (type == "Personal" ? UserId.Create(ownerId!.Value).Value : null)
+            && folder.AllowedFileType.Name == type.ToString()
+            && folder.UserId == (type == AppFileType.Personal ? UserId.Create(ownerId!.Value).Value : null)
             && folder.ParentId == null));
         await _folders.DidNotReceiveWithAnyArgs().GetByIdAsync(default, TestContext.Current.CancellationToken);
     }
 
     [Theory(DisplayName = "Create folder handler should inherit parent metadata when a child is created")]
-    [InlineData("Personal", false)]
-    [InlineData("Personal", true)]
-    [InlineData("Avatar", false)]
-    public async Task HandleAsync_Should_InheritParentMetadata_When_AChildIsCreated(string type, bool foreignOwner)
+    [InlineData(AppFileType.Personal, false)]
+    [InlineData(AppFileType.Personal, true)]
+    [InlineData(AppFileType.Avatar, false)]
+    public async Task HandleAsync_Should_InheritParentMetadata_When_AChildIsCreated(AppFileType type, bool foreignOwner)
     {
         var parent = Folder.Create(
             FolderName.Create("Parent").Value,
-            FileType.FromName(type),
-            type == "Personal" ? UserId.Create(foreignOwner ? Guid.NewGuid() : _userId).Value : null).Value;
+            FileType.FromName(type.ToString()),
+            type == AppFileType.Personal ? UserId.Create(foreignOwner ? Guid.NewGuid() : _userId).Value : null).Value;
         _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
-        var permission = type == "Personal"
+        var permission = type == AppFileType.Personal
             ? foreignOwner ? "file-manager.personal-files.create.all" : "file-manager.personal-files.create.own"
             : "file-manager.avatars.create";
         _currentUser.HasPermission(permission).Returns(true);
@@ -90,7 +92,7 @@ public sealed class CreateFolderHandlerTests
             _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
         }
         _currentUser.HasPermission("file-manager.personal-files.create.own").Returns(true);
-        var command = new CreateFolderCommand("Child", "Personal", UserId: null, parent.Id.Value);
+        var command = new CreateFolderCommand("Child", AppFileType.Personal, UserId: null, parent.Id.Value);
 
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
 
@@ -110,7 +112,10 @@ public sealed class CreateFolderHandlerTests
         _folders.GetByIdAsync(parent.Id, Arg.Any<CancellationToken>()).Returns(parent);
         _currentUser.HasPermission("file-manager.personal-files.create.all").Returns(true);
         var command = new CreateFolderCommand(
-            "Child", wrongType ? "Avatar" : "Personal", wrongType ? null : Guid.NewGuid(), parent.Id.Value);
+            "Child",
+            wrongType ? AppFileType.Avatar : AppFileType.Personal,
+            wrongType ? null : Guid.NewGuid(),
+            parent.Id.Value);
 
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
 
@@ -121,7 +126,7 @@ public sealed class CreateFolderHandlerTests
     [Fact(DisplayName = "Create folder handler should refuse insertion when root creation is forbidden")]
     public async Task HandleAsync_Should_RefuseInsertion_When_RootCreationIsForbidden()
     {
-        var command = new CreateFolderCommand("Documents", "Personal", _userId, ParentId: null);
+        var command = new CreateFolderCommand("Documents", AppFileType.Personal, _userId, ParentId: null);
 
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
 
@@ -133,7 +138,7 @@ public sealed class CreateFolderHandlerTests
     public async Task HandleAsync_Should_RejectMissingOwnership_When_PersonalRootHasNoUserId()
     {
         _currentUser.HasPermission("file-manager.personal-files.create.all").Returns(true);
-        var command = new CreateFolderCommand("Documents", "Personal", UserId: null, ParentId: null);
+        var command = new CreateFolderCommand("Documents", AppFileType.Personal, UserId: null, ParentId: null);
 
         var result = await CreateHandler().HandleAsync(command, TestContext.Current.CancellationToken);
 

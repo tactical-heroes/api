@@ -1,9 +1,11 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetList;
 
 public sealed record FileListItemResponse(
     Guid Id,
     string Name,
-    string Type,
-    string Status,
+    FileType Type,
+    FileStatus Status,
     string? ContentType,
     long? Size);

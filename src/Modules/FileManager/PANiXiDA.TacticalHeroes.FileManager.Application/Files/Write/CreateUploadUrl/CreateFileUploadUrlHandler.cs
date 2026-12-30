@@ -16,7 +16,7 @@ public sealed class CreateFileUploadUrlHandler(FileCreationService fileCreationS
         CreateFileUploadUrlCommand command,
         CancellationToken cancellationToken)
     {
-        var type = FileType.Create(command.Type);
+        var type = FileType.Create(command.Type.ToString());
         if (type.IsFailure)
         {
             return Task.FromResult(Result.Failure<FileUploadUrl>(type.Errors));

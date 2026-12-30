@@ -13,6 +13,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fo
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetDetails;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Create;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Folders.Write.Create;
 
 public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
@@ -20,12 +22,12 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     private const string Route = "/api/v1/folders";
 
     [Theory(DisplayName = "POST folder should persist a root and return its location when creation is permitted")]
-    [InlineData("Personal", "file-manager.personal-files.create.all", "self")]
-    [InlineData("Personal", "file-manager.personal-files.create.own", "self")]
-    [InlineData("Personal", "file-manager.personal-files.create.all", "foreign")]
-    [InlineData("Avatar", "file-manager.avatars.create", "none")]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.all", "self")]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.own", "self")]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.all", "foreign")]
+    [InlineData(AppFileType.Avatar, "file-manager.avatars.create", "none")]
     public async Task HandleAsync_Should_PersistRootAndReturnLocation_When_CreationIsPermitted(
-        string type, string permission, string ownership)
+        AppFileType type, string permission, string ownership)
     {
         var userId = Guid.NewGuid();
         Guid? ownerId = ownership == "foreign" ? Guid.NewGuid() : ownership == "self" ? userId : null;
@@ -53,7 +55,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         get.Headers.Add(TestAuthenticationHandler.UserIdHeader, userId.ToString());
         get.Headers.Add(
             TestAuthenticationHandler.PermissionsHeader,
-            type == "Personal" ? "file-manager.personal-files.read.all" : "file-manager.avatars.read");
+            type == AppFileType.Personal ? "file-manager.personal-files.read.all" : "file-manager.avatars.read");
         using var detailsResponse = await Fixture.Client.SendAsync(get, TestContext.Current.CancellationToken);
         detailsResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
@@ -63,18 +65,19 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     }
 
     [Theory(DisplayName = "POST folder should inherit parent metadata when child creation is permitted")]
-    [InlineData("Personal", false, false)]
-    [InlineData("Personal", false, true)]
-    [InlineData("Personal", true, false)]
-    [InlineData("Avatar", false, false)]
+    [InlineData(AppFileType.Personal, false, false)]
+    [InlineData(AppFileType.Personal, false, true)]
+    [InlineData(AppFileType.Personal, true, false)]
+    [InlineData(AppFileType.Avatar, false, false)]
     public async Task HandleAsync_Should_InheritParentMetadata_When_ChildCreationIsPermitted(
-        string type, bool foreignOwner, bool explicitOwner)
+        AppFileType type, bool foreignOwner, bool explicitOwner)
     {
         var userId = Guid.NewGuid();
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : userId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : userId : null;
         var parent = await AddParentAsync(type, ownerId);
-        var request = new CreateFolderRequest("Child", type, explicitOwner ? ownerId : null, parent.Id.Value);
-        var permission = type == "Personal"
+        var request = new CreateFolderRequest(
+            "Child", type, explicitOwner ? ownerId : null, parent.Id.Value);
+        var permission = type == AppFileType.Personal
             ? foreignOwner ? "file-manager.personal-files.create.all" : "file-manager.personal-files.create.own"
             : "file-manager.avatars.create";
 
@@ -100,17 +103,17 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     }
 
     [Theory(DisplayName = "POST folder should return forbidden when permission does not authorize the root")]
-    [InlineData("Personal", "file-manager.personal-files.create.own", true)]
-    [InlineData("Personal", "file-manager.personal-files.read.all", false)]
-    [InlineData("Personal", "file-manager.avatars.create", false)]
-    [InlineData("Personal", "", false)]
-    [InlineData("Avatar", "file-manager.personal-files.create.all", false)]
-    [InlineData("Avatar", "file-manager.avatars.read", false)]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.create.own", true)]
+    [InlineData(AppFileType.Personal, "file-manager.personal-files.read.all", false)]
+    [InlineData(AppFileType.Personal, "file-manager.avatars.create", false)]
+    [InlineData(AppFileType.Personal, "", false)]
+    [InlineData(AppFileType.Avatar, "file-manager.personal-files.create.all", false)]
+    [InlineData(AppFileType.Avatar, "file-manager.avatars.read", false)]
     public async Task HandleAsync_Should_ReturnForbidden_When_PermissionDoesNotAuthorizeTheRoot(
-        string type, string permission, bool foreignOwner)
+        AppFileType type, string permission, bool foreignOwner)
     {
         var userId = Guid.NewGuid();
-        Guid? ownerId = type == "Personal" ? foreignOwner ? Guid.NewGuid() : userId : null;
+        Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : userId : null;
         var request = new CreateFolderRequest("Documents", type, ownerId);
 
         using var response = await SendAsync(request, userId.ToString(), permission);
@@ -128,11 +131,11 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     {
         var userId = Guid.NewGuid();
         var parent = await AddParentAsync(
-            kind == "avatar" ? "Avatar" : "Personal",
+            kind == "avatar" ? AppFileType.Avatar : AppFileType.Personal,
             kind == "avatar" ? null : kind == "foreign" ? Guid.NewGuid() : userId,
             deleted: kind == "deleted");
         var request = new CreateFolderRequest(
-            "Child", "Personal", ParentId: kind == "missing" ? Guid.NewGuid() : parent.Id.Value);
+            "Child", AppFileType.Personal, ParentId: kind == "missing" ? Guid.NewGuid() : parent.Id.Value);
 
         using var response = await SendAsync(request, userId.ToString(), "file-manager.personal-files.create.own");
 
@@ -146,9 +149,12 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     public async Task HandleAsync_Should_RejectInconsistentMetadata_When_RequestConflictsWithParent(bool wrongType)
     {
         var userId = Guid.NewGuid();
-        var parent = await AddParentAsync("Personal", userId);
+        var parent = await AddParentAsync(AppFileType.Personal, userId);
         var request = new CreateFolderRequest(
-            "Child", wrongType ? "Avatar" : "Personal", wrongType ? null : Guid.NewGuid(), parent.Id.Value);
+            "Child",
+            wrongType ? AppFileType.Avatar : AppFileType.Personal,
+            wrongType ? null : Guid.NewGuid(),
+            parent.Id.Value);
 
         using var response = await SendAsync(request, userId.ToString(), "file-manager.personal-files.create.all");
 
@@ -164,11 +170,13 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     [InlineData("avatar-owner")]
     public async Task HandleAsync_Should_ReturnBadRequest_When_MetadataIsInvalid(string invalid)
     {
-        var request = new CreateFolderRequest(
-            invalid == "name" ? "../folder" : "Documents",
-            invalid == "type" ? "Other" : invalid == "avatar-owner" ? "Avatar" : "Personal",
-            invalid == "owner" ? Guid.Empty : invalid == "avatar-owner" ? Guid.NewGuid() : null,
-            invalid == "parent" ? Guid.Empty : null);
+        var request = new
+        {
+            Name = invalid == "name" ? "../folder" : "Documents",
+            AllowedFileType = invalid == "type" ? "Other" : invalid == "avatar-owner" ? "Avatar" : "Personal",
+            UserId = invalid == "owner" ? (Guid?)Guid.Empty : invalid == "avatar-owner" ? Guid.NewGuid() : null,
+            ParentId = invalid == "parent" ? (Guid?)Guid.Empty : null
+        };
 
         using var response = await SendAsync(
             request,
@@ -208,7 +216,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     [Fact(DisplayName = "POST folder should require authentication when caller is unauthenticated")]
     public async Task HandleAsync_Should_RequireAuthentication_When_CallerIsUnauthenticated()
     {
-        var request = new CreateFolderRequest("Documents", "Personal");
+        var request = new CreateFolderRequest("Documents", AppFileType.Personal);
 
         using var response = await SendAsync(request, subject: null, "file-manager.personal-files.create.all");
 
@@ -227,11 +235,11 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         return await Fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
-    private async Task<Folder> AddParentAsync(string type, Guid? userId, bool deleted = false)
+    private async Task<Folder> AddParentAsync(AppFileType type, Guid? userId, bool deleted = false)
     {
         var parent = Folder.Create(
             FolderName.Create("Parent").Value,
-            FileType.FromName(type),
+            FileType.FromName(type.ToString()),
             userId is { } id ? UserId.Create(id).Value : null).Value;
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersRepository>();

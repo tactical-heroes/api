@@ -2,9 +2,9 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Mappers;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Roles.Write.DbModels;
@@ -249,7 +249,7 @@ public sealed class UsersRepository(
             return UserNotFound();
         }
 
-        if (status.IsBlocked)
+        if (status == UserStatus.Blocked)
         {
             await userSessionService.RevokeAsync(
                 userId: id,
@@ -258,7 +258,7 @@ public sealed class UsersRepository(
             applicationUser.SecurityStamp = Guid.NewGuid().ToString();
         }
 
-        applicationUser.Status = status.Name;
+        applicationUser.Status = status;
         applicationUser.UpdatedAt = timeProvider.GetUtcNow().UtcDateTime;
         var identityResult = await userManager.UpdateAsync(applicationUser);
 

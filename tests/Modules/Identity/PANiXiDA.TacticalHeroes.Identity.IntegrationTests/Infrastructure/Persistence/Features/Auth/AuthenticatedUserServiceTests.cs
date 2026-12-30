@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 using OpenIddict.Abstractions;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Claims;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Auth;
@@ -22,7 +22,7 @@ public sealed class AuthenticatedUserServiceTests(IntegrationTestFixture fixture
     public async Task GetByIdAsync_Should_LoadCurrentIdentityInOneQuery_When_UserExists()
     {
         var ct = TestContext.Current.CancellationToken;
-        var userId = await AddUserAsync(UserStatus.Active.Name, true);
+        var userId = await AddUserAsync(UserStatus.Active, true);
         await using var scope = Fixture.CreateScope();
         var options = new IdentityOptions();
         options.ClaimsIdentity.SecurityStampClaimType = "custom_stamp";
@@ -47,10 +47,10 @@ public sealed class AuthenticatedUserServiceTests(IntegrationTestFixture fixture
     }
 
     [Theory(DisplayName = "Authenticated user service should reject unavailable accounts when user is unavailable")]
-    [InlineData("Blocked", true)]
-    [InlineData("Active", false)]
+    [InlineData(UserStatus.Blocked, true)]
+    [InlineData(UserStatus.Active, false)]
     public async Task GetByIdAsync_Should_RejectUnavailableAccounts_When_UserIsUnavailable(
-        string status, bool confirmed)
+        UserStatus status, bool confirmed)
     {
         var userId = await AddUserAsync(status, confirmed);
         await using var scope = Fixture.CreateScope();
@@ -75,7 +75,7 @@ public sealed class AuthenticatedUserServiceTests(IntegrationTestFixture fixture
     [Fact(DisplayName = "Authenticated user service should return fresh claims when user changes between reads")]
     public async Task GetByIdAsync_Should_ReturnFreshClaims_When_UserChangesBetweenReads()
     {
-        var userId = await AddUserAsync(UserStatus.Active.Name, true);
+        var userId = await AddUserAsync(UserStatus.Active, true);
         var ct = TestContext.Current.CancellationToken;
         await using var scope = Fixture.CreateScope();
         var service = scope.ServiceProvider.GetRequiredService<IAuthenticatedUserService>();
@@ -98,7 +98,7 @@ public sealed class AuthenticatedUserServiceTests(IntegrationTestFixture fixture
             .ShouldNotBe(before.Value.Claims.Single(claim => claim.Type == stampType).Value);
     }
 
-    private async Task<Guid> AddUserAsync(string status, bool confirmed)
+    private async Task<Guid> AddUserAsync(UserStatus status, bool confirmed)
     {
         await using var scope = Fixture.CreateScope();
         var roles = scope.ServiceProvider.GetRequiredService<RoleManager<ApplicationRole>>();

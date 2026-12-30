@@ -14,6 +14,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Fi
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDownloadUrl;
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreatePersonalUploadUrl;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.CreatePersonalUploadUrl;
 
 [Collection(ManualReconciliationTestCollectionDefinition.Name)]
@@ -45,10 +48,10 @@ public sealed class CreatePersonalFileUploadUrlEndpointTests(ManualReconciliatio
             .ShouldBe($"/api/v1/files/{upload.Id}");
         var pending = await ReadAsync(upload.Id);
         pending.Name.ShouldBe("отчёт.txt");
-        pending.Type.ShouldBe("Personal");
+        pending.Type.ShouldBe(AppFileType.Personal);
         pending.UserId.ShouldBe(userId);
         pending.FolderId.ShouldBe(folder?.Id.Value);
-        pending.Status.ShouldBe("PendingUpload");
+        pending.Status.ShouldBe(AppFileStatus.PendingUpload);
         pending.ContentType.ShouldBeNull();
         pending.Size.ShouldBeNull();
         upload.ExpiresAt.ShouldBeGreaterThan(DateTimeOffset.UtcNow);
@@ -71,12 +74,12 @@ public sealed class CreatePersonalFileUploadUrlEndpointTests(ManualReconciliatio
         }
         using var uploaded = await client.SendAsync(put, cancellationToken);
         uploaded.StatusCode.ShouldBe(HttpStatusCode.OK);
-        (await ReadAsync(upload.Id)).Status.ShouldBe("PendingUpload");
+        (await ReadAsync(upload.Id)).Status.ShouldBe(AppFileStatus.PendingUpload);
         await ReconcileAsync(upload.Id);
         var ready = await ReadAsync(upload.Id);
-        ready.Status.ShouldBe("Ready");
+        ready.Status.ShouldBe(AppFileStatus.Ready);
         ready.UserId.ShouldBe(userId);
-        ready.Type.ShouldBe("Personal");
+        ready.Type.ShouldBe(AppFileType.Personal);
         ready.ContentType.ShouldBe("text/plain");
         ready.Size.ShouldBe(4);
         using var downloadRequest = new HttpRequestMessage(

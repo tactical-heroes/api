@@ -17,7 +17,7 @@ public sealed class UpdateFileCommandValidator : AbstractValidator<UpdateFileCom
             .MustBeValidDomainValue(FileName.Create);
 
         RuleFor(command => command.Type)
-            .MustBeValidDomainValue(FileType.Create);
+            .MustBeValidDomainValue(value => FileType.Create(value.ToString()));
 
         RuleFor(command => command.UserId)
             .MustBeValidDomainValue(UserId.Create);

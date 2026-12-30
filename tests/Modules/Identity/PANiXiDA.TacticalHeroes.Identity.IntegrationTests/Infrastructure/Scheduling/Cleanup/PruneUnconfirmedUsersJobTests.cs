@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Write.DbModels;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Scheduling.Cleanup;
@@ -137,7 +137,7 @@ public sealed class PruneUnconfirmedUsersJobTests(IntegrationTestFixture fixture
             Id = Guid.CreateVersion7(),
             Email = email,
             UserName = email,
-            Status = UserStatus.Active.Name,
+            Status = UserStatus.Active,
             LockoutEnabled = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow

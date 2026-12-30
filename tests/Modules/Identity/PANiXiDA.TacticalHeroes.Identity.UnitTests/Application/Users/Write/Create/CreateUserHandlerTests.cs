@@ -6,6 +6,8 @@ using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Events;
 
+using AppUserStatus = PANiXiDA.TacticalHeroes.Identity.Application.Enumerations.UserStatus;
+
 namespace PANiXiDA.TacticalHeroes.Identity.UnitTests.Application.Users.Write.Create;
 
 public sealed class CreateUserHandlerTests
@@ -37,7 +39,7 @@ public sealed class CreateUserHandlerTests
                 "StrongPassword1!",
                 true,
                 claims,
-                "Active",
+                AppUserStatus.Active,
                 RoleIds: []),
             cancellationToken);
 
@@ -56,14 +58,14 @@ public sealed class CreateUserHandlerTests
 
     [Theory(
         DisplayName = "Create user handler should reject invalid values without persistence when command is invalid")]
-    [InlineData("invalid-email", "hero", "Active", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "", "Active", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "hero", "Unknown", "permission", "heroes.read")]
-    [InlineData("hero@example.com", "hero", "Active", "", "")]
+    [InlineData("invalid-email", "hero", AppUserStatus.Active, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "", AppUserStatus.Active, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "hero", (AppUserStatus)99, "permission", "heroes.read")]
+    [InlineData("hero@example.com", "hero", AppUserStatus.Active, "", "")]
     public async Task HandleAsync_Should_ReturnValidationFailuresWithoutPersisting_When_CommandIsInvalid(
         string email,
         string userName,
-        string status,
+        AppUserStatus status,
         string claimType,
         string claimValue)
     {
@@ -104,7 +106,7 @@ public sealed class CreateUserHandlerTests
                 Password: "StrongPassword1!",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: AppUserStatus.Active,
                 RoleIds: [roleId]),
             cancellationToken);
 
@@ -129,7 +131,7 @@ public sealed class CreateUserHandlerTests
                 Password: "StrongPassword1!",
                 IsConfirmed: true,
                 Claims: [],
-                Status: "Active",
+                Status: AppUserStatus.Active,
                 RoleIds: [Guid.Empty]),
             cancellationToken);
 

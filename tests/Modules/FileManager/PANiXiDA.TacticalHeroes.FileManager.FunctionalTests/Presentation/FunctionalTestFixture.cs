@@ -21,6 +21,8 @@ public class FunctionalTestFixture : IAsyncLifetime
     public HttpClient Client { get; private set; } = null!;
     public S3TestStorage Storage { get; } = new();
 
+    internal FunctionalTestWebApplicationFactory Factory => _factory!;
+
     protected virtual bool ReconciliationScheduleEnabled => true;
 
     public AsyncServiceScope CreateScope()

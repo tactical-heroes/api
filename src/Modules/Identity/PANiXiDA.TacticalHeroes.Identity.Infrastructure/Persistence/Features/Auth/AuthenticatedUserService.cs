@@ -4,7 +4,7 @@ using Microsoft.Extensions.Options;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Common.ReadModels;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Claims;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
@@ -30,7 +30,7 @@ public sealed class AuthenticatedUserService(IdentityReadDbContext dbContext, IO
             return Result.Failure<AuthenticatedUserReadModel>(Error.NotFound(message: "User was not found."));
         }
 
-        if (string.Equals(user.Status, UserStatus.Blocked.Name, StringComparison.Ordinal))
+        if (user.Status == UserStatus.Blocked)
         {
             return Result.Failure<AuthenticatedUserReadModel>(Error.Forbidden(message: "User is blocked."));
         }

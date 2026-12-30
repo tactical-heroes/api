@@ -31,6 +31,7 @@ public sealed class IdentityReadDbContext(
         modelBuilder.Entity<UserReadDbModel>(builder =>
         {
             builder.ToTable("asp_net_users", Schema);
+            builder.Property(user => user.Status).HasConversion<string>();
         });
     }
 

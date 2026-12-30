@@ -12,7 +12,7 @@ public sealed class CreateFolderHandler(FolderCreationService folderCreationServ
     {
         return folderCreationService.CreateAsync(
             name: command.Name,
-            allowedFileType: FileType.Create(command.AllowedFileType).Value,
+            allowedFileType: FileType.Create(command.AllowedFileType.ToString()).Value,
             userId: command.UserId,
             parentId: command.ParentId,
             cancellationToken: cancellationToken);

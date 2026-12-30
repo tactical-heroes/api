@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CreateUploadUrl;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Write.CreateUploadUrl;
@@ -11,7 +12,7 @@ public sealed class CreateFileUploadUrlCommandValidatorTests
     {
         var command = new CreateFileUploadUrlCommand(
             Name: "file.txt",
-            Type: "Personal",
+            Type: FileType.Personal,
             ContentType: "text/plain",
             Size: 4,
             UserId: hasIdentifiers ? Guid.NewGuid() : null,
@@ -25,7 +26,7 @@ public sealed class CreateFileUploadUrlCommandValidatorTests
     [Fact(DisplayName = "Upload URL validator should reject metadata when command is invalid")]
     public void Validate_Should_RejectMetadata_When_CommandIsInvalid()
     {
-        var command = new CreateFileUploadUrlCommand("../file.txt", "Unknown", "text/*", 0, Guid.Empty, Guid.Empty);
+        var command = new CreateFileUploadUrlCommand("../file.txt", (FileType)99, "text/*", 0, Guid.Empty, Guid.Empty);
 
         var result = new CreateFileUploadUrlCommandValidator().Validate(command);
 

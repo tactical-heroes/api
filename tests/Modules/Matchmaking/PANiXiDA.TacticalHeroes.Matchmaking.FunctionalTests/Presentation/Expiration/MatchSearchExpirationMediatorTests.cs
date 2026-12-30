@@ -16,6 +16,8 @@ using static PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Ex
     .MatchSearchExpirationTestSupport;
 using static PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Matching.MatchmakingTestSupport;
 
+using AppMatchSearchStatus = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchSearchStatus;
+
 namespace PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Expiration;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
@@ -53,11 +55,11 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
         ];
         var rows = await ReadAsync(fixture.Services, ids, ct);
         rows.Count.ShouldBe(6);
-        rows.Count(search => search.Status == "Expired").ShouldBe(2);
-        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe("Searching");
-        rows.Single(search => search.Id == matched.Id.Value).Status.ShouldBe("Matched");
-        rows.Single(search => search.Id == closed.Id.Value).Status.ShouldBe("Closed");
-        rows.Single(search => search.Id == cancelled.Id.Value).Status.ShouldBe("Cancelled");
+        rows.Count(search => search.Status == AppMatchSearchStatus.Expired).ShouldBe(2);
+        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Searching);
+        rows.Single(search => search.Id == matched.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Matched);
+        rows.Single(search => search.Id == closed.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Closed);
+        rows.Single(search => search.Id == cancelled.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
         var events = fixture.Services.GetRequiredService<MatchSearchStateChangedProbe>().Events;
         events.Count(@event => @event.MatchSearchId == ranked.Id.Value && @event.Status == "Expired").ShouldBe(1);
         events.Count(@event => @event.MatchSearchId == casual.Id.Value && @event.Status == "Expired").ShouldBe(1);
@@ -79,7 +81,7 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
         {
             await reached.WaitAsync(TimeSpan.FromSeconds(15), ct);
             var before = await ReadAsync(fixture.Services, [search.Id.Value], ct);
-            before.ShouldHaveSingleItem().Status.ShouldBe("Searching");
+            before.ShouldHaveSingleItem().Status.ShouldBe(AppMatchSearchStatus.Searching);
             fixture.Services.GetRequiredService<MatchSearchStateChangedProbe>().Events.ShouldNotContain(
                 @event => @event.MatchSearchId == search.Id.Value && @event.Status == "Expired");
         }
@@ -95,7 +97,7 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
         result.IsSuccess.ShouldBeTrue();
         expired.PlayerId.ShouldBe(search.PlayerId.Value);
         var after = await ReadAsync(fixture.Services, [search.Id.Value], ct);
-        after.ShouldHaveSingleItem().Status.ShouldBe("Expired");
+        after.ShouldHaveSingleItem().Status.ShouldBe(AppMatchSearchStatus.Expired);
     }
 
     [Fact(DisplayName = "Expiration should retry remaining searches when concurrent cancellation rolls back batch")]
@@ -131,8 +133,8 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
         var result = await expiration;
         var beforeRetry = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
         result.Errors.ShouldHaveSingleItem().Type.ShouldBe(ErrorType.Conflict);
-        beforeRetry.Single(search => search.Id == first.Id.Value).Status.ShouldBe("Cancelled");
-        beforeRetry.Single(search => search.Id == second.Id.Value).Status.ShouldBe("Searching");
+        beforeRetry.Single(search => search.Id == first.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+        beforeRetry.Single(search => search.Id == second.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Searching);
         fixture.Services.GetRequiredService<MatchSearchStateChangedProbe>().Events.ShouldNotContain(
             @event => (@event.MatchSearchId == first.Id.Value || @event.MatchSearchId == second.Id.Value)
                 && @event.Status == "Expired");
@@ -143,8 +145,8 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
         retry.IsSuccess.ShouldBeTrue();
         expired.PlayerId.ShouldBe(second.PlayerId.Value);
         var afterRetry = await ReadAsync(fixture.Services, [first.Id.Value, second.Id.Value], ct);
-        afterRetry.Single(search => search.Id == first.Id.Value).Status.ShouldBe("Cancelled");
-        afterRetry.Single(search => search.Id == second.Id.Value).Status.ShouldBe("Expired");
+        afterRetry.Single(search => search.Id == first.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+        afterRetry.Single(search => search.Id == second.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Expired);
     }
 
     [Fact(DisplayName = "Confirmation should preserve expired search when stale pair command is delivered")]
@@ -163,8 +165,8 @@ public sealed class MatchSearchExpirationMediatorTests(FunctionalTestFixture fix
 
         result.IsSuccess.ShouldBeTrue();
         var rows = await ReadAsync(fixture.Services, [overdue.Id.Value, active.Id.Value], ct);
-        rows.Single(search => search.Id == overdue.Id.Value).Status.ShouldBe("Expired");
-        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe("Searching");
+        rows.Single(search => search.Id == overdue.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Expired);
+        rows.Single(search => search.Id == active.Id.Value).Status.ShouldBe(AppMatchSearchStatus.Searching);
         fixture.Services.GetRequiredService<MatchFoundProbe>().Events.ShouldNotContain(
             found => found.FirstMatchSearchId == overdue.Id.Value || found.SecondMatchSearchId == overdue.Id.Value);
     }

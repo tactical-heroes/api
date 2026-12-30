@@ -1,3 +1,5 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users.Write.Unblock;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
@@ -19,6 +21,6 @@ public sealed class UnblockUserEndpointTests(FunctionalTestFixture fixture)
             cancellationToken);
 
         user.ShouldNotBeNull();
-        user.Status.ShouldBe("Active");
+        user.Status.ShouldBe(UserStatus.Active);
     }
 }

@@ -4,10 +4,10 @@ using Microsoft.Extensions.Options;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Write.Login;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Roles.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Roles;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users;
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Domain.Users.ValueObjects;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Mappers;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Options.IdentityProvider;
@@ -383,10 +383,7 @@ public sealed class UserCredentialsService(
 
     private static bool IsBlocked(ApplicationUser applicationUser)
     {
-        return string.Equals(
-            applicationUser.Status,
-            UserStatus.Blocked.Name,
-            StringComparison.Ordinal);
+        return applicationUser.Status == UserStatus.Blocked;
     }
 
     private static Result UserNotFound()

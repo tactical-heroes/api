@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 
@@ -6,11 +7,10 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Read.G
 public sealed class GetFilesQueryValidatorTests
 {
     [Theory(DisplayName = "File list validator should accept query when type and paging are valid")]
-    [InlineData("Personal")]
-    [InlineData("Avatar")]
-    [InlineData(" Personal ")]
+    [InlineData(FileType.Personal)]
+    [InlineData(FileType.Avatar)]
     [InlineData(null)]
-    public void Validate_Should_AcceptQuery_When_TypeAndPagingAreValid(string? type)
+    public void Validate_Should_AcceptQuery_When_TypeAndPagingAreValid(FileType? type)
     {
         var query = new GetFilesQuery(new FilesFilter(type), new PaginationParameters(), SortingParameters.None);
 
@@ -20,10 +20,9 @@ public sealed class GetFilesQueryValidatorTests
     }
 
     [Theory(DisplayName = "File list validator should reject type when type is invalid")]
-    [InlineData("", "File type is required.")]
-    [InlineData(" ", "File type is required.")]
-    [InlineData("Unknown", "File type 'Unknown' is invalid.")]
-    public void Validate_Should_RejectType_When_TypeIsInvalid(string type, string message)
+    [InlineData((FileType)0)]
+    [InlineData((FileType)99)]
+    public void Validate_Should_RejectType_When_TypeIsInvalid(FileType type)
     {
         var query = new GetFilesQuery(new FilesFilter(type), new PaginationParameters(), SortingParameters.None);
 
@@ -31,7 +30,6 @@ public sealed class GetFilesQueryValidatorTests
 
         var error = result.Errors.ShouldHaveSingleItem();
         error.PropertyName.ShouldBe("Filter.Type");
-        error.ErrorMessage.ShouldBe(message);
     }
 
     [Fact(DisplayName = "File list validator should reject owner when user id is empty")]
@@ -52,7 +50,7 @@ public sealed class GetFilesQueryValidatorTests
     public void Validate_Should_RejectPaging_When_LimitsAreExceeded(int number, int size, string property)
     {
         var query = new GetFilesQuery(
-            new FilesFilter("Personal"), new PaginationParameters(number, size), SortingParameters.None);
+            new FilesFilter(FileType.Personal), new PaginationParameters(number, size), SortingParameters.None);
 
         var result = new GetFilesQueryValidator().Validate(query);
 
@@ -66,7 +64,7 @@ public sealed class GetFilesQueryValidatorTests
     public void Validate_Should_RejectSorting_When_FieldIsNotExposed(string field)
     {
         var query = new GetFilesQuery(
-            new FilesFilter("Personal"), new PaginationParameters(), SortingParameters.Ascending(field));
+            new FilesFilter(FileType.Personal), new PaginationParameters(), SortingParameters.Ascending(field));
 
         var result = new GetFilesQueryValidator().Validate(query);
 
@@ -82,7 +80,7 @@ public sealed class GetFilesQueryValidatorTests
     public void Validate_Should_RejectQuery_When_RequiredParametersAreAbsent(string missing)
     {
         var query = new GetFilesQuery(
-            missing == "Filter" ? null! : new FilesFilter("Personal"),
+            missing == "Filter" ? null! : new FilesFilter(FileType.Personal),
             missing == "PaginationParameters" ? null! : new PaginationParameters(),
             missing == "SortingParameters" ? null! : SortingParameters.None);
 

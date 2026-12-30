@@ -10,6 +10,7 @@ using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.Core.Application.Messaging.Scheduling;
 using PANiXiDA.Core.Application.Storage;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Options.FileVersionReconciliation;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
@@ -52,7 +53,7 @@ public sealed class PersonalFileStorageTests(IntegrationTestFixture fixture)
         var file = await db.Set<FileReadDbModel>().SingleAsync(cancellationToken);
         file.Id.ShouldBe(result.Value);
         file.UserId.ShouldBe(userId);
-        file.Status.ShouldBe("Ready");
+        file.Status.ShouldBe(FileStatus.Ready);
         file.Size.ShouldBe(content.Length);
         var storage = verification.ServiceProvider.GetRequiredService<IFileStorage>();
         await using var downloaded = await storage.DownloadAsync(file.StorageKey, cancellationToken);
@@ -88,7 +89,7 @@ public sealed class PersonalFileStorageTests(IntegrationTestFixture fixture)
             await using var verification = Fixture.CreateScope();
             var db = verification.ServiceProvider.GetRequiredService<FileManagerReadDbContext>();
             var pending = await db.Set<FileReadDbModel>().SingleAsync(cancellationToken);
-            pending.Status.ShouldBe("PendingUpload");
+            pending.Status.ShouldBe(FileStatus.PendingUpload);
             pending.UserId.ShouldBe(userId);
             pending.StorageKey.ShouldBe($"personal/{userId:D}/{pending.Id:D}");
             pending.Size.ShouldBeNull();

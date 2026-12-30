@@ -1,8 +1,10 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetList;
 
 public sealed record FolderListItemResponse(
     Guid Id,
     string Name,
-    string AllowedFileType,
+    FileType AllowedFileType,
     Guid? ParentId,
     string? ParentName);

@@ -8,6 +8,7 @@ using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
 
 using PANiXiDA.TacticalHeroes.Identity.Application.Auth.Abstractions;
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.IdentityProvider.Services;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Roles.Write.DbModels;
@@ -38,7 +39,7 @@ public sealed class UserSessionServiceTests(IntegrationTestFixture fixture) : In
             NormalizedUserName = "ROLE-MEMBER",
             Email = "role-member@example.test",
             NormalizedEmail = "ROLE-MEMBER@EXAMPLE.TEST",
-            Status = "Active",
+            Status = UserStatus.Active,
             PasswordHash = "unused-test-password-hash",
             SecurityStamp = Guid.NewGuid().ToString(),
             ConcurrencyStamp = Guid.NewGuid().ToString()
@@ -450,7 +451,7 @@ public sealed class UserSessionServiceTests(IntegrationTestFixture fixture) : In
                 NormalizedUserName = $"MEMBER-{index}",
                 Email = $"member-{index}@example.test",
                 NormalizedEmail = $"MEMBER-{index}@EXAMPLE.TEST",
-                Status = "Active",
+                Status = UserStatus.Active,
                 PasswordHash = "unused-test-password-hash",
                 SecurityStamp = Guid.NewGuid().ToString(),
                 ConcurrencyStamp = Guid.NewGuid().ToString()

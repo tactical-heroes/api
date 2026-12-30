@@ -33,9 +33,12 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
         openApi.StatusCode.ShouldBe(HttpStatusCode.OK);
         var document = asyncApi.RootElement;
         var httpSchemas = openApiDocument.GetProperty("components").GetProperty("schemas");
-        var signalRSchemas = document.GetProperty("components").GetProperty("schemas");
-        AssertEnumeration(nameof(MatchSearchStatus), MatchSearchStatus.GetAll().Select(status => status.Name));
-        AssertEnumeration(nameof(MatchmakingMode), MatchmakingMode.GetAll().Select(mode => mode.Name));
+        var mode = httpSchemas.GetProperty("StartMatchSearchRequest").GetProperty("properties").GetProperty("mode");
+        mode.GetProperty("$ref").GetString().ShouldBe("#/components/schemas/MatchmakingMode");
+        httpSchemas.GetProperty(nameof(MatchmakingMode)).GetProperty("enum").EnumerateArray()
+            .Select(item => item.GetString())
+            .ShouldBe(MatchmakingMode.GetAll().Select(mode => mode.Name), ignoreOrder: true);
+        httpSchemas.TryGetProperty(nameof(MatchSearchStatus), out _).ShouldBeFalse();
 
         var channel = document.GetProperty("channels").EnumerateObject().ShouldHaveSingleItem().Value;
         channel.GetProperty("address").GetString().ShouldBe(MatchSearchHub.Route);
@@ -54,16 +57,13 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
         arguments.GetProperty("maxItems").GetInt32().ShouldBe(1);
         arguments.GetProperty("items").GetProperty("$ref").GetString()
             .ShouldEndWith("/properties/arguments/$defs/" + nameof(MatchSearchStateResponse));
-        arguments.GetProperty("$defs").GetProperty(nameof(MatchSearchStateResponse)).GetProperty("properties")
-            .EnumerateObject()
+        var properties = arguments.GetProperty("$defs").GetProperty(nameof(MatchSearchStateResponse))
+            .GetProperty("properties");
+        properties.EnumerateObject()
             .Select(property => property.Name)
             .ShouldBe(["id", "status", "gameId", "queuedAt", "expiresAt"], ignoreOrder: true);
-
-        void AssertEnumeration(string name, IEnumerable<string> values)
-        {
-            var schema = httpSchemas.GetProperty(name);
-            schema.GetProperty("enum").EnumerateArray().Select(value => value.GetString()).ShouldBe(values);
-            JsonElement.DeepEquals(schema, signalRSchemas.GetProperty(name)).ShouldBeTrue();
-        }
+        properties.GetProperty("status").GetProperty("enum").EnumerateArray()
+            .Select(item => item.GetString())
+            .ShouldBe(MatchSearchStatus.GetAll().Select(status => status.Name).Append(null), ignoreOrder: true);
     }
 }

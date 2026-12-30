@@ -18,7 +18,7 @@ internal sealed class UserDetailsReadModelMapper
             UserName: user.UserName!,
             IsConfirmed: user.EmailConfirmed,
             Status: user.Status,
-            StatusDisplayName: UserStatus.FromName(name: user.Status).DisplayName,
+            StatusDisplayName: UserStatus.FromName(name: user.Status.ToString()).DisplayName,
             Claims: user.Claims
                 .Select(claim => new Claim(
                     type: claim.ClaimType!,

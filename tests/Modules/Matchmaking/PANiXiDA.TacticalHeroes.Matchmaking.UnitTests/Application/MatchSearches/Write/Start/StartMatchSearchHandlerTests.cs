@@ -10,6 +10,8 @@ using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Players;
 
 using static PANiXiDA.TacticalHeroes.Matchmaking.UnitTests.Matchmaking.MatchmakingTestData;
 
+using AppMatchmakingMode = PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations.MatchmakingMode;
+
 namespace PANiXiDA.TacticalHeroes.Matchmaking.UnitTests.Application.MatchSearches.Write.Start;
 
 public sealed class StartMatchSearchHandlerTests
@@ -57,7 +59,7 @@ public sealed class StartMatchSearchHandlerTests
         var context = new HandlerContext();
 
         var result = await context.Handler.HandleAsync(
-            new StartMatchSearchCommand(Guid.Empty, "Unknown"), TestContext.Current.CancellationToken);
+            new StartMatchSearchCommand(Guid.Empty, (AppMatchmakingMode)99), TestContext.Current.CancellationToken);
 
         result.Errors.Count.ShouldBe(2);
         await context.Players.DidNotReceiveWithAnyArgs()
@@ -174,7 +176,7 @@ public sealed class StartMatchSearchHandlerTests
 
         public Guid UserId { get; } = Guid.CreateVersion7();
         public PlayerReadModel Player { get; } = new(Guid.CreateVersion7(), 1742);
-        public StartMatchSearchCommand Command { get; } = new(Guid.CreateVersion7(), "RankedDuel");
+        public StartMatchSearchCommand Command { get; } = new(Guid.CreateVersion7(), AppMatchmakingMode.RankedDuel);
         public IMatchSearchesRepository Repository { get; } = Substitute.For<IMatchSearchesRepository>();
         public IPlayersClient Players { get; } = Substitute.For<IPlayersClient>();
         public IBuildsClient Builds { get; } = Substitute.For<IBuildsClient>();

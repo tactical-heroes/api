@@ -14,6 +14,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.IntegrationTests.Infrastructure.Persistence.Features.Folders.Read;
@@ -36,7 +37,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
         var options = await repository.GetSelectOptionsAsync(
-            new FoldersFilter(" ATL ", "Personal", owner),
+            new FoldersFilter(" ATL ", AppFileType.Personal, owner),
             new LimitParameters(1),
             cancellationToken);
 
@@ -130,7 +131,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
 
         model.Id.ShouldBe(folder.Id.Value);
         model.Name.ShouldBe(folder.Name.Value);
-        model.AllowedFileType.ShouldBe(folder.AllowedFileType.Name);
+        model.AllowedFileType.ToString().ShouldBe(folder.AllowedFileType.Name);
         model.UserId.ShouldBe(userId?.Value);
         model.ParentId.ShouldBe(folder.ParentId?.Value);
         model.CreatedAt.ShouldBe(persisted.GetValue<DateTime>("CreatedAt"));
@@ -180,13 +181,13 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
     }
 
     [Theory(DisplayName = "Folder repository should filter before paging when type and owner vary")]
-    [InlineData("Personal", true, 2, "Gamma")]
-    [InlineData("Personal", false, 4, "Beta")]
-    [InlineData("Avatar", false, 1, "Avatar")]
+    [InlineData(AppFileType.Personal, true, 2, "Gamma")]
+    [InlineData(AppFileType.Personal, false, 4, "Beta")]
+    [InlineData(AppFileType.Avatar, false, 1, "Avatar")]
     [InlineData(null, true, 3, "Avatar")]
     [InlineData(null, false, 5, "Avatar")]
     public async Task GetPageAsync_Should_FilterBeforePaging_When_TypeAndOwnerVary(
-        string? type,
+        AppFileType? type,
         bool own,
         long total,
         string name)
@@ -203,7 +204,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
 
         var page = await repository.GetPageAsync(
             new FoldersFilter(AllowedFileType: type, UserId: own ? userId : null),
-            new PaginationParameters(type == "Avatar" ? 1 : 2, 1),
+            new PaginationParameters(type == AppFileType.Avatar ? 1 : 2, 1),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
 
@@ -212,8 +213,8 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         scope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>().ChangeTracker.Entries().ShouldBeEmpty();
     }
 
-    [Fact(DisplayName = "Folder repository should search inside the selection when search and type have whitespace")]
-    public async Task GetPageAsync_Should_SearchInsideSelection_When_SearchAndTypeHaveWhitespace()
+    [Fact(DisplayName = "Folder repository should search inside the selection when search has whitespace")]
+    public async Task GetPageAsync_Should_SearchInsideSelection_When_SearchHasWhitespace()
     {
         var userId = Guid.NewGuid();
         var folder = await AddFolderAsync("Annual REPORT", "Personal", userId);
@@ -224,7 +225,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FoldersFilter(Search: " RePoRt ", AllowedFileType: " Personal ", UserId: userId),
+            new FoldersFilter(Search: " RePoRt ", AllowedFileType: AppFileType.Personal, UserId: userId),
             new PaginationParameters(),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
@@ -256,14 +257,14 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FoldersFilter(AllowedFileType: "Avatar"),
+            new FoldersFilter(AllowedFileType: AppFileType.Avatar),
             new PaginationParameters(),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
 
         var item = page.Items.Single(folder => folder.Id == child.Id.Value);
         item.Name.ShouldBe(child.Name.Value);
-        item.AllowedFileType.ShouldBe("Avatar");
+        item.AllowedFileType.ShouldBe(AppFileType.Avatar);
         item.ParentId.ShouldBe(parent.Id.Value);
         item.ParentName.ShouldBe(parentDeleted ? null : parent.Name.Value);
         page.TotalCount.ShouldBe(parentDeleted ? 1 : 2);
@@ -283,7 +284,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var second = await AddFolderAsync("Same", "Avatar", null);
         await using var scope = Fixture.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
-        var filter = new FoldersFilter(AllowedFileType: "Avatar");
+        var filter = new FoldersFilter(AllowedFileType: AppFileType.Avatar);
 
         var firstPage = await repository.GetPageAsync(
             filter,
@@ -314,7 +315,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FoldersFilter(AllowedFileType: "Avatar"),
+            new FoldersFilter(AllowedFileType: AppFileType.Avatar),
             new PaginationParameters(2, 1),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
@@ -365,7 +366,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
-        details.AllowedFileType.ShouldBe(type);
+        details.AllowedFileType.ToString().ShouldBe(type);
         details.UserId.ShouldBe(userId);
         details.ParentId.ShouldBe(parentState == "root" ? null : parent.Id.Value);
         details.ParentName.ShouldBe(parentState == "nested" ? "Parent" : null);
@@ -680,14 +681,14 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
 
-        var filter = new FolderContentsFilter(FolderId: folder.Id.Value, AllowedFileTypes: ["Avatar"]);
+        var filter = new FolderContentsFilter(FolderId: folder.Id.Value, AllowedFileTypes: [AppFileType.Avatar]);
         var page = await repository.GetContentsPageAsync(
             filter: filter,
             paginationParameters: new PaginationParameters(PageNumber: 2, PageSize: 1),
             sortingParameters: SortingParameters.Descending(nameof(FolderContentItemReadModel.Name)),
             cancellationToken: ct);
         var wrongType = await repository.GetContentsPageAsync(
-            filter: filter with { AllowedFileTypes = ["Personal"] },
+            filter: filter with { AllowedFileTypes = [AppFileType.Personal] },
             paginationParameters: new PaginationParameters(),
             sortingParameters: SortingParameters.None,
             cancellationToken: ct);
@@ -722,7 +723,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var file = File.Create(FileName.Create("Report.txt").Value, FileType.Personal, owner).Value;
         file.MoveTo(folder).IsSuccess.ShouldBeTrue();
         var folderId = folder.Id.Value;
-        var filter = new FolderContentsFilter(folderId, [folder.AllowedFileType.Name], owner.Value);
+        var filter = new FolderContentsFilter(folderId, [AppFileType.Personal], owner.Value);
         var pagination = new PaginationParameters();
         await using var scope = Fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<FileManagerWriteDbContext>();
@@ -763,7 +764,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         }
         await using var readScope = Fixture.CreateScope();
         var repository = readScope.ServiceProvider.GetRequiredService<IFoldersReadRepository>();
-        var filter = new FolderContentsFilter(AllowedFileTypes: ["Personal"], UserId: user.Value);
+        var filter = new FolderContentsFilter(AllowedFileTypes: [AppFileType.Personal], UserId: user.Value);
 
         var page = await repository.GetContentsPageAsync(
             filter: filter,

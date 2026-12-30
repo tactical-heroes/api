@@ -5,7 +5,6 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
@@ -15,6 +14,8 @@ using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Folders.Read.DbModels;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.IntegrationTests.Infrastructure.Persistence.Features.Files.Read;
@@ -59,10 +60,10 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         model.ShouldNotBeNull();
         model.Id.ShouldBe(file.Id.Value);
         model.Name.ShouldBe(file.Name.Value);
-        model.Type.ShouldBe(file.Type.Name);
+        model.Type.ToString().ShouldBe(file.Type.Name);
         model.UserId.ShouldBe(file.UserId?.Value);
         model.FolderId.ShouldBe(folder.Id.Value);
-        model.Status.ShouldBe(completed ? FileStatus.Ready.Name : FileStatus.PendingUpload.Name);
+        model.Status.ShouldBe(completed ? AppFileStatus.Ready : AppFileStatus.PendingUpload);
         model.ContentType.ShouldBe(completed ? "image/png" : null);
         model.Size.ShouldBe(completed ? 4096L : null);
         scope.ServiceProvider.GetRequiredService<FileManagerReadDbContext>().ChangeTracker.Entries().ShouldBeEmpty();
@@ -163,10 +164,10 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         model.Id.ShouldBe(file.Id.Value);
         model.Name.ShouldBe(file.Name.Value);
         model.StorageKey.ShouldBe(file.StorageKey.Value);
-        model.Type.ShouldBe(file.Type.Name);
+        model.Type.ToString().ShouldBe(file.Type.Name);
         model.UserId.ShouldBe(file.UserId?.Value);
         model.FolderId.ShouldBeNull();
-        model.Status.ShouldBe(completed ? FileStatus.Ready.Name : FileStatus.PendingUpload.Name);
+        model.Status.ShouldBe(completed ? AppFileStatus.Ready : AppFileStatus.PendingUpload);
         model.ContentType.ShouldBe(completed ? "image/png" : null);
         model.Size.ShouldBe(completed ? 4096L : null);
         model.CreatedAt.ShouldBe(persisted.GetValue<DateTime>("CreatedAt"));
@@ -221,11 +222,11 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
     }
 
     [Theory(DisplayName = "File list repository should restrict rows before paging when access scope varies")]
-    [InlineData("Personal", true, 2, "Gamma")]
-    [InlineData("Personal", false, 4, "Beta")]
-    [InlineData("Avatar", false, 1, "Avatar")]
+    [InlineData(AppFileType.Personal, true, 2, "Gamma")]
+    [InlineData(AppFileType.Personal, false, 4, "Beta")]
+    [InlineData(AppFileType.Avatar, false, 1, "Avatar")]
     public async Task GetPageAsync_Should_RestrictRowsBeforePaging_When_AccessScopeVaries(
-        string type,
+        AppFileType type,
         bool own,
         long expectedTotal,
         string expectedName)
@@ -242,7 +243,7 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
 
         var page = await repository.GetPageAsync(
             new FilesFilter(type, UserId: own ? userId : null),
-            new PaginationParameters(type == "Avatar" ? 1 : 2, 1),
+            new PaginationParameters(type == AppFileType.Avatar ? 1 : 2, 1),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
 
@@ -268,7 +269,7 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FilesFilter("Personal", " RePoRt ", userId),
+            new FilesFilter(AppFileType.Personal, " RePoRt ", userId),
             new PaginationParameters(),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
@@ -289,13 +290,13 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FilesFilter("Personal", UserId: userId),
+            new FilesFilter(AppFileType.Personal, UserId: userId),
             new PaginationParameters(),
             SortingParameters.None,
             TestContext.Current.CancellationToken);
 
         var item = page.Items.ShouldHaveSingleItem();
-        item.Status.ShouldBe(status);
+        item.Status.ToString().ShouldBe(status);
         item.ContentType.ShouldBe(status == "PendingUpload" ? null : "text/plain");
         item.Size.ShouldBe(status == "PendingUpload" ? null : 4L);
     }
@@ -309,7 +310,7 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         var repository = scope.ServiceProvider.GetRequiredService<IFilesReadRepository>();
 
         var page = await repository.GetPageAsync(
-            new FilesFilter("Personal", UserId: userId),
+            new FilesFilter(AppFileType.Personal, UserId: userId),
             new PaginationParameters(3, 1),
             SortingParameters.Descending("Name"),
             TestContext.Current.CancellationToken);
@@ -323,11 +324,11 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
         DisplayName = "File list repository should apply filters before paging when type and owner vary")]
     [InlineData(null, false, 6, "Charlie avatar", "Delta personal")]
     [InlineData(null, true, 4, "Delta personal", "Foxtrot avatar")]
-    [InlineData("Personal", false, 4, "Delta personal", "Echo foreign")]
-    [InlineData("Personal", true, 2, "Alpha personal", "Delta personal")]
-    [InlineData("Avatar", false, 2, "Charlie avatar", "Foxtrot avatar")]
+    [InlineData(AppFileType.Personal, false, 4, "Delta personal", "Echo foreign")]
+    [InlineData(AppFileType.Personal, true, 2, "Alpha personal", "Delta personal")]
+    [InlineData(AppFileType.Avatar, false, 2, "Charlie avatar", "Foxtrot avatar")]
     public async Task GetPageAsync_Should_ApplyFiltersBeforePaging_When_TypeAndOwnerVary(
-        string? type,
+        AppFileType? type,
         bool own,
         long total,
         string first,
@@ -357,9 +358,9 @@ public sealed class FilesReadRepositoryTests(IntegrationTestFixture fixture)
     }
 
     [Theory(DisplayName = "File list repository should apply type filter when a type filter is supplied")]
-    [InlineData("Personal", 2)]
-    [InlineData("Avatar", 1)]
-    public async Task GetPageAsync_Should_ApplyTypeFilter_When_ATypeFilterIsSupplied(string type, long total)
+    [InlineData(AppFileType.Personal, 2)]
+    [InlineData(AppFileType.Avatar, 1)]
+    public async Task GetPageAsync_Should_ApplyTypeFilter_When_ATypeFilterIsSupplied(AppFileType type, long total)
     {
         await AddFileAsync("Owned", "Personal", Guid.NewGuid());
         await AddFileAsync("Other", "Personal", Guid.NewGuid());

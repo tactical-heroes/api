@@ -27,7 +27,7 @@ public sealed class UpdateFileHandler(
     {
         var id = FileId.Create(command.Id);
         var name = FileName.Create(command.Name);
-        var type = FileType.Create(command.Type);
+        var type = FileType.Create(command.Type.ToString());
         var ownerId = UserId.Create(command.UserId);
         var folderId = FolderId.Create(command.FolderId);
         var validation = Result.Combine(id, name, type, ownerId, folderId);

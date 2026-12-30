@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Users.Write.Block;
@@ -36,7 +37,7 @@ public sealed class BlockUserEndpointTests(FunctionalTestFixture fixture)
             cancellationToken);
 
         user.ShouldNotBeNull();
-        user.Status.ShouldBe("Blocked");
+        user.Status.ShouldBe(UserStatus.Blocked);
         using var response = await userClient.GetAsync($"/api/v1/users/{createdUser.Id}", cancellationToken);
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
@@ -68,7 +69,7 @@ public sealed class BlockUserEndpointTests(FunctionalTestFixture fixture)
         var active = await UserDatabaseTestHelper.FindAsync(Fixture, user.Id, ct);
         var unrelatedAfter = await UserDatabaseTestHelper.FindAsync(Fixture, unrelatedUser.Id, ct);
         blocked!.SecurityStamp.ShouldNotBe(before!.SecurityStamp);
-        active!.Status.ShouldBe("Active");
+        active!.Status.ShouldBe(UserStatus.Active);
         active.SecurityStamp.ShouldBe(blocked.SecurityStamp);
         unrelatedAfter!.SecurityStamp.ShouldBe(unrelatedBefore!.SecurityStamp);
         await AssertAccessAsync(current, currentTokens.AccessToken, HttpStatusCode.Unauthorized, ct);

@@ -90,7 +90,7 @@ public sealed class FolderAccessPolicy(ICurrentUser currentUser, FileAccessPolic
             return Result.Failure<FolderContentsFilter>(Error.Forbidden("Access to folders is denied."));
         }
 
-        var personalType = FileType.Personal.Name;
+        var personalType = Enumerations.FileType.Personal;
         var ownPersonal = allowedFileTypes.Contains(personalType)
             && !CanRead(new FoldersFilter(AllowedFileType: personalType));
 

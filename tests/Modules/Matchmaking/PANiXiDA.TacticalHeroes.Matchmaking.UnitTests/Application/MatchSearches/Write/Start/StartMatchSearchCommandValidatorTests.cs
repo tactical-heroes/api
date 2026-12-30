@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Write.Start;
 
 namespace PANiXiDA.TacticalHeroes.Matchmaking.UnitTests.Application.MatchSearches.Write.Start;
@@ -5,9 +6,9 @@ namespace PANiXiDA.TacticalHeroes.Matchmaking.UnitTests.Application.MatchSearche
 public sealed class StartMatchSearchCommandValidatorTests
 {
     [Theory(DisplayName = "Validator should accept request when mode is supported")]
-    [InlineData("RankedDuel")]
-    [InlineData("CasualDuel")]
-    public void Validate_Should_AcceptRequest_When_ModeIsSupported(string mode)
+    [InlineData(MatchmakingMode.RankedDuel)]
+    [InlineData(MatchmakingMode.CasualDuel)]
+    public void Validate_Should_AcceptRequest_When_ModeIsSupported(MatchmakingMode mode)
     {
         var validator = new StartMatchSearchCommandValidator();
 
@@ -21,15 +22,15 @@ public sealed class StartMatchSearchCommandValidatorTests
     {
         var validator = new StartMatchSearchCommandValidator();
 
-        var result = validator.Validate(new StartMatchSearchCommand(Guid.Empty, "RankedDuel"));
+        var result = validator.Validate(new StartMatchSearchCommand(Guid.Empty, MatchmakingMode.RankedDuel));
 
         result.Errors.ShouldContain(error => error.PropertyName == nameof(StartMatchSearchCommand.BuildId));
     }
 
     [Theory(DisplayName = "Validator should reject request when mode is invalid")]
-    [InlineData("")]
-    [InlineData("Unknown")]
-    public void Validate_Should_RejectRequest_When_ModeIsInvalid(string mode)
+    [InlineData((MatchmakingMode)0)]
+    [InlineData((MatchmakingMode)99)]
+    public void Validate_Should_RejectRequest_When_ModeIsInvalid(MatchmakingMode mode)
     {
         var validator = new StartMatchSearchCommandValidator();
 

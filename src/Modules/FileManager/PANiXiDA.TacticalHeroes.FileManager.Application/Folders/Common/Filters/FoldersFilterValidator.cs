@@ -9,7 +9,7 @@ public sealed class FoldersFilterValidator : AbstractValidator<FoldersFilter>
     public FoldersFilterValidator()
     {
         RuleFor(filter => filter.AllowedFileType)
-            .MustBeValidDomainValue(FileType.CreateOptional);
+            .MustBeValidDomainValue(value => FileType.CreateOptional(value?.ToString()));
 
         RuleFor(filter => filter.UserId)
             .MustBeValidDomainValue(value => UserId.Create(value.GetValueOrDefault()))

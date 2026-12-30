@@ -21,7 +21,7 @@ public sealed class CreateUserHandler(IUsersRepository usersRepository)
     {
         var emailResult = Email.Create(value: command.Email);
         var userNameResult = UserName.Create(value: command.UserName);
-        var statusResult = UserStatus.Create(value: command.Status);
+        var statusResult = UserStatus.Create(value: command.Status.ToString());
         var roleIdsResult = RoleId.Create(command.RoleIds);
         var validationResult = Result.Combine(emailResult, userNameResult, statusResult, roleIdsResult);
 

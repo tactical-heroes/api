@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
@@ -10,11 +11,11 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Files.Read.G
 public sealed class GetFilesHandlerTests
 {
     [Theory(DisplayName = "File list handler should pass policy access to the repository when reading is allowed")]
-    [InlineData(" Personal ", "file-manager.personal-files.read.own", true)]
-    [InlineData("Personal", "file-manager.personal-files.read.all", false)]
-    [InlineData("Avatar", "file-manager.avatars.read", false)]
+    [InlineData(FileType.Personal, "file-manager.personal-files.read.own", true)]
+    [InlineData(FileType.Personal, "file-manager.personal-files.read.all", false)]
+    [InlineData(FileType.Avatar, "file-manager.avatars.read", false)]
     public async Task HandleAsync_Should_PassPolicyAccessToRepository_When_ReadingIsAllowed(
-        string type, string permission, bool own)
+        FileType type, string permission, bool own)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var userId = Guid.NewGuid();
@@ -49,12 +50,14 @@ public sealed class GetFilesHandlerTests
     }
 
     [Theory(DisplayName = "File list handler should avoid the repository when requested type is forbidden")]
-    [InlineData("Personal", "")]
+    [InlineData(FileType.Personal, "")]
     [InlineData(null, "")]
-    [InlineData("Personal", "file-manager.avatars.read")]
-    [InlineData("Personal", "file-manager.personal-files.create.all")]
-    [InlineData("Avatar", "file-manager.personal-files.read.all")]
-    public async Task HandleAsync_Should_AvoidRepository_When_RequestedTypeIsForbidden(string? type, string permission)
+    [InlineData(FileType.Personal, "file-manager.avatars.read")]
+    [InlineData(FileType.Personal, "file-manager.personal-files.create.all")]
+    [InlineData(FileType.Avatar, "file-manager.personal-files.read.all")]
+    public async Task HandleAsync_Should_AvoidRepository_When_RequestedTypeIsForbidden(
+        FileType? type,
+        string permission)
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         currentUser.HasPermission(permission).Returns(true);
@@ -77,7 +80,7 @@ public sealed class GetFilesHandlerTests
         var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
 
         var result = await handler.HandleAsync(
-            new GetFilesQuery(new FilesFilter("Personal"), new PaginationParameters(), SortingParameters.None),
+            new GetFilesQuery(new FilesFilter(FileType.Personal), new PaginationParameters(), SortingParameters.None),
             TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleError(ErrorType.Unauthorized, "A user account is required.");
@@ -92,7 +95,7 @@ public sealed class GetFilesHandlerTests
         var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
 
         var result = await handler.HandleAsync(
-            new GetFilesQuery(new FilesFilter("Unknown"), new PaginationParameters(), SortingParameters.None),
+            new GetFilesQuery(new FilesFilter((FileType)99), new PaginationParameters(), SortingParameters.None),
             TestContext.Current.CancellationToken);
 
         result.ShouldHaveSingleError(ErrorType.Forbidden, "Access to files is denied.");

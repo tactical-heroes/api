@@ -19,6 +19,9 @@ using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDe
 using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreatePersonal;
 using PANiXiDA.TacticalHeroes.Testing.Storage;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
+using AppFileType = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileType;
+
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.CreatePersonal;
 
 public sealed class CreatePersonalFileEndpointTests(FunctionalTestFixture fixture)
@@ -63,7 +66,7 @@ public sealed class CreatePersonalFileEndpointTests(FunctionalTestFixture fixtur
         details.Id.ShouldBe(body.Id);
         details.Name.ShouldBe("file.bin");
         details.FolderId.ShouldBe(folderId);
-        details.Status.ShouldBe("Ready");
+        details.Status.ShouldBe(AppFileStatus.Ready);
         details.ContentType.ShouldBe("application/octet-stream");
         details.Size.ShouldBe(size);
 
@@ -72,10 +75,10 @@ public sealed class CreatePersonalFileEndpointTests(FunctionalTestFixture fixtur
         var file = await db.Set<FileReadDbModel>().SingleAsync(cancellationToken);
         file.Id.ShouldBe(body.Id);
         file.Name.ShouldBe("file.bin");
-        file.Type.ShouldBe("Personal");
+        file.Type.ShouldBe(AppFileType.Personal);
         file.UserId.ShouldBe(userId);
         file.FolderId.ShouldBe(folderId);
-        file.Status.ShouldBe("Ready");
+        file.Status.ShouldBe(AppFileStatus.Ready);
         file.Size.ShouldBe(size);
         file.ContentType.ShouldBe("application/octet-stream");
         file.StorageKey.ShouldBe($"personal/{userId:D}/{body.Id:D}");

@@ -42,7 +42,7 @@ public sealed class RenameFolderEndpointTests(ManualReconciliationTestFixture fi
         response.StatusCode.ShouldBe(allowed ? HttpStatusCode.NoContent : HttpStatusCode.NotFound);
         var stored = await ReadAsync(folder.Id.Value);
         stored.Name.ShouldBe(allowed ? "Heroes" : "Documents");
-        stored.AllowedFileType.ShouldBe(type);
+        stored.AllowedFileType.ToString().ShouldBe(type);
         stored.UserId.ShouldBe(folder.UserId?.Value);
         stored.ParentId.ShouldBeNull();
         stored.DeletedAt.ShouldBeNull();
@@ -77,7 +77,7 @@ public sealed class RenameFolderEndpointTests(ManualReconciliationTestFixture fi
         stored.Name.ShouldBe("Heroes");
         stored.ParentId.ShouldBe(root.Id.Value);
         stored.UserId.ShouldBe(folder.UserId?.Value);
-        stored.AllowedFileType.ShouldBe(type);
+        stored.AllowedFileType.ToString().ShouldBe(type);
         (await ReadAsync(root.Id.Value)).Name.ShouldBe("Documents");
         using var request = new HttpRequestMessage(HttpMethod.Get, $"{Route}/{child.Id.Value}");
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, userId.ToString());

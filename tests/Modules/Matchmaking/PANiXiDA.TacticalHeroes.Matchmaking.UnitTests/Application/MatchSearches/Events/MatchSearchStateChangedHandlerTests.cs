@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Abstractions;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.Matchmaking.Application.MatchSearches.Events;
@@ -17,7 +18,7 @@ public sealed class MatchSearchStateChangedHandlerTests
         var handler = new MatchSearchStateChangedHandler(notifier, repository);
         var changed = new MatchSearchStateChanged(Guid.NewGuid(), Guid.NewGuid(), "Matched", Guid.NewGuid());
         var ct = TestContext.Current.CancellationToken;
-        var current = new MatchSearchReadModel(Guid.NewGuid(), "Cancelled", null, null, null);
+        var current = new MatchSearchReadModel(Guid.NewGuid(), MatchSearchStatus.Cancelled, null, null, null);
         repository.GetStateByPlayerIdAsync(changed.PlayerId, ct).Returns(exists ? current : null);
 
         await handler.HandleAsync(changed, ct);

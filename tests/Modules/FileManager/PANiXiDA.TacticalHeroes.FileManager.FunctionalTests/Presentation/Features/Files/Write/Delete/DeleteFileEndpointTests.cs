@@ -15,6 +15,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Features.Files.Read.DbModels;
 
+using AppFileStatus = PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations.FileStatus;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files.Write.Delete;
@@ -43,7 +44,7 @@ public sealed class DeleteFileEndpointTests(ManualReconciliationTestFixture fixt
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
         (await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken)).ShouldBeEmpty();
         var stored = await ReadFileAsync(file);
-        stored.Status.ShouldBe("Deleting");
+        stored.Status.ShouldBe(AppFileStatus.Deleting);
         stored.DeletedAt.ShouldBeNull();
         (await GetMetadataAsync(file)).ShouldNotBeNull();
         using var repeated = await SendDeleteAsync(file.Id.Value, userId, permission);
@@ -74,7 +75,7 @@ public sealed class DeleteFileEndpointTests(ManualReconciliationTestFixture fixt
         using var response = await SendDeleteAsync(file.Id.Value, userId, "file-manager.personal-files.delete.all");
 
         response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
-        (await ReadFileAsync(file)).Status.ShouldBe("Deleting");
+        (await ReadFileAsync(file)).Status.ShouldBe(AppFileStatus.Deleting);
     }
 
     [Theory(DisplayName = "Delete endpoint should preserve file when matching delete permission is absent")]
@@ -99,7 +100,7 @@ public sealed class DeleteFileEndpointTests(ManualReconciliationTestFixture fixt
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         var stored = await ReadFileAsync(file);
-        stored.Status.ShouldBe("Ready");
+        stored.Status.ShouldBe(AppFileStatus.Ready);
         stored.DeletedAt.ShouldBeNull();
         (await GetMetadataAsync(file)).ShouldNotBeNull();
     }
@@ -208,7 +209,7 @@ public sealed class DeleteFileEndpointTests(ManualReconciliationTestFixture fixt
         repository.Update(stale);
         await Should.ThrowAsync<ConcurrencyException>(() => UnitOfWork(staleScope.ServiceProvider)
             .SaveChangesAsync(TestContext.Current.CancellationToken));
-        (await ReadFileAsync(file)).Status.ShouldBe("Deleting");
+        (await ReadFileAsync(file)).Status.ShouldBe(AppFileStatus.Deleting);
         await ReconcileAsync();
         await AssertDeletedAsync(file);
         await UploadAsync(file);
@@ -235,7 +236,7 @@ public sealed class DeleteFileEndpointTests(ManualReconciliationTestFixture fixt
             response.StatusCode.ShouldBe(HttpStatusCode.Accepted);
             await ReconcileAsync();
             var stored = await ReadFileAsync(file);
-            stored.Status.ShouldBe("Deleting");
+            stored.Status.ShouldBe(AppFileStatus.Deleting);
             stored.DeletedAt.ShouldBeNull();
         }
         finally

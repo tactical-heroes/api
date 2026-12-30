@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Update;
@@ -7,5 +8,5 @@ public sealed record UpdateUserRequest(
     string UserName,
     bool IsConfirmed,
     IReadOnlyCollection<Claim> Claims,
-    string Status,
+    UserStatus Status,
     IReadOnlyCollection<Guid> RoleIds);

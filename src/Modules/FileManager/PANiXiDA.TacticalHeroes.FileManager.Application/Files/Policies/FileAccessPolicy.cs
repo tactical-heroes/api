@@ -31,7 +31,7 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
     public bool CanRead(File file)
     {
-        return CanRead(file.Type.Name, file.UserId?.Value);
+        return CanRead(Enum.Parse<Enumerations.FileType>(file.Type.Name), file.UserId?.Value);
     }
 
     public bool CanRead(FilesFilter filter)
@@ -39,9 +39,9 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
         return CanRead(filter.Type, filter.UserId);
     }
 
-    public string[] GetReadableTypes(Guid? userId)
+    public Enumerations.FileType[] GetReadableTypes(Guid? userId)
     {
-        return [.. FileType.GetAll().Select(type => type.Name).Where(type => CanRead(type, userId))];
+        return [.. Enum.GetValues<Enumerations.FileType>().Where(type => CanRead(type, userId))];
     }
 
     public bool CanUpdate(File file)
@@ -102,7 +102,7 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
             : Result.Failure<FilesFilter>(Error.Forbidden("Access to files is denied."));
     }
 
-    private bool CanRead(string? type, Guid? userId)
+    private bool CanRead(Enumerations.FileType? type, Guid? userId)
     {
         if (!currentUser.IsAuthenticated)
         {
@@ -111,12 +111,10 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
         if (type is null)
         {
-            return GetReadableTypes(userId).Length == FileType.GetAll().Count;
+            return Enum.GetValues<Enumerations.FileType>().All(value => CanRead(value, userId));
         }
 
-        type = type.Trim();
-
-        if (type == FileType.Personal.Name)
+        if (type == Enumerations.FileType.Personal)
         {
             return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.ReadAll.Code)
                 || (userId is { } ownerId
@@ -124,7 +122,7 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
                     && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.ReadOwn.Code));
         }
 
-        return type == FileType.Avatar.Name
+        return type == Enumerations.FileType.Avatar
             && currentUser.HasPermission(Permissions.FileManager.Avatars.Read.Code);
     }
 }

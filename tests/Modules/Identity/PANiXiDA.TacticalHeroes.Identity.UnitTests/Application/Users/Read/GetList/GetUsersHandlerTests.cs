@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Abstractions;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Common.Filters;
 using PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetList;
@@ -19,8 +20,8 @@ public sealed class GetUsersHandlerTests
                 "hero@example.com",
                 "hero",
                 true,
-                "Active",
-                "Active")],
+                UserStatus.Active,
+                "Активный")],
             1,
             20,
             1);

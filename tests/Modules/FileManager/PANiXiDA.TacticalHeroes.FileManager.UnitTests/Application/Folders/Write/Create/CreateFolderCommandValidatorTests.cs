@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Write.Create;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Write.Create;
@@ -5,11 +6,11 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Application.Folders.Writ
 public sealed class CreateFolderCommandValidatorTests
 {
     [Theory(DisplayName = "Create folder validator should accept optional identifiers when command is valid")]
-    [InlineData("Personal", false)]
-    [InlineData("Personal", true)]
-    [InlineData("Avatar", false)]
-    [InlineData("Avatar", true)]
-    public void Validate_Should_AcceptOptionalIdentifiers_When_CommandIsValid(string type, bool hasIdentifiers)
+    [InlineData(FileType.Personal, false)]
+    [InlineData(FileType.Personal, true)]
+    [InlineData(FileType.Avatar, false)]
+    [InlineData(FileType.Avatar, true)]
+    public void Validate_Should_AcceptOptionalIdentifiers_When_CommandIsValid(FileType type, bool hasIdentifiers)
     {
         var command = new CreateFolderCommand(
             "Documents", type, hasIdentifiers ? Guid.NewGuid() : null, hasIdentifiers ? Guid.NewGuid() : null);
@@ -20,13 +21,13 @@ public sealed class CreateFolderCommandValidatorTests
     }
 
     [Theory(DisplayName = "Create folder validator should report field errors when metadata is invalid")]
-    [InlineData("", "Personal", "Name")]
-    [InlineData("../folder", "Personal", "Name")]
-    [InlineData("Documents", "", "AllowedFileType")]
-    [InlineData("Documents", "Other", "AllowedFileType")]
-    [InlineData("Documents", "Personal", "UserId")]
-    [InlineData("Documents", "Personal", "ParentId")]
-    public void Validate_Should_ReportFieldErrors_When_MetadataIsInvalid(string name, string type, string field)
+    [InlineData("", FileType.Personal, "Name")]
+    [InlineData("../folder", FileType.Personal, "Name")]
+    [InlineData("Documents", (FileType)0, "AllowedFileType")]
+    [InlineData("Documents", (FileType)99, "AllowedFileType")]
+    [InlineData("Documents", FileType.Personal, "UserId")]
+    [InlineData("Documents", FileType.Personal, "ParentId")]
+    public void Validate_Should_ReportFieldErrors_When_MetadataIsInvalid(string name, FileType type, string field)
     {
         var command = new CreateFolderCommand(
             name, type, field == "UserId" ? Guid.Empty : null, field == "ParentId" ? Guid.Empty : null);

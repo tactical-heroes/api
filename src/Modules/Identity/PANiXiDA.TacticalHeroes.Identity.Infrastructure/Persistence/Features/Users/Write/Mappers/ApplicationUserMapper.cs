@@ -42,7 +42,7 @@ internal static class ApplicationUserMapper
         dbModel.Email = user.Email.Value;
         dbModel.UserName = user.UserName.Value;
         dbModel.EmailConfirmed = user.ConfirmationStatus.IsConfirmed;
-        dbModel.Status = user.Status.Name;
+        dbModel.Status = Enum.Parse<Application.Enumerations.UserStatus>(user.Status.Name);
         dbModel.UpdatedAt = updatedAt;
     }
 
@@ -66,7 +66,7 @@ internal static class ApplicationUserMapper
         var idResult = UserId.Create(value: user.Id);
         var emailResult = Email.Create(value: user.Email!);
         var userNameResult = UserName.Create(value: user.UserName!);
-        var statusResult = UserStatus.Create(value: user.Status);
+        var statusResult = UserStatus.Create(value: user.Status.ToString());
         var validationResult = Result.Combine(idResult, emailResult, userNameResult, statusResult);
 
         if (validationResult.IsFailure)

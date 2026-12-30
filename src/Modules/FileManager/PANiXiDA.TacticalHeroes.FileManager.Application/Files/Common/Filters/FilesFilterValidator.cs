@@ -9,7 +9,7 @@ public sealed class FilesFilterValidator : AbstractValidator<FilesFilter>
     public FilesFilterValidator()
     {
         RuleFor(filter => filter.Type)
-            .MustBeValidDomainValue(FileType.CreateOptional);
+            .MustBeValidDomainValue(value => FileType.CreateOptional(value?.ToString()));
 
         RuleFor(filter => filter.UserId)
             .MustBeValidDomainValue(value => UserId.Create(value.GetValueOrDefault()))

@@ -22,7 +22,7 @@ public sealed class UpdateFolderHandler(
     {
         var id = FolderId.Create(command.Id);
         var name = FolderName.Create(command.Name);
-        var type = FileType.Create(command.AllowedFileType);
+        var type = FileType.Create(command.AllowedFileType.ToString());
         var ownerId = UserId.Create(command.UserId);
         var parentId = FolderId.Create(command.ParentId);
         var validation = Result.Combine(id, name, type, ownerId, parentId);

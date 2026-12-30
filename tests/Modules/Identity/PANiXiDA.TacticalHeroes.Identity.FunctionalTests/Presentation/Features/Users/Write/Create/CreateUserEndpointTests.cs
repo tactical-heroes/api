@@ -1,5 +1,6 @@
 using System.Text.Json;
 
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth;
 using PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.Roles;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
@@ -22,7 +23,7 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
             "StrongPassword1!",
             true,
             [new Claim("permission", "compendium.heroes.read")],
-            "Active",
+            UserStatus.Active,
             RoleIds: []);
 
         var response = await client.CreateAsync(request, cancellationToken);
@@ -127,18 +128,17 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
             .ShouldBe(["Claim value is not present in its catalog."]);
     }
 
-    [Theory(DisplayName = "POST users should return domain validation errors when status is invalid")]
-    [InlineData("", "User status is required.")]
-    [InlineData("   ", "User status is required.")]
-    [InlineData("Deleted", "User status 'Deleted' is invalid.")]
-    public async Task PostUsers_Should_ReturnValidationProblem_When_StatusIsInvalid(
-        string status,
-        string expectedMessage)
+    [Theory(DisplayName = "POST users should return bad request when status is invalid")]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("Deleted")]
+    [InlineData("1")]
+    [InlineData(1)]
+    public async Task PostUsers_Should_ReturnBadRequest_When_StatusIsInvalid(object status)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
-        var payload = JsonSerializer.SerializeToNode(
-            UserApiTestClient.CreateDefaultRequest() with { Status = status }, JsonOptions)!
-            .AsObject();
+        var payload = JsonSerializer.SerializeToNode(UserApiTestClient.CreateDefaultRequest(), JsonOptions)!.AsObject();
+        payload["status"] = JsonSerializer.SerializeToNode(status);
         using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/users")
         {
             Content = JsonContent.Create(payload, options: JsonOptions)
@@ -148,13 +148,6 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, responseBody);
-        using var problem = JsonDocument.Parse(responseBody);
-        var errors = problem.RootElement.GetProperty("errors")
-            .GetProperty("status")
-            .EnumerateArray()
-            .Select(error => error.GetString())
-            .ToArray();
-        errors.ShouldBe([expectedMessage]);
     }
 
     [Theory(DisplayName = "POST users should return bad request when status is missing or null")]
