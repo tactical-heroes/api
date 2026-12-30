@@ -6,6 +6,7 @@ public sealed record GetFolderDetailsResponse(
     Guid Id,
     string Name,
     FileType AllowedFileType,
+    string AllowedFileTypeDisplayName,
     Guid? UserId,
     Guid? ParentId,
     string? ParentName);

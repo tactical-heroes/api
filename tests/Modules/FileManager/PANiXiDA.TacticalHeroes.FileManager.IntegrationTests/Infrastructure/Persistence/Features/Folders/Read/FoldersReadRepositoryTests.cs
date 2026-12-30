@@ -265,6 +265,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         var item = page.Items.Single(folder => folder.Id == child.Id.Value);
         item.Name.ShouldBe(child.Name.Value);
         item.AllowedFileType.ShouldBe(AppFileType.Avatar);
+        item.AllowedFileTypeDisplayName.ShouldBe(child.AllowedFileType.DisplayName);
         item.ParentId.ShouldBe(parent.Id.Value);
         item.ParentName.ShouldBe(parentDeleted ? null : parent.Name.Value);
         page.TotalCount.ShouldBe(parentDeleted ? 1 : 2);
@@ -367,6 +368,7 @@ public sealed class FoldersReadRepositoryTests(IntegrationTestFixture fixture)
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
         details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileTypeDisplayName.ShouldBe(folder.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(userId);
         details.ParentId.ShouldBe(parentState == "root" ? null : parent.Id.Value);
         details.ParentName.ShouldBe(parentState == "nested" ? "Parent" : null);

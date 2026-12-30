@@ -17,5 +17,17 @@ public sealed class GetFoldersQueryValidator : AbstractValidator<GetFoldersQuery
         RuleFor(query => query.SortingParameters)
             .NotNull()
             .SetValidator(new FolderListItemReadModelSortingValidator());
+
+        RuleForEach(query => query.SortingParameters.Fields)
+            .ChildRules(field =>
+            {
+                field.RuleFor(criterion => criterion.Field)
+                    .Must(name => !string.Equals(
+                        name,
+                        nameof(FolderListItemReadModel.AllowedFileTypeDisplayName),
+                        StringComparison.OrdinalIgnoreCase))
+                    .WithMessage("Use 'allowedFileType' to sort folders by file type.");
+            })
+            .When(query => query.SortingParameters?.Fields is not null);
     }
 }

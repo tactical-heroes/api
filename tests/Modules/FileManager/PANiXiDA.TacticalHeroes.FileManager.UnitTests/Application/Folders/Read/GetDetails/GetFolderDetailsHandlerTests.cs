@@ -27,6 +27,7 @@ public sealed class GetFolderDetailsHandlerTests
             Guid.NewGuid(),
             "Documents",
             type,
+            type.ToDomain().DisplayName,
             type == FileType.Personal ? own ? userId : Guid.NewGuid() : null,
             Guid.NewGuid(),
             "Parent");

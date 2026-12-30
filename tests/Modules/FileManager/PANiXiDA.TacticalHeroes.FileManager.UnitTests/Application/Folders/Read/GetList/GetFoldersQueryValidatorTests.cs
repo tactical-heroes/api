@@ -83,6 +83,21 @@ public sealed class GetFoldersQueryValidatorTests
             .ShouldContain(error => error.PropertyName.StartsWith("SortingParameters", StringComparison.Ordinal));
     }
 
+    [Theory(DisplayName = "Validate should reject sorting when field is allowed file type display name")]
+    [InlineData("AllowedFileTypeDisplayName")]
+    [InlineData("allowedFileTypeDisplayName")]
+    public void Validate_Should_RejectSorting_When_FieldIsAllowedFileTypeDisplayName(string field)
+    {
+        var sorting = SortingParameters.Of(new SortField("allowedFileType"), new SortField(field));
+        var query = new GetFoldersQuery(new FoldersFilter(), new PaginationParameters(), sorting);
+
+        var result = new GetFoldersQueryValidator().Validate(query);
+
+        var error = result.Errors.ShouldHaveSingleItem();
+        error.PropertyName.ShouldBe("SortingParameters.Fields[1].Field");
+        error.ErrorMessage.ShouldBe("Use 'allowedFileType' to sort folders by file type.");
+    }
+
     [Theory(DisplayName = "Folder list validator should reject query when required parameters are absent")]
     [InlineData("Filter")]
     [InlineData("PaginationParameters")]
