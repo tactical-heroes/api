@@ -9,36 +9,3 @@ Presentation.
 ```powershell
 dotnet test --project tests/PANiXiDA.TacticalHeroes.ArchitectureTests/PANiXiDA.TacticalHeroes.ArchitectureTests.csproj
 ```
-
-## Infrastructure
-
-1. `PersistenceTypes_Should_HaveSourceDeclarations_When_InfrastructureIsScanned`
-    — в Infrastructure есть реализации read- и write-репозиториев, mapper и
-    sorting, модели чтения БД, EF-конфигурации (в том числе аудируемые),
-    read- и write-контексты. У каждого типа есть исходное объявление
-    в проекте за пределами `Migrations`.
-
-## Дополнительные архитектурные гарантии
-
-2. `EndpointMappings_Should_NotRepeatGroupAuthorization_When_AuthorizationMatches`
-     — endpoint не должен повторять тот же `RequireAuthorization` или
-     `AllowAnonymous`, который уже объявлен его endpoint group.
-
-## Пагинация и сортировка
-
-3. `QueryValidators_Should_AttachMatchingChildValidators_When_QueryingParametersArePresent`
-     — у Query должен быть validator, подключающий `PaginationParametersValidator`
-     к свойству пагинации и `<ReadModel>SortingValidator` к свойству сортировки.
-     ReadModel определяется по результату Query. Для обёртки с одним свойством
-     `PaginationResult<T>` берётся тип элемента страницы. Sorting-validator должен
-     наследовать `SortingParametersValidator`. Проверяется фактическое подключение
-     дочерних validators, а не только наличие их классов.
-
-## Сортировка по умолчанию
-
-4. `ReadModelSorting_Should_BeNonempty_When_DefaultSortingIsDeclared` —
-     реализации `IReadModelSorting<>` должны задавать непустой `DefaultSorting`.
-     Наличие `Id` и сортировка по нему не требуются. Уникальность итогового
-     порядка этот архитектурный тест не доказывает; для стабильной пагинации
-     её нужно обеспечивать подходящими полями конкретной модели и проверять
-     интеграционными тестами.

@@ -14,6 +14,7 @@ public sealed partial class EntityFrameworkChecks
     static partial void Configure(EntityFrameworkOptions options)
     {
         InfrastructureCheckConfiguration.Configure(options);
+        options.RequireDefaultSorting = true;
         options.AlternateInlineEntityName = static aggregate => aggregate switch
         {
             _ when aggregate == typeof(User) => nameof(ApplicationUser),
