@@ -135,14 +135,15 @@ public sealed class GetFolderContentsHandlerTests
         var repository = Substitute.For<IFoldersReadRepository>();
         var pagination = new PaginationParameters();
         var sorting = SortingParameters.None;
-        FileType[] allowedTypes = includeAvatars ? [FileType.Avatar, type] : [type];
+        HashSet<FileType> allowedTypes = includeAvatars ? [type, FileType.Avatar] : [type];
         Guid? ownerId = ownOnly ? userId : null;
         var expected = PaginationResult<FolderContentItemReadModel>.Empty(pagination.PageNumber, pagination.PageSize);
         repository.GetContentsPageAsync(
             Arg.Is<FolderContentsFilter>(filter =>
                 filter.FolderId == null
                     && filter.AllowedFileTypes != null
-                    && filter.AllowedFileTypes.SequenceEqual(allowedTypes)
+                    && filter.AllowedFileTypes.Length == allowedTypes.Count
+                    && allowedTypes.SetEquals(filter.AllowedFileTypes)
                     && filter.UserId == ownerId),
             pagination,
             sorting,
