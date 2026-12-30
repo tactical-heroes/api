@@ -76,15 +76,6 @@ internal static class InfrastructurePersistenceConvention
         return module.Name[(module.Name.LastIndexOf('.') + 1)..];
     }
 
-    internal static IEnumerable<string> GetLocationViolations(
-        Type type,
-        params string[] relativeNamespaceSegments)
-    {
-        return GetLocationViolations(
-            type,
-            [relativeNamespaceSegments]);
-    }
-
     internal static string[] FindSourceFiles(Type type)
     {
         var projectDirectory = GetProjectDirectory(type);
@@ -120,60 +111,6 @@ internal static class InfrastructurePersistenceConvention
             ArchitectureDefinition.ModulesDirectoryName,
             GetModuleShortName(module),
             module.InfrastructureAssemblyName);
-    }
-
-    private static List<string> GetLocationViolations(
-        Type type,
-        IReadOnlyCollection<string[]> relativeNamespaceCandidates)
-    {
-        var module = GetModule(type);
-        var expectedNamespaces = relativeNamespaceCandidates
-            .Select(segments =>
-                module.InfrastructureAssemblyName
-                    + "."
-                    + string.Join(".", segments))
-            .ToArray();
-        var expectedDirectories = relativeNamespaceCandidates
-            .Select(segments => Path.Combine(
-                GetProjectDirectory(type),
-                Path.Combine(segments)))
-            .ToArray();
-        var sourceFiles = FindSourceFiles(type);
-        var violations = new List<string>();
-
-        if (!expectedNamespaces.Contains(
-            type.Namespace,
-            StringComparer.Ordinal))
-        {
-            violations.Add(
-                $"{type.FullName} must reside in one of these namespaces: "
-                    + $"{FormatValues(expectedNamespaces)}.");
-        }
-
-        if (sourceFiles.Length == 0)
-        {
-            violations.Add(
-                $"{type.FullName} must have a matching source declaration.");
-        }
-
-        violations.AddRange(sourceFiles
-            .Where(sourceFile =>
-                !expectedDirectories.Any(expectedDirectory =>
-                    string.Equals(
-                        Path.GetDirectoryName(sourceFile),
-                        expectedDirectory,
-                        StringComparison.OrdinalIgnoreCase)))
-            .Select(sourceFile =>
-                $"{type.FullName} source file "
-                    + $"'{Path.GetRelativePath(
-                        FindRepositoryRoot(),
-                        sourceFile)}' must reside in one of these directories: "
-                    + $"{FormatValues(expectedDirectories.Select(directory =>
-                        Path.GetRelativePath(
-                            FindRepositoryRoot(),
-                            directory)))}."));
-
-        return violations;
     }
 
     private static bool DeclaresType(
@@ -224,13 +161,6 @@ internal static class InfrastructurePersistenceConvention
                 ],
                 StringSplitOptions.RemoveEmptyEntries)
             .Contains(segment, StringComparer.OrdinalIgnoreCase);
-    }
-
-    private static string FormatValues(IEnumerable<string> values)
-    {
-        return string.Join(
-            ", ",
-            values.Select(value => $"'{value}'"));
     }
 
     private static string FindRepositoryRoot()

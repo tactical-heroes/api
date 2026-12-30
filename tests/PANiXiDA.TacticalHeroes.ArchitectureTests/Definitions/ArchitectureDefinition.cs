@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
 using ReflectionAssembly = System.Reflection.Assembly;
 using ReflectionAssemblyName = System.Reflection.AssemblyName;
@@ -23,31 +22,18 @@ internal static class ArchitectureDefinition
 
     internal static readonly IReadOnlyCollection<ModuleArchitecture> s_modules;
 
-    internal static readonly IReadOnlyCollection<string> s_moduleDiscoveryErrors;
-
-    private static readonly IReadOnlyCollection<string> s_productionAssemblyNames;
-
-    private static readonly ModuleDiscoveryResult s_moduleDiscoveryResult;
-
     static ArchitectureDefinition()
     {
         s_productionAssemblies = LoadProductionAssemblies();
 
-        s_productionAssemblyNames = [.. s_productionAssemblies
+        s_modules = [.. s_productionAssemblies
             .Select(assembly => assembly.GetName().Name)
             .Where(name => !string.IsNullOrWhiteSpace(name))
-            .Cast<string>()];
-
-        s_moduleDiscoveryResult = DiscoverModules(s_productionAssemblyNames);
-
-        s_modules = s_moduleDiscoveryResult.Modules;
-
-        s_moduleDiscoveryErrors = s_moduleDiscoveryResult.Errors;
-    }
-
-    internal static string IncludeNamespaceSegment(string namespaceSegment)
-    {
-        return $".*\\.{Regex.Escape(namespaceSegment)}(\\..*)?$";
+            .Cast<string>()
+            .Where(IsLayerAssemblyName)
+            .GroupBy(GetModuleName)
+            .Select(CreateModuleArchitecture)
+            .OfType<ModuleArchitecture>()];
     }
 
     private static ReflectionAssembly[] LoadProductionAssemblies()
@@ -111,20 +97,6 @@ internal static class ArchitectureDefinition
         return ReflectionAssembly.Load(assemblyNameFromPath);
     }
 
-    private static ModuleDiscoveryResult DiscoverModules(
-        IReadOnlyCollection<string> assemblyNames)
-    {
-        var modules = assemblyNames
-            .Where(IsLayerAssemblyName)
-            .GroupBy(GetModuleName)
-            .Select(CreateModuleArchitecture)
-            .ToArray();
-
-        return new ModuleDiscoveryResult(
-            [.. modules.Where(module => module.Error is null).Select(module => module.Module!)],
-            [.. modules.Where(module => module.Error is not null).Select(module => module.Error!)]);
-    }
-
     private static string GetModuleName(string assemblyName)
     {
         var layerSuffix = GetLayerSuffix(assemblyName);
@@ -145,35 +117,19 @@ internal static class ArchitectureDefinition
             .Single(suffix => assemblyName.EndsWith(suffix, StringComparison.Ordinal));
     }
 
-    private static (ModuleArchitecture? Module, string? Error) CreateModuleArchitecture(
+    private static ModuleArchitecture? CreateModuleArchitecture(
         IGrouping<string, string> moduleAssemblies)
     {
         var assemblies = moduleAssemblies.ToDictionary(GetLayerSuffix, StringComparer.Ordinal);
-        var missingLayers = new[]
-            {
-                ContractsLayerSuffix,
-                DomainLayerSuffix,
-                ApplicationLayerSuffix,
-                InfrastructureLayerSuffix,
-                PresentationLayerSuffix
-            }
-            .Where(layerSuffix => !assemblies.ContainsKey(layerSuffix))
-            .ToArray();
-
-        if (missingLayers.Length > 0)
+        if (!assemblies.TryGetValue(ContractsLayerSuffix, out var contracts)
+            || !assemblies.ContainsKey(DomainLayerSuffix)
+            || !assemblies.ContainsKey(ApplicationLayerSuffix)
+            || !assemblies.TryGetValue(InfrastructureLayerSuffix, out var infrastructure)
+            || !assemblies.TryGetValue(PresentationLayerSuffix, out var presentation))
         {
-            return (
-                null,
-                $"Module '{moduleAssemblies.Key}' is missing layer assemblies: {string.Join(", ", missingLayers)}.");
+            return null;
         }
 
-        return (
-            new ModuleArchitecture(
-                moduleAssemblies.Key,
-                assemblies[ContractsLayerSuffix],
-                assemblies[DomainLayerSuffix],
-                assemblies[InfrastructureLayerSuffix],
-                assemblies[PresentationLayerSuffix]),
-            null);
+        return new ModuleArchitecture(moduleAssemblies.Key, contracts, infrastructure, presentation);
     }
 }
