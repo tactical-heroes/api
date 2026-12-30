@@ -2,6 +2,7 @@ using System.Text.Json;
 
 using Microsoft.Extensions.Configuration;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State;
 using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State.Notifications
     .StateChanged;
@@ -24,12 +25,18 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
 
         var scalar = await client.GetStringAsync("/scalar", cancellationToken);
         using var openApi = await client.GetAsync(HttpDocument, cancellationToken);
+        var openApiDocument = await openApi.Content.ReadFromJsonAsync<JsonElement>(cancellationToken);
         using var asyncApi = JsonDocument.Parse(await client.GetStringAsync(SignalRDocument, cancellationToken));
 
         scalar.ShouldContain(HttpDocument.TrimStart('/'));
         scalar.ShouldContain(SignalRDocument.TrimStart('/'));
         openApi.StatusCode.ShouldBe(HttpStatusCode.OK);
         var document = asyncApi.RootElement;
+        var httpSchemas = openApiDocument.GetProperty("components").GetProperty("schemas");
+        var signalRSchemas = document.GetProperty("components").GetProperty("schemas");
+        AssertEnumeration(nameof(MatchSearchStatus), MatchSearchStatus.GetAll().Select(status => status.Name));
+        AssertEnumeration(nameof(MatchmakingMode), MatchmakingMode.GetAll().Select(mode => mode.Name));
+
         var channel = document.GetProperty("channels").EnumerateObject().ShouldHaveSingleItem().Value;
         channel.GetProperty("address").GetString().ShouldBe(MatchSearchHub.Route);
         var operation = document.GetProperty("operations").EnumerateObject().ShouldHaveSingleItem().Value;
@@ -51,5 +58,12 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
             .EnumerateObject()
             .Select(property => property.Name)
             .ShouldBe(["id", "status", "gameId", "queuedAt", "expiresAt"], ignoreOrder: true);
+
+        void AssertEnumeration(string name, IEnumerable<string> values)
+        {
+            var schema = httpSchemas.GetProperty(name);
+            schema.GetProperty("enum").EnumerateArray().Select(value => value.GetString()).ShouldBe(values);
+            JsonElement.DeepEquals(schema, signalRSchemas.GetProperty(name)).ShouldBeTrue();
+        }
     }
 }
