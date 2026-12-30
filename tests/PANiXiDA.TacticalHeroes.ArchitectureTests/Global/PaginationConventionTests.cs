@@ -14,8 +14,9 @@ public sealed class PaginationConventionTests
         var queries = ArchitectureDefinition.s_productionAssemblies
             .SelectMany(assembly => assembly.GetTypes())
             .Where(type => type.GetInterfaces().Any(contract =>
-                contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IQuery<>)));
+                contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IQuery<>)))
+            .Where(query => query.GetProperties().Any(property => property.PropertyType == parameterType));
 
-        Assert.Contains(queries, query => query.GetProperties().Any(property => property.PropertyType == parameterType));
+        Assert.NotEmpty(queries);
     }
 }
