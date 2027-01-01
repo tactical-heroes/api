@@ -24,9 +24,6 @@ jobs:
 
   sonar:
     needs: tests
-    concurrency:
-      group: ${{ startsWith(format('{0}/', vars.SONAR_HOST_URL), 'https://sonar.contabo.panixida.ru/') && 'sonar-wireguard' || format('sonar-{0}', github.run_id) }}
-      queue: max
     uses: PANiXiDA-Infrastructure/ci-cd/.github/workflows/dotnet-sonar.yml@main
     with:
       project-key: ${{ vars.SONAR_PROJECT_KEY }}
