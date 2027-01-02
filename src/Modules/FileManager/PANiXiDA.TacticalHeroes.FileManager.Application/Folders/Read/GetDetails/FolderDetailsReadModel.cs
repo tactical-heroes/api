@@ -10,4 +10,4 @@ public sealed record FolderDetailsReadModel(
     Guid? UserId,
     Guid? ParentId,
     string? ParentName,
-    bool HasContents = false) : IReadModel;
+    bool HasContents) : IReadModel;

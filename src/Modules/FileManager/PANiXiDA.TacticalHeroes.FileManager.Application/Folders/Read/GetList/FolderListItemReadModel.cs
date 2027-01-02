@@ -9,5 +9,5 @@ public sealed record FolderListItemReadModel(
     string AllowedFileTypeDisplayName,
     Guid? ParentId,
     string? ParentName,
-    Guid? UserId = null,
-    bool HasContents = false) : IReadModel;
+    Guid? UserId,
+    bool HasContents) : IReadModel;

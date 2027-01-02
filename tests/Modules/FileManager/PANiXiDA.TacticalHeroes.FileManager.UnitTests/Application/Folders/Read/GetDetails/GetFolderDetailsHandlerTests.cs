@@ -30,7 +30,8 @@ public sealed class GetFolderDetailsHandlerTests
             type.ToDomain().DisplayName,
             type == FileType.Personal ? own ? userId : Guid.NewGuid() : null,
             Guid.NewGuid(),
-            "Parent");
+            "Parent",
+            HasContents: false);
         var repository = Substitute.For<IFoldersReadRepository>();
         var cancellationToken = TestContext.Current.CancellationToken;
         repository.GetDetailsByIdAsync(folder.Id, cancellationToken).Returns(folder);

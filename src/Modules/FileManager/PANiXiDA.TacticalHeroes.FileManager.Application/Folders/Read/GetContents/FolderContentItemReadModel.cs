@@ -13,4 +13,4 @@ public sealed record FolderContentItemReadModel(
     long? Size,
     FileStatus? Status,
     string? VersionId,
-    bool HasContents = false) : IReadModel;
+    bool HasContents) : IReadModel;
