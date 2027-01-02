@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetDetails;
 
-public sealed record GetFolderDetailsResponse(
+internal sealed record GetFolderDetailsResponse(
     Guid Id,
     string Name,
     string AllowedFileType,

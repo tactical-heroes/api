@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Create;
 
-public sealed record CreateFileRequest(
+internal sealed record CreateFileRequest(
     [FromForm] IFormFile File,
     [FromForm] string Type,
     [FromForm] Guid? UserId = null,

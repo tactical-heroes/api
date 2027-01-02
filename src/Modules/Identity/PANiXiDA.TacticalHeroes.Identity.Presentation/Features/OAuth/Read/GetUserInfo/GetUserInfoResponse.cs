@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.OAuth.Read.GetUserInfo;
 
-public sealed record GetUserInfoResponse(
+internal sealed record GetUserInfoResponse(
     [property: JsonPropertyName("sub")] string Subject,
     [property: JsonPropertyName("name")]
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -1,6 +1,6 @@
 namespace PANiXiDA.TacticalHeroes.Compendium.Presentation.Features.Heroes.Write.Create;
 
-public sealed record CreateHeroRequest(
+internal sealed record CreateHeroRequest(
     string Name,
     string Description,
     int Attack,

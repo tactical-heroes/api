@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetList;
 
-public sealed record GetFoldersResponse(
+internal sealed record GetFoldersResponse(
     IReadOnlyList<FolderListItemResponse> Items,
     int PageNumber,
     int PageSize,

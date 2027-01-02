@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.OAuth.Read.ExchangeToken;
 
-public sealed record ExchangeTokenResponse(
+internal sealed record ExchangeTokenResponse(
     [property: JsonPropertyName("access_token")] string AccessToken,
     [property: JsonPropertyName("token_type")] string TokenType,
     [property: JsonPropertyName("expires_in")] long? ExpiresIn,

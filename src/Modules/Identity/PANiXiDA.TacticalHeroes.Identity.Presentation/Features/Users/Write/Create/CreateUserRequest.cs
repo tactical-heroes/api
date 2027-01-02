@@ -3,7 +3,7 @@ using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Create;
 
-public sealed record CreateUserRequest(
+internal sealed record CreateUserRequest(
     string Email,
     string UserName,
     string Password,

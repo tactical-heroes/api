@@ -1,3 +1,3 @@
 namespace PANiXiDA.TacticalHeroes.Compendium.Presentation.Features.Heroes.Write.Create;
 
-public sealed record CreateHeroResponse(Guid Id);
+internal sealed record CreateHeroResponse(Guid Id);
