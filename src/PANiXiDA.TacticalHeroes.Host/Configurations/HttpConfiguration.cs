@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 using PANiXiDA.Core.Presentation.Http.DependencyInjection;
 
 using PANiXiDA.TacticalHeroes.Host.Common;
@@ -34,6 +36,11 @@ internal static class HttpConfiguration
             BuildsPresentationAssembly.Instance,
             PlayersPresentationAssembly.Instance,
             FileManagerPresentationAssembly.Instance);
+
+        builder.Services.ConfigureHttpJsonOptions(options =>
+        {
+            options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
+        });
 
         return builder;
     }

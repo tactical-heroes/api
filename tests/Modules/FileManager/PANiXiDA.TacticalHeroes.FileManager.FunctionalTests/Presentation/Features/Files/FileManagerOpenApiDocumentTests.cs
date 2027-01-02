@@ -26,6 +26,9 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         schemas.GetProperty(nameof(FileManagerAction)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(Enum.GetNames<FileManagerAction>(), ignoreOrder: true);
+        schemas.GetProperty(nameof(FileOwnerSelection)).GetProperty("enum").EnumerateArray()
+            .Select(value => value.GetString())
+            .ShouldBe(Enum.GetNames<FileOwnerSelection>(), ignoreOrder: true);
         schemas.GetProperty(nameof(FileStatus)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(FileStatus.GetAll().Select(status => status.Name), ignoreOrder: true);

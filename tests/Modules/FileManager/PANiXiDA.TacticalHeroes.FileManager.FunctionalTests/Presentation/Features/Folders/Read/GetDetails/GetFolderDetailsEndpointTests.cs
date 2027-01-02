@@ -32,7 +32,8 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFolderDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
@@ -64,7 +65,8 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFolderDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.AllowedFileType.ShouldBe(AppFileType.Personal.ToString());
@@ -92,7 +94,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Actions.ShouldContain(FileManagerAction.Rename);
         details.Actions.ShouldContain(FileManagerAction.Move);
@@ -203,7 +205,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(child.Id.Value);
         details.Name.ShouldBe("Child");

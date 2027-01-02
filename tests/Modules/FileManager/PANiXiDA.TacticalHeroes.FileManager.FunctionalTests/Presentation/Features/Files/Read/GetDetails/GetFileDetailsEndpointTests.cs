@@ -33,7 +33,8 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFileDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFileDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(file.Id.Value);
         details.Name.ShouldBe(file.Name.Value);
@@ -62,7 +63,8 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFileDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFileDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Status.ShouldBe(AppFileStatus.Ready);
         details.ContentType.ShouldBe("text/plain");

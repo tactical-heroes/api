@@ -59,7 +59,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         using var detailsResponse = await Fixture.Client.SendAsync(get, TestContext.Current.CancellationToken);
         detailsResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.UserId.ShouldBe(stored.UserId);
     }

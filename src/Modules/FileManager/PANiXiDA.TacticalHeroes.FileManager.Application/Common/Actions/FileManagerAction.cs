@@ -1,11 +1,8 @@
-using System.Text.Json.Serialization;
-
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
-[JsonConverter(typeof(JsonStringEnumConverter<FileManagerAction>))]
 public enum FileManagerAction
 {
-    CreateFolder = 1,
+    CreateFolder,
     UploadFile,
     Rename,
     Move,
