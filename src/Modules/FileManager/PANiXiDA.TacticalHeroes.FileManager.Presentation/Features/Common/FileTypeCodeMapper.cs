@@ -4,7 +4,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Common;
 
 internal static class FileTypeCodeMapper
 {
-    internal static FileType ToFileType(string? code)
+    internal static FileType ToFileType(string code)
     {
         var normalized = code?.Trim();
         return Enum.TryParse<FileType>(value: normalized, ignoreCase: true, result: out var type)
