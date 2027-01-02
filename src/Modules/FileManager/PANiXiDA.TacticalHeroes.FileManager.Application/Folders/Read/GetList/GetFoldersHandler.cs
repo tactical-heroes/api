@@ -9,7 +9,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 public sealed class GetFoldersHandler(
     IFoldersReadRepository foldersReadRepository,
     FolderAccessPolicy folderAccessPolicy,
-    FileManagerActions actions)
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFoldersQuery, Result<GetFoldersReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFoldersReadModel>> HandleAsync(
@@ -30,10 +30,10 @@ public sealed class GetFoldersHandler(
 
         var page = WithActions<FolderListItemReadModel>.FromPage(
             folders,
-            folder => actions.ForFolder(
+            folder => fileManagerActions.ForFolder(
                 type: folder.AllowedFileType,
                 userId: folder.UserId,
                 hasContents: folder.HasContents));
-        return Result.Success(new GetFoldersReadModel(Page: page, Actions: actions.ForFolderList()));
+        return Result.Success(new GetFoldersReadModel(Page: page, Actions: fileManagerActions.ForFolderList()));
     }
 }

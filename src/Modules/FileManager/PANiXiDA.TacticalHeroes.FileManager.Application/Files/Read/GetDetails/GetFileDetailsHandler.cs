@@ -10,7 +10,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 public sealed class GetFileDetailsHandler(
     IFilesReadRepository filesReadRepository,
     FileAccessPolicy fileAccessPolicy,
-    FileManagerActions actions)
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFileDetailsQuery, Result<GetFileDetailsReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFileDetailsReadModel>> HandleAsync(
@@ -24,13 +24,13 @@ public sealed class GetFileDetailsHandler(
             return Result.Failure<GetFileDetailsReadModel>(Error.NotFound("File was not found."));
         }
 
-        var available = actions.ForFile(
+        var actions = fileManagerActions.ForFile(
             type: file.Type,
             userId: file.UserId,
             status: file.Status,
             contentType: file.ContentType,
             size: file.Size,
             versionId: file.VersionId);
-        return Result.Success(new GetFileDetailsReadModel(file, available));
+        return Result.Success(new GetFileDetailsReadModel(file, actions));
     }
 }

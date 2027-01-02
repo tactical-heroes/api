@@ -10,7 +10,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetConten
 public sealed class GetFolderContentsHandler(
     IFoldersReadRepository foldersReadRepository,
     FolderAccessPolicy folderAccessPolicy,
-    FileManagerActions actions)
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFolderContentsQuery, Result<GetFolderContentsReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFolderContentsReadModel>> HandleAsync(
@@ -54,20 +54,20 @@ public sealed class GetFolderContentsHandler(
         return Result.Success(new GetFolderContentsReadModel(
             Breadcrumbs: breadcrumbs,
             Contents: WithActions<FolderContentItemReadModel>.FromPage(page, GetItemActions),
-            Actions: actions.ForFolderContents(parent?.AllowedFileType, parent?.UserId)));
+            Actions: fileManagerActions.ForFolderContents(parent?.AllowedFileType, parent?.UserId)));
     }
 
     private IReadOnlyList<FileManagerAction> GetItemActions(FolderContentItemReadModel item)
     {
         return item.Status is { } status
-            ? actions.ForFile(
+            ? fileManagerActions.ForFile(
                 type: item.Type,
                 userId: item.UserId,
                 status: status,
                 contentType: item.ContentType,
                 size: item.Size,
                 versionId: item.VersionId)
-            : actions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
+            : fileManagerActions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
     }
 
     private bool CanReadPath(IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs, Guid folderId)

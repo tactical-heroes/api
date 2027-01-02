@@ -222,6 +222,6 @@ public sealed class GetFolderContentsHandlerTests
         return new GetFolderContentsHandler(
             foldersReadRepository: repository,
             folderAccessPolicy: new FolderAccessPolicy(user, filePolicy),
-            actions: new FileManagerActions(user, filePolicy));
+            fileManagerActions: new FileManagerActions(user, filePolicy));
     }
 }

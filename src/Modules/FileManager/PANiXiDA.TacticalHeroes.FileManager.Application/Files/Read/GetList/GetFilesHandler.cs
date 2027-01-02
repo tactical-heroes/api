@@ -9,7 +9,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 public sealed class GetFilesHandler(
     IFilesReadRepository filesReadRepository,
     FileAccessPolicy fileAccessPolicy,
-    FileManagerActions actions)
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFilesQuery, Result<GetFilesReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFilesReadModel>> HandleAsync(
@@ -30,7 +30,7 @@ public sealed class GetFilesHandler(
 
         var page = WithActions<FileListItemReadModel>.FromPage(
             files,
-            file => actions.ForFile(
+            file => fileManagerActions.ForFile(
                 type: file.Type,
                 userId: file.UserId,
                 status: file.Status,

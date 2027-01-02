@@ -10,7 +10,7 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetail
 public sealed class GetFolderDetailsHandler(
     IFoldersReadRepository foldersReadRepository,
     FolderAccessPolicy folderAccessPolicy,
-    FileManagerActions actions)
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFolderDetailsQuery, Result<GetFolderDetailsReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFolderDetailsReadModel>> HandleAsync(
@@ -27,10 +27,10 @@ public sealed class GetFolderDetailsHandler(
             return Result.Failure<GetFolderDetailsReadModel>(Error.NotFound("Folder was not found."));
         }
 
-        var available = actions.ForFolder(
+        var actions = fileManagerActions.ForFolder(
             type: folder.AllowedFileType,
             userId: folder.UserId,
             hasContents: folder.HasContents);
-        return Result.Success(new GetFolderDetailsReadModel(folder, available));
+        return Result.Success(new GetFolderDetailsReadModel(folder, actions));
     }
 }
