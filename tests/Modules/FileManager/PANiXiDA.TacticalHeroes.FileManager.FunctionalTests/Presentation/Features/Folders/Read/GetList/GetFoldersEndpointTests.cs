@@ -66,9 +66,8 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         var userId = Guid.NewGuid();
         var own = await AddFolderAsync("Own", "Personal", userId);
         var other = await AddFolderAsync("Other", "Personal", Guid.NewGuid());
-        const string Permissions = "file-manager.personal-files.read.all,file-manager.personal-files.create.own"
-            + ",file-manager.personal-files.update.own,file-manager.personal-files.delete.own"
-            + ",file-manager.avatars.create";
+        const string Permissions = "file-manager.personal-files.read.all,file-manager.personal-files.create.own,"
+            + "file-manager.personal-files.update.own,file-manager.personal-files.delete.own";
 
         using var response = await SendAsync("?allowedFileType=Personal", userId.ToString(), Permissions);
 
@@ -77,8 +76,6 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         page.ShouldNotBeNull();
         page.Actions.ShouldBe([FileManagerAction.CreateFolder]);
-        page.TypeOptions.Select(option => (option.Code, option.OwnerRequired, option.FixedOwnerId))
-            .ShouldBe([("Personal", true, userId), ("Avatar", false, null)]);
         page.Items.Single(item => item.Id == own.Id.Value).Actions
             .ShouldBe([FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.Delete]);
         page.Items.Single(item => item.Id == other.Id.Value).Actions.ShouldBeEmpty();

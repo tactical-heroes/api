@@ -47,7 +47,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateObject().Select(property => property.Name)
             .ShouldBe(
-                ["id", "name", "type", "folderId", "status", "contentType", "size", "actions", "typeOptions"],
+                ["id", "name", "type", "folderId", "status", "contentType", "size", "actions"],
                 ignoreOrder: true);
     }
 

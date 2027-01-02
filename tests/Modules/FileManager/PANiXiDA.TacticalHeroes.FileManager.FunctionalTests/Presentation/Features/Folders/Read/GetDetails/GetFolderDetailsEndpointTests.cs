@@ -48,7 +48,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             .ShouldBe(
                 [
                     "id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId",
-                    "parentId", "parentName", "actions", "typeOptions"
+                    "parentId", "parentName", "actions"
                 ],
                 ignoreOrder: true);
     }
@@ -99,16 +99,6 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.Actions.ShouldContain(FileManagerAction.Rename);
         details.Actions.ShouldContain(FileManagerAction.Move);
         details.Actions.Contains(FileManagerAction.ChangeTypeOrOwner).ShouldBe(!hasContents);
-        if (hasContents)
-        {
-            details.TypeOptions.ShouldBeEmpty();
-        }
-        else
-        {
-            var option = details.TypeOptions.ShouldHaveSingleItem();
-            option.OwnerRequired.ShouldBeTrue();
-            option.FixedOwnerId.ShouldBeNull();
-        }
     }
 
     [Theory(DisplayName = "GET folder should conceal metadata when folder is missing deleted or forbidden")]

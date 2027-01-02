@@ -81,10 +81,6 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         ];
         contents.Breadcrumbs.ShouldBe(expectedPath);
         contents.Actions.ShouldBe([FileManagerAction.CreateFolder, FileManagerAction.UploadFile]);
-        var typeOption = contents.TypeOptions.ShouldHaveSingleItem();
-        typeOption.Code.ShouldBe("Personal");
-        typeOption.OwnerRequired.ShouldBeTrue();
-        typeOption.FixedOwnerId.ShouldBe(ownerId);
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);

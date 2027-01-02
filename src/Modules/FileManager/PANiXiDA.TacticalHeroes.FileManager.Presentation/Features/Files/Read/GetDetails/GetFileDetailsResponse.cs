@@ -1,8 +1,6 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
-using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Common;
-
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetDetails;
 
 public sealed record GetFileDetailsResponse(
@@ -13,5 +11,4 @@ public sealed record GetFileDetailsResponse(
     FileStatus Status,
     string? ContentType,
     long? Size,
-    IReadOnlyList<FileManagerAction> Actions,
-    IReadOnlyList<FileTypeOptionResponse> TypeOptions);
+    IReadOnlyList<FileManagerAction> Actions);

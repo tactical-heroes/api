@@ -12,7 +12,7 @@ internal sealed class GetFoldersEndpoint : IEndpoint<FoldersEndpoints>
 
     public void Map(EndpointMapBuilder builder)
     {
-        // The flat page also carries collection actions and file type options.
+        // The flat page also carries collection actions.
 #pragma warning disable PHTTP017
         builder.MapGet(builder.Route, HandleAsync)
             .Produces<GetFoldersResponse>(StatusCodes.Status200OK)

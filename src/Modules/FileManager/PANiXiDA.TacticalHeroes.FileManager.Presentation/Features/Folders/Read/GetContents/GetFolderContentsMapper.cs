@@ -1,7 +1,6 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetContents;
-using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Common;
 
 using Riok.Mapperly.Abstractions;
 
@@ -19,7 +18,7 @@ internal static partial class GetFolderContentsMapper
     internal static GetFolderContentsResponse ToResponse(GetFolderContentsReadModel model, FileManagerActions actions)
     {
         var parent = model.Breadcrumbs.LastOrDefault();
-        var options = actions.GetCreateOptions(parent?.AllowedFileType, parent?.UserId);
+        var canCreate = actions.CanCreateAt(parent?.AllowedFileType, parent?.UserId);
         var items = model.Contents.Items.Select(item => ToResponse(item, GetItemActions(item, actions)));
         return new GetFolderContentsResponse(
             Breadcrumbs: [.. model.Breadcrumbs.Select(ToBreadcrumb)],
@@ -28,8 +27,7 @@ internal static partial class GetFolderContentsMapper
                 pageNumber: model.Contents.PageNumber,
                 pageSize: model.Contents.PageSize,
                 totalCount: model.Contents.TotalCount),
-            Actions: options.Count > 0 ? [FileManagerAction.CreateFolder, FileManagerAction.UploadFile] : [],
-            TypeOptions: FileTypeOptionMapper.ToResponse(options));
+            Actions: canCreate ? [FileManagerAction.CreateFolder, FileManagerAction.UploadFile] : []);
     }
 
     private static IReadOnlyList<FileManagerAction> GetItemActions(

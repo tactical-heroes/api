@@ -28,6 +28,8 @@ public sealed class GetFoldersHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFoldersReadModel(folders, actions.GetCreateOptions()));
+        return Result.Success(new GetFoldersReadModel(
+            Page: folders,
+            Actions: actions.CanCreateAt() ? [FileManagerAction.CreateFolder] : []));
     }
 }

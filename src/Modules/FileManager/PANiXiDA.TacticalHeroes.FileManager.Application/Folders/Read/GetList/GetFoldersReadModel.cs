@@ -4,4 +4,4 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 
 public sealed record GetFoldersReadModel(
     PaginationResult<FolderListItemReadModel> Page,
-    IReadOnlyList<FileTypeOption> CreateTypeOptions) : IReadModel;
+    IReadOnlyList<FileManagerAction> Actions) : IReadModel;

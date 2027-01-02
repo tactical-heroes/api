@@ -1,6 +1,5 @@
 using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetDetails;
-using PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Common;
 
 using Riok.Mapperly.Abstractions;
 
@@ -17,14 +16,11 @@ internal static partial class GetFolderDetailsMapper
             type: model.AllowedFileType,
             userId: model.UserId,
             hasContents: model.HasContents);
-        var options = available.Contains(FileManagerAction.ChangeTypeOrOwner) ? actions.GetUpdateOptions() : [];
-
-        return ToResponse(model: model, actions: available, typeOptions: FileTypeOptionMapper.ToResponse(options));
+        return ToResponse(model, available);
     }
 
     [MapperIgnoreSource(nameof(FolderDetailsReadModel.HasContents))]
     private static partial GetFolderDetailsResponse ToResponse(
         FolderDetailsReadModel model,
-        IReadOnlyList<FileManagerAction> actions,
-        IReadOnlyList<FileTypeOptionResponse> typeOptions);
+        IReadOnlyList<FileManagerAction> actions);
 }

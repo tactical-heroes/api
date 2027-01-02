@@ -30,8 +30,7 @@ internal static partial class GetFoldersMapper
             TotalPages: page.TotalPages,
             HasPreviousPage: page.HasPreviousPage,
             HasNextPage: page.HasNextPage,
-            Actions: model.CreateTypeOptions.Count > 0 ? [FileManagerAction.CreateFolder] : [],
-            TypeOptions: FileTypeOptionMapper.ToResponse(model.CreateTypeOptions));
+            Actions: model.Actions);
     }
 
     private static FolderListItemResponse ToResponse(FolderListItemReadModel item, FileManagerActions actions)
