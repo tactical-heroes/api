@@ -17,14 +17,6 @@ public sealed partial class FileStatus : Enumeration<FileStatus>
     {
     }
 
-    public bool CanEditMetadata => CanBeginDeletion && this != Deleting;
-
-    public bool CanBeginDeletion => this != Relocating && this != Updating;
-
-    public bool CanReplaceContent => this == Ready;
-
-    public bool CanDownload => this == Ready || this == Updating || this == Relocating;
-
     public static Result<FileStatus> Create(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
@@ -41,5 +33,25 @@ public sealed partial class FileStatus : Enumeration<FileStatus>
             : Result.Failure<FileStatus>(
                 Error.Validation($"File status '{normalizedValue}' is invalid.")
                     .WithField(nameof(FileStatus)));
+    }
+
+    public bool CanEditMetadata()
+    {
+        return CanBeginDeletion() && this != Deleting;
+    }
+
+    public bool CanBeginDeletion()
+    {
+        return this != Relocating && this != Updating;
+    }
+
+    public bool CanReplaceContent()
+    {
+        return this == Ready;
+    }
+
+    public bool CanDownload()
+    {
+        return this == Ready || this == Updating || this == Relocating;
     }
 }

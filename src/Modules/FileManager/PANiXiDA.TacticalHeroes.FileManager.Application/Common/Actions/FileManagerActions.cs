@@ -62,13 +62,13 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
 
         if (accessPolicy.CanUpdateScope(domainType, userId))
         {
-            if (domainStatus.CanEditMetadata)
+            if (domainStatus.CanEditMetadata())
             {
                 actions.Add(FileManagerAction.Rename);
                 actions.Add(FileManagerAction.Move);
             }
 
-            if (domainStatus.CanReplaceContent)
+            if (domainStatus.CanReplaceContent())
             {
                 if (versionId is not null
                     && contentType is not null
@@ -82,13 +82,13 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
             }
         }
 
-        if (accessPolicy.CanDelete(domainType, userId) && domainStatus.CanBeginDeletion)
+        if (accessPolicy.CanDelete(domainType, userId) && domainStatus.CanBeginDeletion())
         {
             actions.Add(FileManagerAction.Delete);
         }
 
         if (currentUser.UserId is not null
-            && domainStatus.CanDownload
+            && domainStatus.CanDownload()
             && versionId is not null
             && contentType is not null
             && accessPolicy.CanRead(new FilesFilter(Type: type, UserId: userId)))

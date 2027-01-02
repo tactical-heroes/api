@@ -14,7 +14,7 @@ public sealed class FileStatusTests
     {
         var status = FileStatus.FromName(name);
 
-        var allowed = status.CanEditMetadata;
+        var allowed = status.CanEditMetadata();
 
         allowed.ShouldBe(expected);
     }
@@ -29,7 +29,7 @@ public sealed class FileStatusTests
     {
         var status = FileStatus.FromName(name);
 
-        var allowed = status.CanBeginDeletion;
+        var allowed = status.CanBeginDeletion();
 
         allowed.ShouldBe(expected);
     }
@@ -44,7 +44,7 @@ public sealed class FileStatusTests
     {
         var status = FileStatus.FromName(name);
 
-        var allowed = status.CanReplaceContent;
+        var allowed = status.CanReplaceContent();
 
         allowed.ShouldBe(expected);
     }
@@ -59,7 +59,7 @@ public sealed class FileStatusTests
     {
         var status = FileStatus.FromName(name);
 
-        var allowed = status.CanDownload;
+        var allowed = status.CanDownload();
 
         allowed.ShouldBe(expected);
     }
