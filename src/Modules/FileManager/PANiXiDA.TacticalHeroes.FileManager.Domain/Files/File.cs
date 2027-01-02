@@ -78,12 +78,16 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result Update(FileName name, FileType type, UserId? userId, Folder? folder)
     {
-        var conflict = GetMetadataChangeConflict(
-            operation: "updated",
-            updatingConflict: "File metadata cannot be changed while content is being updated.");
-        if (conflict is not null)
+        if (!CanEditMetadata(Status))
         {
-            return Result.Failure(conflict);
+            var message = Status switch
+            {
+                var status when status == FileStatus.Relocating => "A file being relocated cannot be updated.",
+                var status when status == FileStatus.Updating =>
+                    "File metadata cannot be changed while content is being updated.",
+                _ => "A file being deleted cannot be updated."
+            };
+            return Result.Failure(Error.Conflict(message));
         }
 
         var validation = Result.Combine(
@@ -141,9 +145,15 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result Rename(FileName name)
     {
-        if (GetMetadataChangeConflict("renamed") is { } conflict)
+        if (!CanEditMetadata(Status))
         {
-            return Result.Failure(conflict);
+            var message = Status switch
+            {
+                var status when status == FileStatus.Relocating => "A file being relocated cannot be renamed.",
+                var status when status == FileStatus.Updating => "A file being updated cannot be renamed.",
+                _ => "A file being deleted cannot be renamed."
+            };
+            return Result.Failure(Error.Conflict(message));
         }
 
         Name = name;
@@ -153,9 +163,15 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result MoveTo(Folder? folder)
     {
-        if (GetMetadataChangeConflict("moved") is { } conflict)
+        if (!CanEditMetadata(Status))
         {
-            return Result.Failure(conflict);
+            var message = Status switch
+            {
+                var status when status == FileStatus.Relocating => "A file being relocated cannot be moved.",
+                var status when status == FileStatus.Updating => "A file being updated cannot be moved.",
+                _ => "A file being deleted cannot be moved."
+            };
+            return Result.Failure(Error.Conflict(message));
         }
 
         var validation = ValidateFolder(folder: folder, type: Type, userId: UserId);
@@ -251,8 +267,10 @@ public sealed class File : AggregateRoot<FileId>
     {
         if (!CanBeginDeletion(Status))
         {
-            var operation = Status == FileStatus.Relocating ? "relocated" : "updated";
-            return Result.Failure(Error.Conflict($"A file being {operation} cannot be deleted."));
+            var message = Status == FileStatus.Relocating
+                ? "A file being relocated cannot be deleted."
+                : "A file being updated cannot be deleted.";
+            return Result.Failure(Error.Conflict(message));
         }
 
         if (Status == FileStatus.Deleting)
@@ -304,24 +322,5 @@ public sealed class File : AggregateRoot<FileId>
         }
 
         return Result.Success();
-    }
-
-    private Error? GetMetadataChangeConflict(string operation, string? updatingConflict = null)
-    {
-        if (CanEditMetadata(Status))
-        {
-            return null;
-        }
-
-        if (Status == FileStatus.Updating && updatingConflict is not null)
-        {
-            return Error.Conflict(updatingConflict);
-        }
-
-        var state = Status == FileStatus.Relocating ? "relocated"
-            : Status == FileStatus.Updating ? "updated"
-            : "deleted";
-
-        return Error.Conflict($"A file being {state} cannot be {operation}.");
     }
 }
