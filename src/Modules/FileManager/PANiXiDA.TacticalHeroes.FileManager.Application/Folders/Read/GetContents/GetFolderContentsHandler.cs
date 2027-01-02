@@ -50,7 +50,7 @@ public sealed class GetFolderContentsHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        var parent = breadcrumbs.LastOrDefault();
+        var parent = breadcrumbs.Count > 0 ? breadcrumbs[^1] : null;
 
         return Result.Success(new GetFolderContentsReadModel(
             Breadcrumbs: breadcrumbs,
