@@ -44,6 +44,11 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
 
         var folder = schemas.GetProperty("CreateFolderRequest").GetProperty("properties");
         folder.GetProperty("allowedFileType").GetProperty("type").GetString().ShouldBe("string");
+        var folders = schemas.GetProperty("GetFoldersResponse").GetProperty("properties");
+        folders.GetProperty("page").GetProperty("$ref").GetString()
+            .ShouldBe("#/components/schemas/PaginationResultOfFolderListItemResponse");
+        folders.GetProperty("actions").GetProperty("items").GetProperty("$ref").GetString()
+            .ShouldBe("#/components/schemas/FileManagerAction");
         var details = schemas.GetProperty("GetFileDetailsResponse").GetProperty("properties");
         details.GetProperty("type").GetProperty("type").GetString().ShouldBe("string");
         details.GetProperty("actions").GetProperty("items").GetProperty("$ref").GetString()

@@ -40,9 +40,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "?allowedFileType=Personal&pageNumber=2&pageSize=1", userId.ToString(), permission);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(total);
         page.PageNumber.ShouldBe(2);
         page.PageSize.ShouldBe(1);
@@ -54,7 +55,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         item.ParentName.ShouldBeNull();
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name)
+        json.RootElement.EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["page", "actions"], ignoreOrder: true);
+        json.RootElement.GetProperty("page").GetProperty("items")[0].EnumerateObject()
+            .Select(property => property.Name)
             .ShouldBe(
                 ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "parentId", "parentName", "actions"],
                 ignoreOrder: true);
@@ -72,13 +76,13 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         using var response = await SendAsync("?allowedFileType=Personal", userId.ToString(), Permissions);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
-        page.Actions.ShouldBe([FileManagerAction.CreateFolder]);
-        page.Items.Single(item => item.Id == own.Id.Value).Actions
+        result.ShouldNotBeNull();
+        result.Actions.ShouldBe([FileManagerAction.CreateFolder]);
+        result.Page.Items.Single(item => item.Id == own.Id.Value).Actions
             .ShouldBe([FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.Delete]);
-        page.Items.Single(item => item.Id == other.Id.Value).Actions.ShouldBeEmpty();
+        result.Page.Items.Single(item => item.Id == other.Id.Value).Actions.ShouldBeEmpty();
     }
 
     [Fact(DisplayName = "Folder list endpoint should return avatars when avatar reading is allowed")]
@@ -91,9 +95,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         using var response = await SendAsync("?allowedFileType=Avatar", userId.ToString(), "file-manager.avatars.read");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
@@ -118,9 +123,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(2);
         page.Items.Select(item => item.Name).ShouldBe(["Zeta report", "Alpha REPORT"]);
     }
@@ -138,10 +144,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "file-manager.personal-files.read.all,file-manager.avatars.read");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
-        page.Items.Select(item => item.AllowedFileType).ShouldBe(["Avatar", "Personal"]);
+        result.ShouldNotBeNull();
+        result.Page.Items.Select(item => item.AllowedFileType).ShouldBe(["Avatar", "Personal"]);
     }
 
     [Theory(DisplayName = "Folder list endpoint should forbid access when the matching read permission is absent")]
@@ -202,9 +208,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "?allowedFileType=Personal", Guid.NewGuid().ToString(), "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(0);
         page.Items.ShouldBeEmpty();
     }
@@ -238,9 +245,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             $"?pageNumber={pageNumber}&pageSize=2", userId.ToString(), permissions);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(total);
         page.Items.Select(item => item.Name).ShouldBe([first, second]);
     }
@@ -287,9 +295,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         response.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
         if (allowed)
         {
-            var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+            var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
                 TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-            page.ShouldNotBeNull();
+            result.ShouldNotBeNull();
+            var page = result.Page;
             page.TotalCount.ShouldBe(2);
             page.Items.ShouldHaveSingleItem().Name.ShouldBe("Selected owner");
         }
@@ -326,9 +335,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(parentDeleted ? 1 : 2);
         var item = page.Items.Single(folder => folder.Id == child.Id.Value);
         item.ParentId.ShouldBe(parent.Id.Value);

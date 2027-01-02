@@ -14,8 +14,7 @@ internal static partial class GetFoldersMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    [MapNestedProperties(nameof(GetFoldersReadModel.Page))]
-    internal static partial GetFoldersResponse ToResponse(GetFoldersReadModel page);
+    internal static partial GetFoldersResponse ToResponse(GetFoldersReadModel readModel);
 
     [MapNestedProperties(nameof(WithActions<FolderListItemReadModel>.Data))]
     private static partial FolderListItemResponse ToItemResponse(WithActions<FolderListItemReadModel> item);
