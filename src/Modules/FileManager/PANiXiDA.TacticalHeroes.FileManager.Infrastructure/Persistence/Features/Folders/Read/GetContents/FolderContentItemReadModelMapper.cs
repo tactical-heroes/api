@@ -33,7 +33,7 @@ internal sealed class FolderContentItemReadModelMapper
                     folder.UserId,
                     ContentType = (string?)null,
                     Size = (long?)null,
-                    StatusCode = (string?)null,
+                    Status = (FileStatus?)null,
                     VersionId = (string?)null,
                     HasContents = folder.Children.Any() || folder.Files.Any()
                 });
@@ -48,12 +48,13 @@ internal sealed class FolderContentItemReadModelMapper
                     file.UserId,
                     file.ContentType,
                     file.Size,
-                    StatusCode = (string?)file.Status.ToString(),
+                    Status = (FileStatus?)file.Status,
                     file.VersionId,
                     HasContents = false
                 });
 
-        return folderItems.Concat(fileItems)
+        // Keep files first so EF Core uses the status column's value converter for the union.
+        return fileItems.Concat(folderItems)
             .Select(item => new FolderContentItemReadModel(
                 Id: item.Id,
                 Name: item.Name,
@@ -63,7 +64,7 @@ internal sealed class FolderContentItemReadModelMapper
                 UserId: item.UserId,
                 ContentType: item.ContentType,
                 Size: item.Size,
-                Status: item.StatusCode == null ? null : Enum.Parse<FileStatus>(item.StatusCode),
+                Status: item.Status,
                 VersionId: item.VersionId,
                 HasContents: item.HasContents));
     }
