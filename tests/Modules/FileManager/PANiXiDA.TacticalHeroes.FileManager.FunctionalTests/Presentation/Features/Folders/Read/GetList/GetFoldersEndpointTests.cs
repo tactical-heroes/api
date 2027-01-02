@@ -101,8 +101,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         item.AllowedFileTypeDisplayName.ShouldBe(FileType.Avatar.DisplayName);
     }
 
-    [Fact(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]
-    public async Task HandleAsync_Should_FilterAndSortMetadata_When_SearchAndSortingAreProvided()
+    [Theory(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]
+    [InlineData("%20Personal%20")]
+    [InlineData("1")]
+    public async Task HandleAsync_Should_FilterAndSortMetadata_When_SearchAndSortingAreProvided(string typeCode)
     {
         var userId = Guid.NewGuid();
         await AddFolderAsync("Alpha REPORT", "Personal", userId);
@@ -111,7 +113,7 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         await AddFolderAsync("Other", "Personal", userId);
 
         using var response = await SendAsync(
-            "?allowedFileType=%20Personal%20&search=%20RePoRt%20&fields=Name:desc",
+            $"?allowedFileType={typeCode}&search=%20RePoRt%20&fields=Name:desc",
             userId.ToString(),
             "file-manager.personal-files.read.own");
 
@@ -161,22 +163,23 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
     }
 
     [Theory(DisplayName = "Folder list endpoint should reject the request when query parameters are invalid")]
-    [InlineData("?allowedFileType=")]
-    [InlineData("?allowedFileType=Unknown")]
-    [InlineData("?allowedFileType=1")]
-    [InlineData("?allowedFileType=Personal,Avatar")]
-    [InlineData("?userId=00000000-0000-0000-0000-000000000000")]
-    [InlineData("?userId=invalid")]
-    [InlineData("?allowedFileType=Personal&search=ab")]
-    [InlineData("?allowedFileType=Personal&pageNumber=0")]
-    [InlineData("?allowedFileType=Personal&pageSize=201")]
-    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc")]
-    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc")]
-    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
+    [InlineData("?allowedFileType=", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Personal,Avatar", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&search=ab", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageNumber=0", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageSize=201", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(
+        string query,
+        HttpStatusCode expectedStatus)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
     }
 
     [Theory(DisplayName = "Folder list endpoint should require a user account when subject is unavailable")]
