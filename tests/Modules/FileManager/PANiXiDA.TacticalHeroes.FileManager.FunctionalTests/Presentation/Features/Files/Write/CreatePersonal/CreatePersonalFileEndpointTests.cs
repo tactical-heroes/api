@@ -61,7 +61,8 @@ public sealed class CreatePersonalFileEndpointTests(FunctionalTestFixture fixtur
         getRequest.Headers.Add(TestAuthenticationHandler.PermissionsHeader, "file-manager.personal-files.read.own");
         using var getResponse = await Fixture.Client.SendAsync(getRequest, cancellationToken);
         getResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var details = await getResponse.Content.ReadFromJsonAsync<GetFileDetailsResponse>(cancellationToken);
+        var details = await getResponse.Content.ReadFromJsonAsync<GetFileDetailsResponse>(
+            TestJsonSerializerOptions.Web, cancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(body.Id);
         details.Name.ShouldBe("file.bin");

@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
@@ -22,7 +23,16 @@ public sealed class GetFilesHandlerTests
         var currentUser = CreateCurrentUser(userId);
         currentUser.HasPermission(permission).Returns(true);
         var repository = Substitute.For<IFilesReadRepository>();
-        var page = PaginationResult<FileListItemReadModel>.Empty(2, 10);
+        var file = new FileListItemReadModel(
+            Id: Guid.NewGuid(),
+            Name: "file.txt",
+            Type: type,
+            Status: FileStatus.Ready,
+            ContentType: "text/plain",
+            Size: 1024,
+            UserId: type == FileType.Personal ? userId : null,
+            VersionId: "initial");
+        var page = PaginationResult<FileListItemReadModel>.Create([file], pageNumber: 2, pageSize: 10, totalCount: 11);
         var filter = new FilesFilter(type, "file");
         var pagination = new PaginationParameters(2, 10);
         var sorting = SortingParameters.Descending("Name");
@@ -34,12 +44,17 @@ public sealed class GetFilesHandlerTests
         repository.GetPageAsync(
             Arg.Any<FilesFilter>(), pagination, sorting, cancellationToken)
             .Returns(page);
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(new GetFilesQuery(filter, pagination, sorting), cancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBeSameAs(page);
+        result.Value.Page.PageNumber.ShouldBe(page.PageNumber);
+        result.Value.Page.PageSize.ShouldBe(page.PageSize);
+        result.Value.Page.TotalCount.ShouldBe(page.TotalCount);
+        var item = result.Value.Page.Items.ShouldHaveSingleItem();
+        item.Data.ShouldBeSameAs(file);
+        item.Actions.ShouldBe([FileManagerAction.Download]);
         await repository.Received(1).GetPageAsync(
             Arg.Is<FilesFilter>(actual => actual.Type == expectedFilter.Type
                 && actual.Search == expectedFilter.Search
@@ -62,7 +77,7 @@ public sealed class GetFilesHandlerTests
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         currentUser.HasPermission(permission).Returns(true);
         var repository = Substitute.For<IFilesReadRepository>();
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(new FilesFilter(type), new PaginationParameters(), SortingParameters.None),
@@ -77,7 +92,7 @@ public sealed class GetFilesHandlerTests
     {
         var currentUser = CreateCurrentUser(null);
         var repository = Substitute.For<IFilesReadRepository>();
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(new FilesFilter(FileType.Personal), new PaginationParameters(), SortingParameters.None),
@@ -92,7 +107,7 @@ public sealed class GetFilesHandlerTests
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var repository = Substitute.For<IFilesReadRepository>();
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(new FilesFilter((FileType)99), new PaginationParameters(), SortingParameters.None),
@@ -124,7 +139,7 @@ public sealed class GetFilesHandlerTests
         var page = PaginationResult<FileListItemReadModel>.Empty(1, 10);
         repository.GetPageAsync(Arg.Any<FilesFilter>(), pagination, SortingParameters.None, cancellationToken)
             .Returns(page);
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(filter, pagination, SortingParameters.None),
@@ -138,7 +153,8 @@ public sealed class GetFilesHandlerTests
             return;
         }
 
-        result.Value.ShouldBeSameAs(page);
+        result.Value.Page.Items.ShouldBeEmpty();
+        result.Value.Page.TotalCount.ShouldBe(0);
         await repository.Received(1)
             .GetPageAsync(
                 Arg.Is<FilesFilter>(actual => actual.Type == null
@@ -172,7 +188,7 @@ public sealed class GetFilesHandlerTests
             Arg.Any<SortingParameters>(),
             Arg.Any<CancellationToken>())
             .Returns(PaginationResult<FileListItemReadModel>.Empty(1, 10));
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(new FilesFilter(UserId: ownerId), new PaginationParameters(), SortingParameters.None),
@@ -200,7 +216,7 @@ public sealed class GetFilesHandlerTests
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         currentUser.IsAuthenticated.Returns(false);
         var repository = Substitute.For<IFilesReadRepository>();
-        var handler = new GetFilesHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFilesQuery(new FilesFilter(), new PaginationParameters(), SortingParameters.None),
@@ -216,5 +232,11 @@ public sealed class GetFilesHandlerTests
         currentUser.IsAuthenticated.Returns(true);
         currentUser.UserId.Returns(userId);
         return currentUser;
+    }
+
+    private static GetFilesHandler CreateHandler(IFilesReadRepository repository, ICurrentUser currentUser)
+    {
+        var policy = new FileAccessPolicy(currentUser);
+        return new GetFilesHandler(repository, policy, new FileManagerActions(currentUser, policy));
     }
 }

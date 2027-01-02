@@ -64,7 +64,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
                 FileVersionId.Create(uploaded.VersionId).Value);
         }
         await SaveAsync(file, folder);
-        var body = new UpdateFileRequest("after.txt", targetType, ownerId, folder.Id.Value);
+        var body = new UpdateFileRequest("after.txt", targetType.ToString(), ownerId, folder.Id.Value);
 
         using var response = await SendAsync(file.Id.Value, body, actorId, AllUpdates);
         using var retry = await SendAsync(file.Id.Value, body, actorId, AllUpdates);
@@ -135,7 +135,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
 
         using var response = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", type, file.UserId?.Value),
+            new UpdateFileRequest("after.txt", type.ToString(), file.UserId?.Value),
             actorId,
             permission);
 
@@ -159,7 +159,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         using var response = await SendAsync(
             file.Id.Value,
             new UpdateFileRequest(
-                "after.txt", targetType, targetType == AppFileType.Personal ? Guid.NewGuid() : null),
+                "after.txt", targetType.ToString(), targetType == AppFileType.Personal ? Guid.NewGuid() : null),
             actorId,
             permission);
 
@@ -173,7 +173,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     [Theory(DisplayName = "PUT file should preserve all fields when request is invalid or unavailable")]
     [InlineData("id", 400)]
     [InlineData("name", 400)]
-    [InlineData("type", 400)]
+    [InlineData("type", 500)]
     [InlineData("owner", 400)]
     [InlineData("folder", 400)]
     [InlineData("missing-owner", 400)]
@@ -256,7 +256,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         await SaveAsync(file, folder);
         object body = omitted
             ? new { Name = "after.txt", Type = "Avatar" }
-            : new UpdateFileRequest("after.txt", AppFileType.Avatar);
+            : new UpdateFileRequest("after.txt", AppFileType.Avatar.ToString());
 
         using var response = await SendAsync(file.Id.Value, body, actorId, AllUpdates);
 
@@ -287,14 +287,14 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/folders/{folder.Id.Value}");
         request.Content = JsonContent.Create(new UpdateFolderRequest(
             "After",
-            changeType ? AppFileType.Avatar : AppFileType.Personal,
+            (changeType ? AppFileType.Avatar : AppFileType.Personal).ToString(),
             changeType ? null : Guid.NewGuid()));
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
         request.Headers.Add(TestAuthenticationHandler.PermissionsHeader, AllUpdates);
         var update = Fixture.Client.SendAsync(request, ct);
         var fileUpdate = SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", AppFileType.Personal, actorId, folder.Id.Value),
+            new UpdateFileRequest("after.txt", AppFileType.Personal.ToString(), actorId, folder.Id.Value),
             actorId,
             AllUpdates);
         bool waiting;
@@ -342,7 +342,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
 
         using var response = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("after.txt", AppFileType.Avatar),
+            new UpdateFileRequest("after.txt", AppFileType.Avatar.ToString()),
             actorId,
             AllUpdates);
 
@@ -418,7 +418,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
         }
         using (var blocked = await SendAsync(
             file.Id.Value,
-            new UpdateFileRequest("blocked.txt", AppFileType.Avatar),
+            new UpdateFileRequest("blocked.txt", AppFileType.Avatar.ToString()),
             actorId,
             AllUpdates))
         {

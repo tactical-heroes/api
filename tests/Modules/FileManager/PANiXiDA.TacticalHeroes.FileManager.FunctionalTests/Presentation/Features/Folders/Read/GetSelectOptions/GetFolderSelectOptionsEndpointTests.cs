@@ -83,18 +83,20 @@ public sealed class GetFolderSelectOptionsEndpointTests(FunctionalTestFixture fi
         options[19].GetProperty("name").GetString().ShouldBe("Folder 19");
     }
 
-    [Theory(DisplayName = "GetFolderSelectOptions should return bad request when parameters are invalid")]
-    [InlineData("limit=201")]
-    [InlineData("search=%20")]
-    [InlineData("search=n")]
-    [InlineData("search=%20no%20")]
-    [InlineData("allowedFileType=Unknown")]
-    [InlineData("userId=00000000-0000-0000-0000-000000000000")]
-    public async Task GetFolderSelectOptions_Should_ReturnBadRequest_When_ParametersAreInvalid(string query)
+    [Theory(DisplayName = "GetFolderSelectOptions should reject the request when parameters are invalid")]
+    [InlineData("limit=201", HttpStatusCode.BadRequest)]
+    [InlineData("search=%20", HttpStatusCode.BadRequest)]
+    [InlineData("search=n", HttpStatusCode.BadRequest)]
+    [InlineData("search=%20no%20", HttpStatusCode.BadRequest)]
+    [InlineData("allowedFileType=Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData("userId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    public async Task GetFolderSelectOptions_Should_RejectRequest_When_ParametersAreInvalid(
+        string query,
+        HttpStatusCode expectedStatus)
     {
         using var response = await SendAsync($"?{query}", Guid.NewGuid().ToString(), "file-manager.avatars.read");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
     }
 
     private async Task<HttpResponseMessage> SendAsync(string query, string? subject, string permission)

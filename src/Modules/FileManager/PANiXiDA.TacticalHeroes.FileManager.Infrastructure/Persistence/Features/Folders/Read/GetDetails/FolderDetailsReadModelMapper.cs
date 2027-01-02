@@ -19,9 +19,13 @@ internal sealed partial class FolderDetailsReadModelMapper
         nameof(FolderReadDbModel.AllowedFileType),
         nameof(FolderDetailsReadModel.AllowedFileTypeDisplayName),
         Use = nameof(ToAllowedFileTypeDisplayName))]
+    [MapPropertyFromSource(nameof(FolderDetailsReadModel.HasContents), Use = nameof(HasContents))]
     private static partial FolderDetailsReadModel ToReadModel(FolderReadDbModel folder);
 
     [UserMapping(Default = false)]
     private static string ToAllowedFileTypeDisplayName(FileType type) =>
         type.ToDomain().DisplayName;
+
+    [UserMapping(Default = false)]
+    private static bool HasContents(FolderReadDbModel folder) => folder.Children.Count > 0 || folder.Files.Count > 0;
 }

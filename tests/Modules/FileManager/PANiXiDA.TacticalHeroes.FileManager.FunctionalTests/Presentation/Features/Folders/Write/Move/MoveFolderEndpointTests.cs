@@ -72,7 +72,8 @@ public sealed class MoveFolderEndpointTests(ManualReconciliationTestFixture fixt
             type == "Personal" ? "file-manager.personal-files.read.own" : "file-manager.avatars.read");
         using var detailsResponse = await Fixture.Client.SendAsync(get, ct);
         detailsResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(ct);
+        var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
+            TestJsonSerializerOptions.Web, ct);
         details.ShouldNotBeNull();
         details.ParentId.ShouldBe(target.Id.Value);
         details.ParentName.ShouldBe(target.Name.Value);

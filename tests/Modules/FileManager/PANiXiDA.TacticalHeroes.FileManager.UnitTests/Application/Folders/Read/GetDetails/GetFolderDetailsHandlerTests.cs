@@ -1,4 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
@@ -30,20 +32,20 @@ public sealed class GetFolderDetailsHandlerTests
             type.ToDomain().DisplayName,
             type == FileType.Personal ? own ? userId : Guid.NewGuid() : null,
             Guid.NewGuid(),
-            "Parent");
+            "Parent",
+            HasContents: false);
         var repository = Substitute.For<IFoldersReadRepository>();
         var cancellationToken = TestContext.Current.CancellationToken;
         repository.GetDetailsByIdAsync(folder.Id, cancellationToken).Returns(folder);
-        var handler = new GetFolderDetailsHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(new GetFolderDetailsQuery(folder.Id), cancellationToken);
 
         if (allowed)
         {
             result.IsSuccess.ShouldBeTrue();
-            result.Value.ShouldBeSameAs(folder);
+            result.Value.Folder.ShouldBeSameAs(folder);
+            result.Value.Actions.ShouldBeEmpty();
         }
         else
         {
@@ -57,9 +59,7 @@ public sealed class GetFolderDetailsHandlerTests
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFolderDetailsHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFolderDetailsQuery(Guid.NewGuid()),
@@ -74,5 +74,14 @@ public sealed class GetFolderDetailsHandlerTests
         user.UserId.Returns(userId);
         user.IsAuthenticated.Returns(true);
         return user;
+    }
+
+    private static GetFolderDetailsHandler CreateHandler(IFoldersReadRepository repository, ICurrentUser currentUser)
+    {
+        var filePolicy = new FileAccessPolicy(currentUser);
+        return new GetFolderDetailsHandler(
+            repository,
+            new FolderAccessPolicy(currentUser, filePolicy),
+            new FileManagerActions(currentUser, filePolicy));
     }
 }

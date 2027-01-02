@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
@@ -8,7 +9,8 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetConten
 
 public sealed class GetFolderContentsHandler(
     IFoldersReadRepository foldersReadRepository,
-    FolderAccessPolicy folderAccessPolicy)
+    FolderAccessPolicy folderAccessPolicy,
+    FileManagerActions fileManagerActions)
     : IQueryHandler<GetFolderContentsQuery, Result<GetFolderContentsReadModel>>, IRequireAuthorization
 {
     public async Task<Result<GetFolderContentsReadModel>> HandleAsync(
@@ -48,7 +50,25 @@ public sealed class GetFolderContentsHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFolderContentsReadModel(breadcrumbs, page));
+        var parent = breadcrumbs.Count > 0 ? breadcrumbs[^1] : null;
+
+        return Result.Success(new GetFolderContentsReadModel(
+            Breadcrumbs: breadcrumbs,
+            Contents: WithActions<FolderContentItemReadModel>.FromPage(page, GetItemActions),
+            Actions: fileManagerActions.ForFolderContents(parent?.AllowedFileType, parent?.UserId)));
+    }
+
+    private IReadOnlyList<FileManagerAction> GetItemActions(FolderContentItemReadModel item)
+    {
+        return item.Status is { } status
+            ? fileManagerActions.ForFile(
+                type: item.Type,
+                userId: item.UserId,
+                status: status,
+                contentType: item.ContentType,
+                size: item.Size,
+                versionId: item.VersionId)
+            : fileManagerActions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
     }
 
     private bool CanReadPath(IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs, Guid folderId)

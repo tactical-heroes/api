@@ -9,4 +9,5 @@ public sealed record FolderDetailsReadModel(
     string AllowedFileTypeDisplayName,
     Guid? UserId,
     Guid? ParentId,
-    string? ParentName) : IReadModel;
+    string? ParentName,
+    bool HasContents) : IReadModel;

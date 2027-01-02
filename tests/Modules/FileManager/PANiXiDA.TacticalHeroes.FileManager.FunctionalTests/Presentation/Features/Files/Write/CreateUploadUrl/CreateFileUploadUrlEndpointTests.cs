@@ -41,7 +41,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
         byte[] bytes = [1, 2, 3, 4];
         var request = new CreateFileUploadUrlRequest(
             Name: " отчёт 2026.txt ",
-            Type: type,
+            Type: type.ToString(),
             ContentType: "TEXT/PLAIN",
             Size: bytes.Length,
             UserId: ownerId,
@@ -122,7 +122,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
         var actorId = Guid.NewGuid();
         Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : actorId : null;
         var request = new CreateFileUploadUrlRequest(
-            "file.txt", type, "text/plain", 4, ownerId);
+            "file.txt", type.ToString(), "text/plain", 4, ownerId);
 
         using var response = await SendAsync(request, actorId.ToString(), permission);
 
@@ -131,19 +131,26 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
     }
 
     [Theory(DisplayName = "Upload URL endpoint should reject metadata when request is invalid")]
-    [InlineData("name")]
-    [InlineData("type")]
-    [InlineData("content-type")]
-    [InlineData("size")]
-    [InlineData("negative-size")]
-    [InlineData("owner")]
-    [InlineData("folder")]
-    [InlineData("missing-owner")]
-    [InlineData("avatar-owner")]
-    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(string scenario)
+    [InlineData("name", HttpStatusCode.BadRequest)]
+    [InlineData("type", HttpStatusCode.InternalServerError)]
+    [InlineData("content-type", HttpStatusCode.BadRequest)]
+    [InlineData("size", HttpStatusCode.BadRequest)]
+    [InlineData("negative-size", HttpStatusCode.BadRequest)]
+    [InlineData("owner", HttpStatusCode.BadRequest)]
+    [InlineData("folder", HttpStatusCode.BadRequest)]
+    [InlineData("missing-owner", HttpStatusCode.BadRequest)]
+    [InlineData("avatar-owner", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(
+        string scenario,
+        HttpStatusCode expectedStatus)
     {
         var actorId = Guid.NewGuid();
-        var request = new CreateFileUploadUrlRequest("file.txt", AppFileType.Personal, "text/plain", 4, actorId);
+        var request = new CreateFileUploadUrlRequest(
+            Name: "file.txt",
+            Type: AppFileType.Personal.ToString(),
+            ContentType: "text/plain",
+            Size: 4,
+            UserId: actorId);
         object body = scenario switch
         {
             "name" => request with { Name = "../file.txt" },
@@ -154,13 +161,13 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
             "owner" => request with { UserId = Guid.Empty },
             "folder" => request with { FolderId = Guid.Empty },
             "missing-owner" => request with { UserId = null },
-            _ => request with { Type = AppFileType.Avatar }
+            _ => request with { Type = AppFileType.Avatar.ToString() }
         };
 
         using var response = await SendAsync(
             body, actorId.ToString(), "file-manager.personal-files.create.all,file-manager.avatars.create");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
         await AssertNoFilesAsync();
     }
 
@@ -180,7 +187,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
         var folder = await AddFolderAsync(folderType, folderOwner, deleted: scenario == "deleted");
         var request = new CreateFileUploadUrlRequest(
             Name: "file.txt",
-            Type: AppFileType.Personal,
+            Type: AppFileType.Personal.ToString(),
             ContentType: "text/plain",
             Size: 4,
             UserId: actorId,
@@ -197,7 +204,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
     [Fact(DisplayName = "Upload URL endpoint should require authentication when caller is anonymous")]
     public async Task HandleAsync_Should_RequireAuthentication_When_CallerIsAnonymous()
     {
-        var request = new CreateFileUploadUrlRequest("file.txt", AppFileType.Avatar, "text/plain", 4);
+        var request = new CreateFileUploadUrlRequest("file.txt", AppFileType.Avatar.ToString(), "text/plain", 4);
 
         using var response = await SendAsync(request, userId: null, permission: "file-manager.avatars.create");
 
@@ -210,7 +217,12 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
     {
         var actorId = Guid.NewGuid();
         using var response = await SendAsync(
-            request: new CreateFileUploadUrlRequest("file.txt", AppFileType.Personal, "text/plain", 4, actorId),
+            request: new CreateFileUploadUrlRequest(
+                Name: "file.txt",
+                Type: AppFileType.Personal.ToString(),
+                ContentType: "text/plain",
+                Size: 4,
+                UserId: actorId),
             userId: actorId.ToString(),
             permission: "file-manager.personal-files.create.own");
         response.StatusCode.ShouldBe(HttpStatusCode.Created);

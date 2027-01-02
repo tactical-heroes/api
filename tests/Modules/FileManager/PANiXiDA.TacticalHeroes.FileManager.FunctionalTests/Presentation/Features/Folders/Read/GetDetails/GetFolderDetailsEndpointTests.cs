@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
@@ -18,6 +19,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Featu
 public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
 {
     private const string Route = "/api/v1/folders";
+    private const string UpdateOwn = "file-manager.personal-files.update.own";
+    private const string UpdateAll = "file-manager.personal-files.update.all";
+    private const string UpdateAvatars = "file-manager.avatars.update";
 
     [Theory(DisplayName = "GET folder should return metadata when reading is permitted")]
     [InlineData("Personal", "file-manager.personal-files.read.own")]
@@ -31,11 +35,12 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFolderDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
-        details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileType.ShouldBe(type);
         details.AllowedFileTypeDisplayName.ShouldBe(folder.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(folder.UserId?.Value);
         details.ParentId.ShouldBeNull();
@@ -44,7 +49,10 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateObject().Select(property => property.Name)
             .ShouldBe(
-                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId", "parentId", "parentName"],
+                [
+                    "id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId",
+                    "parentId", "parentName", "actions"
+                ],
                 ignoreOrder: true);
     }
 
@@ -60,11 +68,46 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content
-            .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
+            .ReadFromJsonAsync<GetFolderDetailsResponse>(
+                TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
-        details.AllowedFileType.ShouldBe(AppFileType.Personal);
+        details.AllowedFileType.ShouldBe(AppFileType.Personal.ToString());
         details.UserId.ShouldBe(folder.UserId?.Value);
+    }
+
+    [Theory(DisplayName = "GET folder should respect contents when offering scope changes")]
+    [InlineData(false, UpdateAll, false, true)]
+    [InlineData(false, UpdateOwn + "," + UpdateAvatars, true, false)]
+    [InlineData(true, UpdateAll + "," + UpdateAvatars, false, false)]
+    public async Task HandleAsync_Should_RespectContents_When_OfferingScopeChanges(
+        bool hasContents,
+        string updatePermissions,
+        bool canChangeType,
+        bool canChangeOwner)
+    {
+        var userId = Guid.NewGuid();
+        var folder = await AddFolderAsync("Personal", userId);
+        if (hasContents)
+        {
+            await using var scope = Fixture.CreateScope();
+            var child = folder.CreateChild(FolderName.Create("Child").Value);
+            scope.ServiceProvider.GetRequiredService<IFoldersRepository>().Add(child);
+            await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        var permissions = $"file-manager.personal-files.read.own,{updatePermissions}";
+
+        using var response = await SendAsync(folder.Id.Value, userId.ToString(), permissions);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
+        details.ShouldNotBeNull();
+        details.Actions.ShouldContain(FileManagerAction.Rename);
+        details.Actions.ShouldContain(FileManagerAction.Move);
+        details.Actions.Contains(FileManagerAction.ChangeType).ShouldBe(canChangeType);
+        details.Actions.Contains(FileManagerAction.ChangeOwner).ShouldBe(canChangeOwner);
     }
 
     [Theory(DisplayName = "GET folder should conceal metadata when folder is missing deleted or forbidden")]
@@ -163,11 +206,11 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(child.Id.Value);
         details.Name.ShouldBe("Child");
-        details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileType.ShouldBe(type);
         details.AllowedFileTypeDisplayName.ShouldBe(child.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(child.UserId?.Value);
         details.ParentId.ShouldBe(parent.Id.Value);

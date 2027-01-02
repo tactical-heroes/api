@@ -6,4 +6,4 @@ public sealed record GetFilesQuery(
     FilesFilter Filter,
     PaginationParameters PaginationParameters,
     SortingParameters SortingParameters)
-    : IQuery<Result<PaginationResult<FileListItemReadModel>>>;
+    : IQuery<Result<GetFilesReadModel>>;

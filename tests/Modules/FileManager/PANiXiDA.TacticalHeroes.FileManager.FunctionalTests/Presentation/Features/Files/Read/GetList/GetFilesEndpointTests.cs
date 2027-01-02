@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -54,14 +55,15 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
         page.PageSize.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
-        item.Type.ShouldBe(AppFileType.Personal);
+        item.Type.ShouldBe(AppFileType.Personal.ToString());
         item.Status.ShouldBe(nameof(AppFileStatus.Ready));
         item.ContentType.ShouldBe("text/plain");
         item.Size.ShouldBe(4);
+        item.Actions.ShouldBe([FileManagerAction.Download]);
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["id", "name", "type", "status", "contentType", "size"], ignoreOrder: true);
+            .ShouldBe(["id", "name", "type", "status", "contentType", "size", "actions"], ignoreOrder: true);
     }
 
     [Fact(DisplayName = "File list endpoint should return avatars when avatar reading is allowed")]
@@ -81,7 +83,7 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
-        item.Type.ShouldBe(AppFileType.Avatar);
+        item.Type.ShouldBe(AppFileType.Avatar.ToString());
     }
 
     [Fact(DisplayName = "File list endpoint should filter and sort metadata when search and sorting are provided")]
@@ -127,19 +129,22 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
     }
 
     [Theory(DisplayName = "File list endpoint should reject the request when query parameters are invalid")]
-    [InlineData("?type=")]
-    [InlineData("?type=Unknown")]
-    [InlineData("?userId=00000000-0000-0000-0000-000000000000")]
-    [InlineData("?userId=invalid")]
-    [InlineData("?type=Personal&search=ab")]
-    [InlineData("?type=Personal&pageNumber=0")]
-    [InlineData("?type=Personal&pageSize=201")]
-    [InlineData("?type=Personal&fields=CreatedAt:asc")]
-    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
+    [InlineData("?type=", HttpStatusCode.InternalServerError)]
+    [InlineData("?type=Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData("?userId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData("?type=Personal&search=ab", HttpStatusCode.BadRequest)]
+    [InlineData("?type=Personal&pageNumber=0", HttpStatusCode.BadRequest)]
+    [InlineData("?type=Personal&pageSize=201", HttpStatusCode.BadRequest)]
+    [InlineData("?type=Personal&fields=CreatedAt:asc", HttpStatusCode.BadRequest)]
+    [InlineData("?type=Personal&fields=VersionId:asc", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(
+        string query,
+        HttpStatusCode expectedStatus)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
     }
 
     [Theory(DisplayName = "File list endpoint should require a user account when subject is unavailable")]

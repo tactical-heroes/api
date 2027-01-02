@@ -8,4 +8,6 @@ public sealed record FolderListItemReadModel(
     FileType AllowedFileType,
     string AllowedFileTypeDisplayName,
     Guid? ParentId,
-    string? ParentName) : IReadModel;
+    string? ParentName,
+    Guid? UserId,
+    bool HasContents) : IReadModel;

@@ -9,5 +9,6 @@ internal static partial class GetFolderDetailsMapper
 {
     internal static partial GetFolderDetailsQuery ToQuery(Guid id);
 
-    internal static partial GetFolderDetailsResponse ToResponse(FolderDetailsReadModel readModel);
+    [MapNestedProperties(nameof(GetFolderDetailsReadModel.Folder))]
+    internal static partial GetFolderDetailsResponse ToResponse(GetFolderDetailsReadModel readModel);
 }

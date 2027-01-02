@@ -236,7 +236,7 @@ public sealed class CompleteFileUploadEndpointTests(ManualReconciliationTestFixt
         reserve.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
         reserve.Headers.Add(TestAuthenticationHandler.PermissionsHeader, permission);
         reserve.Content = JsonContent.Create(
-            new CreateFileUploadUrlRequest("file.txt", type, "text/plain", 4, ownerId));
+            new CreateFileUploadUrlRequest("file.txt", type.ToString(), "text/plain", 4, ownerId));
         using var reserved = await Fixture.Client.SendAsync(reserve, ct);
         reserved.StatusCode.ShouldBe(HttpStatusCode.Created);
         var upload = await reserved.Content.ReadFromJsonAsync<CreateFileUploadUrlResponse>(ct);

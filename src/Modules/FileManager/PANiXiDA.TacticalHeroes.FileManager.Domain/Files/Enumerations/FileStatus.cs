@@ -34,4 +34,24 @@ public sealed partial class FileStatus : Enumeration<FileStatus>
                 Error.Validation($"File status '{normalizedValue}' is invalid.")
                     .WithField(nameof(FileStatus)));
     }
+
+    public bool CanEditMetadata()
+    {
+        return CanBeginDeletion() && this != Deleting;
+    }
+
+    public bool CanBeginDeletion()
+    {
+        return this != Relocating && this != Updating;
+    }
+
+    public bool CanReplaceContent()
+    {
+        return this == Ready;
+    }
+
+    public bool CanDownload()
+    {
+        return this == Ready || this == Updating || this == Relocating;
+    }
 }

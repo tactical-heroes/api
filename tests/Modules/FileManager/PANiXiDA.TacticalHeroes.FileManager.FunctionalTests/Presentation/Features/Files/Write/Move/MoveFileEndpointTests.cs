@@ -298,7 +298,7 @@ public sealed class MoveFileEndpointTests(ManualReconciliationTestFixture fixtur
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/folders/{folder.Id.Value}");
         request.Content = JsonContent.Create(new UpdateFolderRequest(
             "After",
-            changeType ? AppFileType.Avatar : AppFileType.Personal,
+            (changeType ? AppFileType.Avatar : AppFileType.Personal).ToString(),
             changeType ? null : Guid.NewGuid()));
         request.Headers.Add(TestAuthenticationHandler.UserIdHeader, actorId.ToString());
         request.Headers.Add(TestAuthenticationHandler.PermissionsHeader, AllUpdates);

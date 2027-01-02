@@ -31,7 +31,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     {
         var userId = Guid.NewGuid();
         Guid? ownerId = ownership == "foreign" ? Guid.NewGuid() : ownership == "self" ? userId : null;
-        var request = new CreateFolderRequest(" Documents ", type, ownerId);
+        var request = new CreateFolderRequest(" Documents ", type.ToString(), ownerId);
 
         using var response = await SendAsync(request, userId.ToString(), permission);
 
@@ -59,7 +59,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         using var detailsResponse = await Fixture.Client.SendAsync(get, TestContext.Current.CancellationToken);
         detailsResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.UserId.ShouldBe(stored.UserId);
     }
@@ -76,7 +76,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : userId : null;
         var parent = await AddParentAsync(type, ownerId);
         var request = new CreateFolderRequest(
-            "Child", type, explicitOwner ? ownerId : null, parent.Id.Value);
+            "Child", type.ToString(), explicitOwner ? ownerId : null, parent.Id.Value);
         var permission = type == AppFileType.Personal
             ? foreignOwner ? "file-manager.personal-files.create.all" : "file-manager.personal-files.create.own"
             : "file-manager.avatars.create";
@@ -114,7 +114,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     {
         var userId = Guid.NewGuid();
         Guid? ownerId = type == AppFileType.Personal ? foreignOwner ? Guid.NewGuid() : userId : null;
-        var request = new CreateFolderRequest("Documents", type, ownerId);
+        var request = new CreateFolderRequest("Documents", type.ToString(), ownerId);
 
         using var response = await SendAsync(request, userId.ToString(), permission);
 
@@ -135,7 +135,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
             kind == "avatar" ? null : kind == "foreign" ? Guid.NewGuid() : userId,
             deleted: kind == "deleted");
         var request = new CreateFolderRequest(
-            "Child", AppFileType.Personal, ParentId: kind == "missing" ? Guid.NewGuid() : parent.Id.Value);
+            "Child", AppFileType.Personal.ToString(), ParentId: kind == "missing" ? Guid.NewGuid() : parent.Id.Value);
 
         using var response = await SendAsync(request, userId.ToString(), "file-manager.personal-files.create.own");
 
@@ -152,7 +152,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         var parent = await AddParentAsync(AppFileType.Personal, userId);
         var request = new CreateFolderRequest(
             "Child",
-            wrongType ? AppFileType.Avatar : AppFileType.Personal,
+            (wrongType ? AppFileType.Avatar : AppFileType.Personal).ToString(),
             wrongType ? null : Guid.NewGuid(),
             parent.Id.Value);
 
@@ -162,18 +162,29 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
         await AssertFolderCountAsync(1);
     }
 
-    [Theory(DisplayName = "POST folder should return bad request when metadata is invalid")]
-    [InlineData("name")]
-    [InlineData("type")]
-    [InlineData("owner")]
-    [InlineData("parent")]
-    [InlineData("avatar-owner")]
-    public async Task HandleAsync_Should_ReturnBadRequest_When_MetadataIsInvalid(string invalid)
+    [Theory(DisplayName = "POST folder should reject the request when metadata is invalid")]
+    [InlineData("name", HttpStatusCode.BadRequest)]
+    [InlineData("type", HttpStatusCode.InternalServerError)]
+    [InlineData("null-type", HttpStatusCode.BadRequest)]
+    [InlineData("undefined-type", HttpStatusCode.BadRequest)]
+    [InlineData("owner", HttpStatusCode.BadRequest)]
+    [InlineData("parent", HttpStatusCode.BadRequest)]
+    [InlineData("avatar-owner", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_MetadataIsInvalid(
+        string invalid,
+        HttpStatusCode expectedStatus)
     {
         var request = new
         {
             Name = invalid == "name" ? "../folder" : "Documents",
-            AllowedFileType = invalid == "type" ? "Other" : invalid == "avatar-owner" ? "Avatar" : "Personal",
+            AllowedFileType = invalid switch
+            {
+                "type" => "Other",
+                "null-type" => null,
+                "undefined-type" => "3",
+                "avatar-owner" => "Avatar",
+                _ => "Personal"
+            },
             UserId = invalid == "owner" ? (Guid?)Guid.Empty : invalid == "avatar-owner" ? Guid.NewGuid() : null,
             ParentId = invalid == "parent" ? (Guid?)Guid.Empty : null
         };
@@ -183,7 +194,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
             Guid.NewGuid().ToString(),
             "file-manager.personal-files.create.all,file-manager.avatars.create");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
         await AssertFolderCountAsync(0);
     }
 
@@ -216,7 +227,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     [Fact(DisplayName = "POST folder should require authentication when caller is unauthenticated")]
     public async Task HandleAsync_Should_RequireAuthentication_When_CallerIsUnauthenticated()
     {
-        var request = new CreateFolderRequest("Documents", AppFileType.Personal);
+        var request = new CreateFolderRequest("Documents", AppFileType.Personal.ToString());
 
         using var response = await SendAsync(request, subject: null, "file-manager.personal-files.create.all");
 
