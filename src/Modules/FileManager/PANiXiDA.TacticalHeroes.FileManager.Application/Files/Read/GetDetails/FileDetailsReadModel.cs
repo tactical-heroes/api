@@ -10,4 +10,5 @@ public sealed record FileDetailsReadModel(
     Guid? FolderId,
     FileStatus Status,
     string? ContentType,
-    long? Size) : IReadModel;
+    long? Size,
+    bool HasActiveVersion = false) : IReadModel;

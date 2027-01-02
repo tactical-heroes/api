@@ -56,21 +56,34 @@ public sealed class File : AggregateRoot<FileId>
             storageKey: storageKey));
     }
 
+    public static bool CanEditMetadata(FileStatus status)
+    {
+        return CanBeginDeletion(status) && status != FileStatus.Deleting;
+    }
+
+    public static bool CanBeginDeletion(FileStatus status)
+    {
+        return status != FileStatus.Relocating && status != FileStatus.Updating;
+    }
+
+    public static bool CanReplaceContent(FileStatus status)
+    {
+        return status == FileStatus.Ready;
+    }
+
+    public static bool HasDownloadableStatus(FileStatus status)
+    {
+        return status == FileStatus.Ready || status == FileStatus.Updating || status == FileStatus.Relocating;
+    }
+
     public Result Update(FileName name, FileType type, UserId? userId, Folder? folder)
     {
-        if (Status == FileStatus.Relocating)
+        var conflict = GetMetadataChangeConflict(
+            operation: "updated",
+            updatingConflict: "File metadata cannot be changed while content is being updated.");
+        if (conflict is not null)
         {
-            return Result.Failure(Error.Conflict("A file being relocated cannot be updated."));
-        }
-
-        if (Status == FileStatus.Updating)
-        {
-            return Result.Failure(Error.Conflict("File metadata cannot be changed while content is being updated."));
-        }
-
-        if (Status == FileStatus.Deleting)
-        {
-            return Result.Failure(Error.Conflict("A file being deleted cannot be updated."));
+            return Result.Failure(conflict);
         }
 
         var validation = Result.Combine(
@@ -83,7 +96,7 @@ public sealed class File : AggregateRoot<FileId>
 
         if (Type != type || UserId != userId)
         {
-            if (Status != FileStatus.Ready || VersionId is null || ContentType is null || Size is null)
+            if (!CanReplaceContent(Status) || VersionId is null || ContentType is null || Size is null)
             {
                 return Result.Failure(Error.Conflict("Only ready files can change type or owner."));
             }
@@ -117,7 +130,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result<FileContentType> GetDownloadContentType()
     {
-        if ((Status != FileStatus.Ready && Status != FileStatus.Updating && Status != FileStatus.Relocating)
+        if (!HasDownloadableStatus(Status)
             || ContentType is not { } contentType)
         {
             return Result.Failure<FileContentType>(Error.Conflict("File is not ready for download."));
@@ -128,20 +141,9 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result Rename(FileName name)
     {
-        if (Status == FileStatus.Relocating)
+        if (GetMetadataChangeConflict("renamed") is { } conflict)
         {
-            return Result.Failure(Error.Conflict("A file being relocated cannot be renamed."));
-        }
-
-        if (Status == FileStatus.Updating)
-        {
-            return Result.Failure(Error.Conflict("A file being updated cannot be renamed."));
-        }
-
-        if (Status == FileStatus.Deleting)
-        {
-            return Result.Failure(
-                Error.Conflict("A file being deleted cannot be renamed."));
+            return Result.Failure(conflict);
         }
 
         Name = name;
@@ -151,20 +153,9 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result MoveTo(Folder? folder)
     {
-        if (Status == FileStatus.Relocating)
+        if (GetMetadataChangeConflict("moved") is { } conflict)
         {
-            return Result.Failure(Error.Conflict("A file being relocated cannot be moved."));
-        }
-
-        if (Status == FileStatus.Updating)
-        {
-            return Result.Failure(Error.Conflict("A file being updated cannot be moved."));
-        }
-
-        if (Status == FileStatus.Deleting)
-        {
-            return Result.Failure(
-                Error.Conflict("A file being deleted cannot be moved."));
+            return Result.Failure(conflict);
         }
 
         var validation = ValidateFolder(folder: folder, type: Type, userId: UserId);
@@ -211,7 +202,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result<FileOperationAttemptId> BeginContentUpdate()
     {
-        if (Status != FileStatus.Ready)
+        if (!CanReplaceContent(Status))
         {
             return Result.Failure<FileOperationAttemptId>(
                 Error.Conflict("Only ready file content can be replaced."));
@@ -258,14 +249,10 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result BeginDeletion()
     {
-        if (Status == FileStatus.Relocating)
+        if (!CanBeginDeletion(Status))
         {
-            return Result.Failure(Error.Conflict("A file being relocated cannot be deleted."));
-        }
-
-        if (Status == FileStatus.Updating)
-        {
-            return Result.Failure(Error.Conflict("A file being updated cannot be deleted."));
+            var operation = Status == FileStatus.Relocating ? "relocated" : "updated";
+            return Result.Failure(Error.Conflict($"A file being {operation} cannot be deleted."));
         }
 
         if (Status == FileStatus.Deleting)
@@ -280,14 +267,14 @@ public sealed class File : AggregateRoot<FileId>
 
     private static Result ValidateOwnership(FileType type, UserId? userId)
     {
-        if (type == FileType.Personal && userId is null)
+        if (type.RequiresOwner && userId is null)
         {
             return Result.Failure(
                 Error.Validation("Personal files require a user id.")
                     .WithField(nameof(UserId)));
         }
 
-        if (type != FileType.Personal && userId is not null)
+        if (!type.RequiresOwner && userId is not null)
         {
             return Result.Failure(
                 Error.Validation("Only personal files can have a user id.")
@@ -317,5 +304,24 @@ public sealed class File : AggregateRoot<FileId>
         }
 
         return Result.Success();
+    }
+
+    private Error? GetMetadataChangeConflict(string operation, string? updatingConflict = null)
+    {
+        if (CanEditMetadata(Status))
+        {
+            return null;
+        }
+
+        if (Status == FileStatus.Updating && updatingConflict is not null)
+        {
+            return Error.Conflict(updatingConflict);
+        }
+
+        var state = Status == FileStatus.Relocating ? "relocated"
+            : Status == FileStatus.Updating ? "updated"
+            : "deleted";
+
+        return Error.Conflict($"A file being {state} cannot be {operation}.");
     }
 }

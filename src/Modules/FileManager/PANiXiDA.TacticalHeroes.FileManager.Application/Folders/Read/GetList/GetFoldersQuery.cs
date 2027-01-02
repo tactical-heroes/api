@@ -6,4 +6,4 @@ public sealed record GetFoldersQuery(
     FoldersFilter Filter,
     PaginationParameters PaginationParameters,
     SortingParameters SortingParameters)
-    : IQuery<Result<PaginationResult<FolderListItemReadModel>>>;
+    : IQuery<Result<GetFoldersReadModel>>;

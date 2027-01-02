@@ -32,7 +32,10 @@ internal sealed class FolderContentItemReadModelMapper
                     Type = folder.AllowedFileType,
                     folder.UserId,
                     ContentType = (string?)null,
-                    Size = (long?)null
+                    Size = (long?)null,
+                    StatusCode = (string?)null,
+                    HasActiveVersion = false,
+                    HasContents = folder.Children.Any() || folder.Files.Any()
                 });
         var fileItems = files
             .Select(
@@ -44,7 +47,10 @@ internal sealed class FolderContentItemReadModelMapper
                     file.Type,
                     file.UserId,
                     file.ContentType,
-                    file.Size
+                    file.Size,
+                    StatusCode = (string?)file.Status.ToString(),
+                    HasActiveVersion = file.VersionId != null,
+                    HasContents = false
                 });
 
         return folderItems.Concat(fileItems)
@@ -56,6 +62,9 @@ internal sealed class FolderContentItemReadModelMapper
                 TypeDisplayName: item.Type.ToDomain().DisplayName,
                 UserId: item.UserId,
                 ContentType: item.ContentType,
-                Size: item.Size));
+                Size: item.Size,
+                Status: item.StatusCode == null ? null : Enum.Parse<FileStatus>(item.StatusCode),
+                HasActiveVersion: item.HasActiveVersion,
+                HasContents: item.HasContents));
     }
 }

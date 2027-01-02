@@ -10,4 +10,7 @@ public sealed record FolderContentItemReadModel(
     string TypeDisplayName,
     Guid? UserId,
     string? ContentType,
-    long? Size) : IReadModel;
+    long? Size,
+    FileStatus? Status = null,
+    bool HasActiveVersion = false,
+    bool HasContents = false) : IReadModel;

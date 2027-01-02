@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
@@ -36,7 +37,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         details.ShouldNotBeNull();
         details.Id.ShouldBe(file.Id.Value);
         details.Name.ShouldBe(file.Name.Value);
-        details.Type.ToString().ShouldBe(type);
+        details.Type.ShouldBe(type);
         details.FolderId.ShouldBeNull();
         details.Status.ShouldBe(AppFileStatus.PendingUpload);
         details.ContentType.ShouldBeNull();
@@ -44,7 +45,9 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["id", "name", "type", "folderId", "status", "contentType", "size"], ignoreOrder: true);
+            .ShouldBe(
+                ["id", "name", "type", "folderId", "status", "contentType", "size", "actions", "typeOptions"],
+                ignoreOrder: true);
     }
 
     [Fact(DisplayName = "GET file should allow another owner when read all is granted")]
@@ -64,6 +67,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         details.Status.ShouldBe(AppFileStatus.Ready);
         details.ContentType.ShouldBe("text/plain");
         details.Size.ShouldBe(4);
+        details.Actions.ShouldBe([FileManagerAction.Download]);
     }
 
     [Theory(DisplayName = "GET file should conceal metadata when file is missing deleted or forbidden")]

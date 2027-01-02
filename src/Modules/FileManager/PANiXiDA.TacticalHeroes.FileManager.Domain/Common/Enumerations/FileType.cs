@@ -17,6 +17,8 @@ public sealed partial class FileType : Enumeration<FileType>
 
     public string DisplayName { get; }
 
+    public bool RequiresOwner => this == Personal;
+
     public static Result<FileType> Create(string value)
     {
         if (string.IsNullOrWhiteSpace(value))

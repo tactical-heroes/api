@@ -25,4 +25,9 @@ public static class FileRelocationPolicy
             && Guid.TryParse(storedAttempt, out var parsedAttempt)
             && parsedAttempt == attemptId.Value;
     }
+
+    public static bool CanCopy(long size)
+    {
+        return size <= MaximumCopySize;
+    }
 }

@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Policies;
 
@@ -7,17 +8,18 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 
 public sealed class GetFoldersHandler(
     IFoldersReadRepository foldersReadRepository,
-    FolderAccessPolicy folderAccessPolicy)
-    : IQueryHandler<GetFoldersQuery, Result<PaginationResult<FolderListItemReadModel>>>, IRequireAuthorization
+    FolderAccessPolicy folderAccessPolicy,
+    FileManagerActions actions)
+    : IQueryHandler<GetFoldersQuery, Result<GetFoldersReadModel>>, IRequireAuthorization
 {
-    public async Task<Result<PaginationResult<FolderListItemReadModel>>> HandleAsync(
+    public async Task<Result<GetFoldersReadModel>> HandleAsync(
         GetFoldersQuery query,
         CancellationToken cancellationToken)
     {
         var filter = folderAccessPolicy.ApplyReadRestrictions(query.Filter);
         if (filter.IsFailure)
         {
-            return Result.Failure<PaginationResult<FolderListItemReadModel>>(filter.Errors);
+            return Result.Failure<GetFoldersReadModel>(filter.Errors);
         }
 
         var folders = await foldersReadRepository.GetPageAsync(
@@ -26,6 +28,6 @@ public sealed class GetFoldersHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(folders);
+        return Result.Success(new GetFoldersReadModel(folders, actions.GetCreateOptions()));
     }
 }

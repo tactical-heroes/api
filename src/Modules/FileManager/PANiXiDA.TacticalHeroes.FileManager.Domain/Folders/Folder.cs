@@ -92,14 +92,14 @@ public sealed class Folder : AggregateRoot<FolderId>
 
     private static Result ValidateOwnership(FileType allowedFileType, UserId? userId)
     {
-        if (allowedFileType == FileType.Personal && userId is null)
+        if (allowedFileType.RequiresOwner && userId is null)
         {
             return Result.Failure(
                 Error.Validation("Personal folders require a user id.")
                     .WithField(nameof(UserId)));
         }
 
-        return allowedFileType != FileType.Personal && userId is not null
+        return !allowedFileType.RequiresOwner && userId is not null
             ? Result.Failure(
                 Error.Validation("Only personal folders can have a user id.")
                     .WithField(nameof(UserId)))

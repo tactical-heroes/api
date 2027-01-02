@@ -1,4 +1,5 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
@@ -34,14 +35,12 @@ public sealed class GetFoldersHandlerTests
         repository.GetPageAsync(
             Arg.Any<FoldersFilter>(), pagination, sorting, cancellationToken)
             .Returns(page);
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(new GetFoldersQuery(filter, pagination, sorting), cancellationToken);
 
         result.IsSuccess.ShouldBeTrue();
-        result.Value.ShouldBeSameAs(page);
+        result.Value.Page.ShouldBeSameAs(page);
         await repository.Received(1).GetPageAsync(
             Arg.Is<FoldersFilter>(actual => actual.AllowedFileType == expectedFilter.AllowedFileType
                 && actual.Search == expectedFilter.Search
@@ -64,9 +63,7 @@ public sealed class GetFoldersHandlerTests
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         currentUser.HasPermission(permission).Returns(true);
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(
@@ -84,9 +81,7 @@ public sealed class GetFoldersHandlerTests
     {
         var currentUser = CreateCurrentUser(null);
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(
@@ -104,9 +99,7 @@ public sealed class GetFoldersHandlerTests
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(
@@ -141,9 +134,7 @@ public sealed class GetFoldersHandlerTests
         var page = PaginationResult<FolderListItemReadModel>.Empty(1, 10);
         repository.GetPageAsync(Arg.Any<FoldersFilter>(), pagination, SortingParameters.None, cancellationToken)
             .Returns(page);
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(filter, pagination, SortingParameters.None),
@@ -157,7 +148,7 @@ public sealed class GetFoldersHandlerTests
             return;
         }
 
-        result.Value.ShouldBeSameAs(page);
+        result.Value.Page.ShouldBeSameAs(page);
         await repository.Received(1)
             .GetPageAsync(
                 Arg.Is<FoldersFilter>(actual => actual.AllowedFileType == null
@@ -191,9 +182,7 @@ public sealed class GetFoldersHandlerTests
             Arg.Any<SortingParameters>(),
             Arg.Any<CancellationToken>())
             .Returns(PaginationResult<FolderListItemReadModel>.Empty(1, 10));
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(new FoldersFilter(UserId: ownerId), new PaginationParameters(), SortingParameters.None),
@@ -221,9 +210,7 @@ public sealed class GetFoldersHandlerTests
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         currentUser.IsAuthenticated.Returns(false);
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFoldersHandler(
-            repository,
-            new FolderAccessPolicy(currentUser, new FileAccessPolicy(currentUser)));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFoldersQuery(new FoldersFilter(), new PaginationParameters(), SortingParameters.None),
@@ -239,5 +226,14 @@ public sealed class GetFoldersHandlerTests
         currentUser.IsAuthenticated.Returns(true);
         currentUser.UserId.Returns(userId);
         return currentUser;
+    }
+
+    private static GetFoldersHandler CreateHandler(IFoldersReadRepository repository, ICurrentUser currentUser)
+    {
+        var filePolicy = new FileAccessPolicy(currentUser);
+        return new GetFoldersHandler(
+            foldersReadRepository: repository,
+            folderAccessPolicy: new FolderAccessPolicy(currentUser, filePolicy),
+            actions: new FileManagerActions(currentUser, filePolicy));
     }
 }

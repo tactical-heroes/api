@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
@@ -35,7 +36,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
         details.Name.ShouldBe(folder.Name.Value);
-        details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileType.ShouldBe(type);
         details.AllowedFileTypeDisplayName.ShouldBe(folder.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(folder.UserId?.Value);
         details.ParentId.ShouldBeNull();
@@ -44,7 +45,10 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         json.RootElement.EnumerateObject().Select(property => property.Name)
             .ShouldBe(
-                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId", "parentId", "parentName"],
+                [
+                    "id", "name", "allowedFileType", "allowedFileTypeDisplayName", "userId",
+                    "parentId", "parentName", "actions", "typeOptions"
+                ],
                 ignoreOrder: true);
     }
 
@@ -63,8 +67,44 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             .ReadFromJsonAsync<GetFolderDetailsResponse>(TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.Id.ShouldBe(folder.Id.Value);
-        details.AllowedFileType.ShouldBe(AppFileType.Personal);
+        details.AllowedFileType.ShouldBe(AppFileType.Personal.ToString());
         details.UserId.ShouldBe(folder.UserId?.Value);
+    }
+
+    [Theory(DisplayName = "GET folder should respect contents when offering scope changes")]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAsync_Should_RespectContents_When_OfferingScopeChanges(bool hasContents)
+    {
+        var userId = Guid.NewGuid();
+        var folder = await AddFolderAsync("Personal", userId);
+        if (hasContents)
+        {
+            await using var scope = Fixture.CreateScope();
+            var child = folder.CreateChild(FolderName.Create("Child").Value);
+            scope.ServiceProvider.GetRequiredService<IFoldersRepository>().Add(child);
+            await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext))
+                .SaveChangesAsync(TestContext.Current.CancellationToken);
+        }
+        const string Permissions = "file-manager.personal-files.read.own,file-manager.personal-files.update.all";
+
+        using var response = await SendAsync(folder.Id.Value, userId.ToString(), Permissions);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
+            TestContext.Current.CancellationToken);
+        details.ShouldNotBeNull();
+        details.Actions.ShouldContain(FileManagerAction.Rename);
+        details.Actions.ShouldContain(FileManagerAction.Move);
+        details.Actions.Contains(FileManagerAction.ChangeTypeOrOwner).ShouldBe(!hasContents);
+        if (hasContents)
+        {
+            details.TypeOptions.ShouldBeEmpty();
+        }
+        else
+        {
+            details.TypeOptions.ShouldHaveSingleItem().OwnerSelection.ShouldBe(FileOwnerSelection.AnyAllowedUser);
+        }
     }
 
     [Theory(DisplayName = "GET folder should conceal metadata when folder is missing deleted or forbidden")]
@@ -167,7 +207,7 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.ShouldNotBeNull();
         details.Id.ShouldBe(child.Id.Value);
         details.Name.ShouldBe("Child");
-        details.AllowedFileType.ToString().ShouldBe(type);
+        details.AllowedFileType.ShouldBe(type);
         details.AllowedFileTypeDisplayName.ShouldBe(child.AllowedFileType.DisplayName);
         details.UserId.ShouldBe(child.UserId?.Value);
         details.ParentId.ShouldBe(parent.Id.Value);

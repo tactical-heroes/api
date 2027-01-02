@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Infrastructure.Storage.S3.DependencyInjection;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
@@ -20,6 +21,7 @@ public static class ServiceCollectionExtensions
         IConfiguration configuration)
     {
         serviceCollection.AddScoped<FileAccessPolicy>();
+        serviceCollection.AddScoped<FileManagerActions>();
         serviceCollection.AddScoped<FileCreationService>();
         serviceCollection.AddScoped<FileRelocationService>();
         serviceCollection.AddScoped<FileStorageVersionService>();

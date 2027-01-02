@@ -48,7 +48,8 @@ public sealed class UpdateFileHandler(
         }
 
         if ((file.Type != type.Value || file.UserId != ownerId.Value)
-            && file.Size?.Value > FileRelocationPolicy.MaximumCopySize)
+            && file.Size is { } size
+            && !FileRelocationPolicy.CanCopy(size.Value))
         {
             return Result.Failure(Error.Validation("Files larger than 5 GiB cannot change type or owner."));
         }
