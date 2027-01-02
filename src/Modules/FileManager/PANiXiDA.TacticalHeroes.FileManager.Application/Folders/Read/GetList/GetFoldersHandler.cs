@@ -28,8 +28,12 @@ public sealed class GetFoldersHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(new GetFoldersReadModel(
-            Page: folders,
-            Actions: actions.ForFolderList()));
+        var page = WithActions<FolderListItemReadModel>.FromPage(
+            folders,
+            folder => actions.ForFolder(
+                type: folder.AllowedFileType,
+                userId: folder.UserId,
+                hasContents: folder.HasContents));
+        return Result.Success(new GetFoldersReadModel(Page: page, Actions: actions.ForFolderList()));
     }
 }

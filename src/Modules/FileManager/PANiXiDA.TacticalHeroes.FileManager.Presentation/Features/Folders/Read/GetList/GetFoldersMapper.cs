@@ -16,12 +16,10 @@ internal static partial class GetFoldersMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static GetFoldersResponse ToResponse(
-        GetFoldersReadModel model,
-        FileManagerActions actions)
+    internal static GetFoldersResponse ToResponse(GetFoldersReadModel model)
     {
         var page = model.Page;
-        var items = page.Items.Select(item => ToResponse(item, actions));
+        var items = page.Items.Select(item => ToResponse(item.Data, item.Actions));
         return new GetFoldersResponse(
             Items: [.. items],
             PageNumber: page.PageNumber,
@@ -31,15 +29,6 @@ internal static partial class GetFoldersMapper
             HasPreviousPage: page.HasPreviousPage,
             HasNextPage: page.HasNextPage,
             Actions: model.Actions);
-    }
-
-    private static FolderListItemResponse ToResponse(FolderListItemReadModel item, FileManagerActions actions)
-    {
-        var available = actions.ForFolder(
-            type: item.AllowedFileType,
-            userId: item.UserId,
-            hasContents: item.HasContents);
-        return ToResponse(item, available);
     }
 
     [MapperIgnoreSource(nameof(FolderListItemReadModel.UserId))]

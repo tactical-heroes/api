@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Http;
 
-using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
-
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetList;
 
 internal sealed class GetFilesEndpoint : IEndpoint<FilesEndpoints>
@@ -24,7 +22,6 @@ internal sealed class GetFilesEndpoint : IEndpoint<FilesEndpoints>
         [AsParameters] PaginationParameters paginationParameters,
         [AsParameters] SortingParameters sortingParameters,
         IMediator mediator,
-        FileManagerActions actions,
         CancellationToken cancellationToken)
     {
         var result = await mediator.QueryAsync(
@@ -34,6 +31,6 @@ internal sealed class GetFilesEndpoint : IEndpoint<FilesEndpoints>
                 sortingParameters: sortingParameters),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: page => TypedResults.Ok(GetFilesMapper.ToResponse(page, actions)));
+        return result.ToHttpResult(onSuccess: model => TypedResults.Ok(GetFilesMapper.ToResponse(model)));
     }
 }

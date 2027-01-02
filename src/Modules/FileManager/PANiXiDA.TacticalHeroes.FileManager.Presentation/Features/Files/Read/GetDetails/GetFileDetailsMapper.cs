@@ -10,16 +10,9 @@ internal static partial class GetFileDetailsMapper
 {
     internal static partial GetFileDetailsQuery ToQuery(Guid id);
 
-    internal static GetFileDetailsResponse ToResponse(FileDetailsReadModel model, FileManagerActions actions)
+    internal static GetFileDetailsResponse ToResponse(GetFileDetailsReadModel model)
     {
-        var available = actions.ForFile(
-            type: model.Type,
-            userId: model.UserId,
-            status: model.Status,
-            contentType: model.ContentType,
-            size: model.Size,
-            versionId: model.VersionId);
-        return ToResponse(model, available);
+        return ToResponse(model.File, model.Actions);
     }
 
     [MapperIgnoreSource(nameof(FileDetailsReadModel.UserId))]

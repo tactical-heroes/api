@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
@@ -36,14 +37,15 @@ public sealed class GetFileDetailsHandlerTests
         var repository = Substitute.For<IFilesReadRepository>();
         var cancellationToken = TestContext.Current.CancellationToken;
         repository.GetDetailsByIdAsync(file.Id, cancellationToken).Returns(file);
-        var handler = new GetFileDetailsHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(new GetFileDetailsQuery(file.Id), cancellationToken);
 
         if (allowed)
         {
             result.IsSuccess.ShouldBeTrue();
-            result.Value.ShouldBeSameAs(file);
+            result.Value.File.ShouldBeSameAs(file);
+            result.Value.Actions.ShouldBe([FileManagerAction.Download]);
         }
         else
         {
@@ -57,7 +59,7 @@ public sealed class GetFileDetailsHandlerTests
     {
         var currentUser = CreateCurrentUser(Guid.NewGuid());
         var repository = Substitute.For<IFilesReadRepository>();
-        var handler = new GetFileDetailsHandler(repository, new FileAccessPolicy(currentUser));
+        var handler = CreateHandler(repository, currentUser);
 
         var result = await handler.HandleAsync(
             new GetFileDetailsQuery(Guid.NewGuid()),
@@ -72,5 +74,11 @@ public sealed class GetFileDetailsHandlerTests
         user.UserId.Returns(userId);
         user.IsAuthenticated.Returns(true);
         return user;
+    }
+
+    private static GetFileDetailsHandler CreateHandler(IFilesReadRepository repository, ICurrentUser currentUser)
+    {
+        var policy = new FileAccessPolicy(currentUser);
+        return new GetFileDetailsHandler(repository, policy, new FileManagerActions(currentUser, policy));
     }
 }

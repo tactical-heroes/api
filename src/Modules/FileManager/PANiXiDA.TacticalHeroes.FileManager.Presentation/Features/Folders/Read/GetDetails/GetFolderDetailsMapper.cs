@@ -10,13 +10,9 @@ internal static partial class GetFolderDetailsMapper
 {
     internal static partial GetFolderDetailsQuery ToQuery(Guid id);
 
-    internal static GetFolderDetailsResponse ToResponse(FolderDetailsReadModel model, FileManagerActions actions)
+    internal static GetFolderDetailsResponse ToResponse(GetFolderDetailsReadModel model)
     {
-        var available = actions.ForFolder(
-            type: model.AllowedFileType,
-            userId: model.UserId,
-            hasContents: model.HasContents);
-        return ToResponse(model, available);
+        return ToResponse(model.Folder, model.Actions);
     }
 
     [MapperIgnoreSource(nameof(FolderDetailsReadModel.HasContents))]

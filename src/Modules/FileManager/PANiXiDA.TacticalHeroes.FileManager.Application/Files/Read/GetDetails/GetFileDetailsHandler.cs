@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
@@ -8,17 +9,28 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetDetails;
 
 public sealed class GetFileDetailsHandler(
     IFilesReadRepository filesReadRepository,
-    FileAccessPolicy fileAccessPolicy)
-    : IQueryHandler<GetFileDetailsQuery, Result<FileDetailsReadModel>>, IRequireAuthorization
+    FileAccessPolicy fileAccessPolicy,
+    FileManagerActions actions)
+    : IQueryHandler<GetFileDetailsQuery, Result<GetFileDetailsReadModel>>, IRequireAuthorization
 {
-    public async Task<Result<FileDetailsReadModel>> HandleAsync(
+    public async Task<Result<GetFileDetailsReadModel>> HandleAsync(
         GetFileDetailsQuery query,
         CancellationToken cancellationToken)
     {
         var file = await filesReadRepository.GetDetailsByIdAsync(query.Id, cancellationToken);
 
-        return file is null || !fileAccessPolicy.CanRead(new FilesFilter(Type: file.Type, UserId: file.UserId))
-            ? Result.Failure<FileDetailsReadModel>(Error.NotFound("File was not found."))
-            : Result.Success(file);
+        if (file is null || !fileAccessPolicy.CanRead(new FilesFilter(Type: file.Type, UserId: file.UserId)))
+        {
+            return Result.Failure<GetFileDetailsReadModel>(Error.NotFound("File was not found."));
+        }
+
+        var available = actions.ForFile(
+            type: file.Type,
+            userId: file.UserId,
+            status: file.Status,
+            contentType: file.ContentType,
+            size: file.Size,
+            versionId: file.VersionId);
+        return Result.Success(new GetFileDetailsReadModel(file, available));
     }
 }

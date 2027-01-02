@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Abstractions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 
@@ -7,17 +8,18 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 
 public sealed class GetFilesHandler(
     IFilesReadRepository filesReadRepository,
-    FileAccessPolicy fileAccessPolicy)
-    : IQueryHandler<GetFilesQuery, Result<PaginationResult<FileListItemReadModel>>>, IRequireAuthorization
+    FileAccessPolicy fileAccessPolicy,
+    FileManagerActions actions)
+    : IQueryHandler<GetFilesQuery, Result<GetFilesReadModel>>, IRequireAuthorization
 {
-    public async Task<Result<PaginationResult<FileListItemReadModel>>> HandleAsync(
+    public async Task<Result<GetFilesReadModel>> HandleAsync(
         GetFilesQuery query,
         CancellationToken cancellationToken)
     {
         var filter = fileAccessPolicy.ApplyReadRestrictions(query.Filter);
         if (filter.IsFailure)
         {
-            return Result.Failure<PaginationResult<FileListItemReadModel>>(filter.Errors);
+            return Result.Failure<GetFilesReadModel>(filter.Errors);
         }
 
         var files = await filesReadRepository.GetPageAsync(
@@ -26,6 +28,15 @@ public sealed class GetFilesHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        return Result.Success(files);
+        var page = WithActions<FileListItemReadModel>.FromPage(
+            files,
+            file => actions.ForFile(
+                type: file.Type,
+                userId: file.UserId,
+                status: file.Status,
+                contentType: file.ContentType,
+                size: file.Size,
+                versionId: file.VersionId));
+        return Result.Success(new GetFilesReadModel(page));
     }
 }

@@ -15,10 +15,9 @@ internal static partial class GetFolderContentsMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static GetFolderContentsResponse ToResponse(GetFolderContentsReadModel model, FileManagerActions actions)
+    internal static GetFolderContentsResponse ToResponse(GetFolderContentsReadModel model)
     {
-        var parent = model.Breadcrumbs.LastOrDefault();
-        var items = model.Contents.Items.Select(item => ToResponse(item, GetItemActions(item, actions)));
+        var items = model.Contents.Items.Select(item => ToResponse(item.Data, item.Actions));
         return new GetFolderContentsResponse(
             Breadcrumbs: [.. model.Breadcrumbs.Select(ToBreadcrumb)],
             Contents: PaginationResult<FolderContentItemResponse>.Create(
@@ -26,22 +25,7 @@ internal static partial class GetFolderContentsMapper
                 pageNumber: model.Contents.PageNumber,
                 pageSize: model.Contents.PageSize,
                 totalCount: model.Contents.TotalCount),
-            Actions: actions.ForFolderContents(parent?.AllowedFileType, parent?.UserId));
-    }
-
-    private static IReadOnlyList<FileManagerAction> GetItemActions(
-        FolderContentItemReadModel item,
-        FileManagerActions actions)
-    {
-        return item.Status is { } status
-            ? actions.ForFile(
-                type: item.Type,
-                userId: item.UserId,
-                status: status,
-                contentType: item.ContentType,
-                size: item.Size,
-                versionId: item.VersionId)
-            : actions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
+            Actions: model.Actions);
     }
 
     [MapperIgnoreSource(nameof(FolderContentItemReadModel.Status))]
