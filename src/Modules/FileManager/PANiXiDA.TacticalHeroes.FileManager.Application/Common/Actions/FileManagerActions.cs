@@ -11,11 +11,18 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
 public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolicy accessPolicy)
 {
-    public bool CanCreateAt(FileType? parentType = null, Guid? parentOwnerId = null)
+    public IReadOnlyList<FileManagerAction> ForFolderList()
     {
-        return parentType is { } type
+        return accessPolicy.CanCreateAtRoot() ? [FileManagerAction.CreateFolder] : [];
+    }
+
+    public IReadOnlyList<FileManagerAction> ForFolderContents(FileType? parentType, Guid? parentOwnerId)
+    {
+        var canCreate = parentType is { } type
             ? accessPolicy.CanCreate(type.ToDomain(), parentOwnerId)
             : accessPolicy.CanCreateAtRoot();
+
+        return canCreate ? [FileManagerAction.CreateFolder, FileManagerAction.UploadFile] : [];
     }
 
     public IReadOnlyList<FileManagerAction> ForFolder(FileType type, Guid? userId, bool hasContents)

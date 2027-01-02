@@ -18,7 +18,6 @@ internal static partial class GetFolderContentsMapper
     internal static GetFolderContentsResponse ToResponse(GetFolderContentsReadModel model, FileManagerActions actions)
     {
         var parent = model.Breadcrumbs.LastOrDefault();
-        var canCreate = actions.CanCreateAt(parent?.AllowedFileType, parent?.UserId);
         var items = model.Contents.Items.Select(item => ToResponse(item, GetItemActions(item, actions)));
         return new GetFolderContentsResponse(
             Breadcrumbs: [.. model.Breadcrumbs.Select(ToBreadcrumb)],
@@ -27,7 +26,7 @@ internal static partial class GetFolderContentsMapper
                 pageNumber: model.Contents.PageNumber,
                 pageSize: model.Contents.PageSize,
                 totalCount: model.Contents.TotalCount),
-            Actions: canCreate ? [FileManagerAction.CreateFolder, FileManagerAction.UploadFile] : []);
+            Actions: actions.ForFolderContents(parent?.AllowedFileType, parent?.UserId));
     }
 
     private static IReadOnlyList<FileManagerAction> GetItemActions(

@@ -30,6 +30,6 @@ public sealed class GetFoldersHandler(
 
         return Result.Success(new GetFoldersReadModel(
             Page: folders,
-            Actions: actions.CanCreateAt() ? [FileManagerAction.CreateFolder] : []));
+            Actions: actions.ForFolderList()));
     }
 }
