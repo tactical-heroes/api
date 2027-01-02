@@ -92,19 +92,17 @@ public sealed class CreateFileEndpointTests(FunctionalTestFixture fixture) : Fun
     }
 
     [Theory(DisplayName = "Create file endpoint should reject metadata when request is invalid")]
-    [InlineData("missing-type", HttpStatusCode.BadRequest)]
-    [InlineData("unknown-type", HttpStatusCode.InternalServerError)]
-    [InlineData("missing-file", HttpStatusCode.BadRequest)]
-    [InlineData("name", HttpStatusCode.BadRequest)]
-    [InlineData("content-type", HttpStatusCode.BadRequest)]
-    [InlineData("empty-content", HttpStatusCode.BadRequest)]
-    [InlineData("empty-owner", HttpStatusCode.BadRequest)]
-    [InlineData("empty-folder", HttpStatusCode.BadRequest)]
-    [InlineData("personal-owner", HttpStatusCode.BadRequest)]
-    [InlineData("avatar-owner", HttpStatusCode.BadRequest)]
-    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(
-        string scenario,
-        HttpStatusCode expectedStatus)
+    [InlineData("missing-type")]
+    [InlineData("unknown-type")]
+    [InlineData("missing-file")]
+    [InlineData("name")]
+    [InlineData("content-type")]
+    [InlineData("empty-content")]
+    [InlineData("empty-owner")]
+    [InlineData("empty-folder")]
+    [InlineData("personal-owner")]
+    [InlineData("avatar-owner")]
+    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(string scenario)
     {
         var actorId = Guid.NewGuid();
         var type = scenario == "missing-type" ? null : scenario == "unknown-type" ? "Unknown"
@@ -122,7 +120,7 @@ public sealed class CreateFileEndpointTests(FunctionalTestFixture fixture) : Fun
             emptyContent: scenario == "empty-content",
             includeFile: scenario != "missing-file");
 
-        response.StatusCode.ShouldBe(expectedStatus);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await AssertNoFilesAsync();
     }
 

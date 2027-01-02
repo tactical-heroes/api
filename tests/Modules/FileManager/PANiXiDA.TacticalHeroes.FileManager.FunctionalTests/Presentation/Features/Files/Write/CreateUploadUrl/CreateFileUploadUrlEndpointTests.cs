@@ -131,18 +131,16 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
     }
 
     [Theory(DisplayName = "Upload URL endpoint should reject metadata when request is invalid")]
-    [InlineData("name", HttpStatusCode.BadRequest)]
-    [InlineData("type", HttpStatusCode.InternalServerError)]
-    [InlineData("content-type", HttpStatusCode.BadRequest)]
-    [InlineData("size", HttpStatusCode.BadRequest)]
-    [InlineData("negative-size", HttpStatusCode.BadRequest)]
-    [InlineData("owner", HttpStatusCode.BadRequest)]
-    [InlineData("folder", HttpStatusCode.BadRequest)]
-    [InlineData("missing-owner", HttpStatusCode.BadRequest)]
-    [InlineData("avatar-owner", HttpStatusCode.BadRequest)]
-    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(
-        string scenario,
-        HttpStatusCode expectedStatus)
+    [InlineData("name")]
+    [InlineData("type")]
+    [InlineData("content-type")]
+    [InlineData("size")]
+    [InlineData("negative-size")]
+    [InlineData("owner")]
+    [InlineData("folder")]
+    [InlineData("missing-owner")]
+    [InlineData("avatar-owner")]
+    public async Task HandleAsync_Should_RejectMetadata_When_RequestIsInvalid(string scenario)
     {
         var actorId = Guid.NewGuid();
         var request = new CreateFileUploadUrlRequest(
@@ -167,7 +165,7 @@ public sealed class CreateFileUploadUrlEndpointTests(ManualReconciliationTestFix
         using var response = await SendAsync(
             body, actorId.ToString(), "file-manager.personal-files.create.all,file-manager.avatars.create");
 
-        response.StatusCode.ShouldBe(expectedStatus);
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         await AssertNoFilesAsync();
     }
 

@@ -173,7 +173,7 @@ public sealed class UpdateFileEndpointTests(ManualReconciliationTestFixture fixt
     [Theory(DisplayName = "PUT file should preserve all fields when request is invalid or unavailable")]
     [InlineData("id", 400)]
     [InlineData("name", 400)]
-    [InlineData("type", 500)]
+    [InlineData("type", 400)]
     [InlineData("owner", 400)]
     [InlineData("folder", 400)]
     [InlineData("missing-owner", 400)]

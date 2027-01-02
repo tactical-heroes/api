@@ -233,7 +233,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
     [Theory(DisplayName = "PUT folder should preserve all fields when request is invalid or unavailable")]
     [InlineData("name", 400)]
-    [InlineData("type", 500)]
+    [InlineData("type", 400)]
     [InlineData("owner", 400)]
     [InlineData("parent", 400)]
     [InlineData("missing-owner", 400)]
