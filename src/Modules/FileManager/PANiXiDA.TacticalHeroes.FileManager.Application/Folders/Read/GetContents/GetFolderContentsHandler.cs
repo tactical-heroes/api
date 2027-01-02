@@ -71,7 +71,7 @@ public sealed class GetFolderContentsHandler(
             : fileManagerActions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
     }
 
-    private bool CanReadPath(IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs, Guid folderId)
+    private bool CanReadPath(List<FolderBreadcrumbReadModel> breadcrumbs, Guid folderId)
     {
         if (breadcrumbs.Count == 0 || breadcrumbs[^1].Id != folderId)
         {
