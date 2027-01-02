@@ -4,14 +4,11 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.DependencyInjection;
 
-using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State.Notifications
-    .StateChanged;
-
 namespace PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests.Presentation.Features.MatchSearches.Streaming.State;
 
 internal sealed class MatchSearchHubClient(
     HubConnection connection,
-    ChannelReader<MatchSearchStateResponse> messages,
+    ChannelReader<MatchSearchStateMessage> messages,
     Task<Exception?> closed)
     : IAsyncDisposable
 {
@@ -25,7 +22,7 @@ internal sealed class MatchSearchHubClient(
         bool messagePack,
         CancellationToken cancellationToken)
     {
-        var messages = Channel.CreateUnbounded<MatchSearchStateResponse>();
+        var messages = Channel.CreateUnbounded<MatchSearchStateMessage>();
         var builder = new HubConnectionBuilder()
             .WithUrl(
                 "http://localhost/api/v1/match-searches/state",
@@ -48,7 +45,7 @@ internal sealed class MatchSearchHubClient(
             closed.TrySetResult(exception);
             return Task.CompletedTask;
         };
-        connection.On<MatchSearchStateResponse>("StateChangedAsync", state => { messages.Writer.TryWrite(state); });
+        connection.On<MatchSearchStateMessage>("StateChangedAsync", state => { messages.Writer.TryWrite(state); });
         try
         {
             await connection.StartAsync(cancellationToken);
@@ -61,7 +58,7 @@ internal sealed class MatchSearchHubClient(
         }
     }
 
-    internal ValueTask<MatchSearchStateResponse> ReadAsync(CancellationToken cancellationToken)
+    internal ValueTask<MatchSearchStateMessage> ReadAsync(CancellationToken cancellationToken)
     {
         return messages.ReadAsync(cancellationToken);
     }
