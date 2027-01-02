@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Http;
 
+using PANiXiDA.TacticalHeroes.Matchmaking.Application.Enumerations;
+
 namespace PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Write.Start;
 
 internal sealed class StartMatchSearchEndpoint : IEndpoint<MatchSearchesEndpoints>
@@ -23,6 +25,14 @@ internal sealed class StartMatchSearchEndpoint : IEndpoint<MatchSearchesEndpoint
         IMediator mediator,
         CancellationToken cancellationToken)
     {
+        if (!Enum.GetNames<MatchmakingMode>().Contains(request.Mode?.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                [nameof(request.Mode)] = ["Unknown matchmaking mode."]
+            });
+        }
+
         var result = await mediator.SendAsync(StartMatchSearchMapper.ToCommand(request), cancellationToken);
 
         return result.ToHttpResult(onSuccess: TypedResults.NoContent);

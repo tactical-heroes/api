@@ -5,9 +5,8 @@ using Riok.Mapperly.Abstractions;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Create;
 
-[Mapper]
+[Mapper(EnumMappingIgnoreCase = true)]
 [UseStaticMapper(typeof(Claim))]
-[UseStaticMapper(typeof(UserStatusCodeMapper))]
 internal static partial class CreateUserMapper
 {
     internal static partial CreateUserCommand ToCommand(CreateUserRequest request);
