@@ -1,6 +1,5 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 using PANiXiDA.TacticalHeroes.Common.Authentication.Permissions;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Users;
@@ -66,12 +65,12 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
     internal bool CanCreate(FileType type, Guid? userId)
     {
-        return AllowsOwner(GetCreateOwnerSelection(type), userId);
+        return GetCreateOwnerAccess(type)?.Allows(userId) == true;
     }
 
-    internal FileOwnerSelection? GetCreateOwnerSelection(FileType type)
+    internal FileOwnerAccess? GetCreateOwnerAccess(FileType type)
     {
-        return GetOwnerSelection(
+        return GetOwnerAccess(
             type: type,
             allPersonal: Permissions.FileManager.PersonalFiles.CreateAll.Code,
             ownPersonal: Permissions.FileManager.PersonalFiles.CreateOwn.Code,
@@ -80,12 +79,12 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
     internal bool CanUpdateScope(FileType type, Guid? userId)
     {
-        return AllowsOwner(GetUpdateOwnerSelection(type), userId);
+        return GetUpdateOwnerAccess(type)?.Allows(userId) == true;
     }
 
-    internal FileOwnerSelection? GetUpdateOwnerSelection(FileType type)
+    internal FileOwnerAccess? GetUpdateOwnerAccess(FileType type)
     {
-        return GetOwnerSelection(
+        return GetOwnerAccess(
             type: type,
             allPersonal: Permissions.FileManager.PersonalFiles.UpdateAll.Code,
             ownPersonal: Permissions.FileManager.PersonalFiles.UpdateOwn.Code,
@@ -94,16 +93,16 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
     internal bool CanDelete(FileType type, Guid? userId)
     {
-        var selection = GetOwnerSelection(
+        var access = GetOwnerAccess(
             type: type,
             allPersonal: Permissions.FileManager.PersonalFiles.DeleteAll.Code,
             ownPersonal: Permissions.FileManager.PersonalFiles.DeleteOwn.Code,
             avatar: Permissions.FileManager.Avatars.Delete.Code);
 
-        return AllowsOwner(selection, userId);
+        return access?.Allows(userId) == true;
     }
 
-    private FileOwnerSelection? GetOwnerSelection(
+    private FileOwnerAccess? GetOwnerAccess(
         FileType type, string allPersonal, string ownPersonal, string avatar)
     {
         if (!currentUser.IsAuthenticated)
@@ -115,28 +114,17 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
         {
             if (currentUser.HasPermission(allPersonal))
             {
-                return FileOwnerSelection.AnyAllowedUser;
+                return new FileOwnerAccess(FixedOwnerId: null);
             }
 
-            return currentUser.UserId is not null && currentUser.HasPermission(ownPersonal)
-                ? FileOwnerSelection.CurrentUser
+            return currentUser.UserId is { } userId && currentUser.HasPermission(ownPersonal)
+                ? new FileOwnerAccess(userId)
                 : null;
         }
 
         return type == FileType.Avatar && currentUser.HasPermission(avatar)
-            ? FileOwnerSelection.None
+            ? new FileOwnerAccess(FixedOwnerId: null)
             : null;
-    }
-
-    private bool AllowsOwner(FileOwnerSelection? selection, Guid? userId)
-    {
-        return selection switch
-        {
-            FileOwnerSelection.None => true,
-            FileOwnerSelection.CurrentUser => userId is not null && userId == currentUser.UserId,
-            FileOwnerSelection.AnyAllowedUser => true,
-            _ => false
-        };
     }
 
     private bool CanRead(Enumerations.FileType? type, Guid? userId)

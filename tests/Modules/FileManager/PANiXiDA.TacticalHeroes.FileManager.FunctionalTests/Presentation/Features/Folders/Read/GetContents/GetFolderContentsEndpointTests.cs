@@ -84,8 +84,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var typeOption = contents.TypeOptions.ShouldHaveSingleItem();
         typeOption.Code.ShouldBe("Personal");
         typeOption.OwnerRequired.ShouldBeTrue();
-        typeOption.OwnerSelection.ShouldBe(FileOwnerSelection.Fixed);
-        typeOption.OwnerId.ShouldBe(ownerId);
+        typeOption.FixedOwnerId.ShouldBe(ownerId);
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);

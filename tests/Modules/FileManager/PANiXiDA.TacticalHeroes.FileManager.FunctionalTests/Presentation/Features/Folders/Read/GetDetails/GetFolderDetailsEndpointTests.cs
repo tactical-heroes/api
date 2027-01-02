@@ -105,7 +105,9 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         }
         else
         {
-            details.TypeOptions.ShouldHaveSingleItem().OwnerSelection.ShouldBe(FileOwnerSelection.AnyAllowedUser);
+            var option = details.TypeOptions.ShouldHaveSingleItem();
+            option.OwnerRequired.ShouldBeTrue();
+            option.FixedOwnerId.ShouldBeNull();
         }
     }
 

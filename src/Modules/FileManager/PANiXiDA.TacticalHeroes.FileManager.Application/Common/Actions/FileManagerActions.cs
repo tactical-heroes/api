@@ -17,20 +17,17 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
     {
         if (parentType is not { } type)
         {
-            return _createOptions ??= GetOptions(accessPolicy.GetCreateOwnerSelection);
+            return _createOptions ??= GetOptions(accessPolicy.GetCreateOwnerAccess);
         }
 
         return accessPolicy.CanCreate(type.ToDomain(), parentOwnerId)
-            ? [CreateOption(
-                type: type,
-                selection: parentOwnerId is null ? FileOwnerSelection.None : FileOwnerSelection.Fixed,
-                ownerId: parentOwnerId)]
+            ? [CreateOption(type, parentOwnerId)]
             : [];
     }
 
     public IReadOnlyList<FileTypeOption> GetUpdateOptions()
     {
-        return _updateOptions ??= GetOptions(accessPolicy.GetUpdateOwnerSelection);
+        return _updateOptions ??= GetOptions(accessPolicy.GetUpdateOwnerAccess);
     }
 
     public IReadOnlyList<FileManagerAction> ForFolder(FileType type, Guid? userId, bool hasContents)
@@ -110,33 +107,31 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
         return actions;
     }
 
-    private static FileTypeOption CreateOption(FileType type, FileOwnerSelection selection, Guid? ownerId)
+    private static FileTypeOption CreateOption(FileType type, Guid? fixedOwnerId)
     {
         var domainType = type.ToDomain();
         return new FileTypeOption(
             Type: type,
             DisplayName: domainType.DisplayName,
             OwnerRequired: domainType.RequiresOwner,
-            OwnerSelection: selection,
-            OwnerId: ownerId);
+            FixedOwnerId: fixedOwnerId);
     }
 
     private bool HasAlternativeScope(FileType type)
     {
         return GetUpdateOptions().Any(option =>
-            option.Type != type || option.OwnerSelection == FileOwnerSelection.AnyAllowedUser);
+            option.Type != type || (option.OwnerRequired && option.FixedOwnerId is null));
     }
 
     private IReadOnlyList<FileTypeOption> GetOptions(
-        Func<Domain.Common.Enumerations.FileType, FileOwnerSelection?> getOwnerSelection)
+        Func<Domain.Common.Enumerations.FileType, FileOwnerAccess?> getOwnerAccess)
     {
         var options = new List<FileTypeOption>();
         foreach (var type in Enum.GetValues<FileType>())
         {
-            if (getOwnerSelection(type.ToDomain()) is { } selection)
+            if (getOwnerAccess(type.ToDomain()) is { } access)
             {
-                var ownerId = selection == FileOwnerSelection.CurrentUser ? currentUser.UserId : null;
-                options.Add(CreateOption(type: type, selection: selection, ownerId: ownerId));
+                options.Add(CreateOption(type, access.FixedOwnerId));
             }
         }
 

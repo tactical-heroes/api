@@ -6,5 +6,4 @@ public sealed record FileTypeOption(
     FileType Type,
     string DisplayName,
     bool OwnerRequired,
-    FileOwnerSelection OwnerSelection,
-    Guid? OwnerId);
+    Guid? FixedOwnerId);
