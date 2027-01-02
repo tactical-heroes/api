@@ -33,6 +33,6 @@ internal sealed class GetFoldersEndpoint : IEndpoint<FoldersEndpoints>
                 sortingParameters: sortingParameters),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: model => TypedResults.Ok(GetFoldersMapper.ToResponse(model)));
+        return result.ToHttpResult(onSuccess: page => TypedResults.Ok(GetFoldersMapper.ToResponse(page)));
     }
 }

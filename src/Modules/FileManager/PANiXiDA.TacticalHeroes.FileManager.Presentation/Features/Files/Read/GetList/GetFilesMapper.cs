@@ -16,20 +16,9 @@ internal static partial class GetFilesMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static PaginationResult<FileListItemResponse> ToResponse(GetFilesReadModel model)
-    {
-        var page = model.Page;
-        var items = page.Items.Select(item => ToResponse(item.Data, item.Actions));
+    [MapNestedProperties(nameof(GetFilesReadModel.Page))]
+    internal static partial PaginationResult<FileListItemResponse> ToResponse(GetFilesReadModel page);
 
-        return PaginationResult<FileListItemResponse>.Create(
-            items: items,
-            pageNumber: page.PageNumber,
-            pageSize: page.PageSize,
-            totalCount: page.TotalCount);
-    }
-
-    [MapperIgnoreSource(nameof(FileListItemReadModel.UserId))]
-    [MapperIgnoreSource(nameof(FileListItemReadModel.VersionId))]
-    private static partial FileListItemResponse ToResponse(
-        FileListItemReadModel item, IReadOnlyList<FileManagerAction> actions);
+    [MapNestedProperties(nameof(WithActions<FileListItemReadModel>.Data))]
+    private static partial FileListItemResponse ToItemResponse(WithActions<FileListItemReadModel> item);
 }

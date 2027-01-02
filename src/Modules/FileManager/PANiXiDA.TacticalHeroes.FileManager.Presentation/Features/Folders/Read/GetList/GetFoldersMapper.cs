@@ -16,23 +16,9 @@ internal static partial class GetFoldersMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static GetFoldersResponse ToResponse(GetFoldersReadModel model)
-    {
-        var page = model.Page;
-        var items = page.Items.Select(item => ToResponse(item.Data, item.Actions));
-        return new GetFoldersResponse(
-            Items: [.. items],
-            PageNumber: page.PageNumber,
-            PageSize: page.PageSize,
-            TotalCount: page.TotalCount,
-            TotalPages: page.TotalPages,
-            HasPreviousPage: page.HasPreviousPage,
-            HasNextPage: page.HasNextPage,
-            Actions: model.Actions);
-    }
+    [MapNestedProperties(nameof(GetFoldersReadModel.Page))]
+    internal static partial GetFoldersResponse ToResponse(GetFoldersReadModel page);
 
-    [MapperIgnoreSource(nameof(FolderListItemReadModel.UserId))]
-    [MapperIgnoreSource(nameof(FolderListItemReadModel.HasContents))]
-    private static partial FolderListItemResponse ToResponse(
-        FolderListItemReadModel item, IReadOnlyList<FileManagerAction> actions);
+    [MapNestedProperties(nameof(WithActions<FolderListItemReadModel>.Data))]
+    private static partial FolderListItemResponse ToItemResponse(WithActions<FolderListItemReadModel> item);
 }

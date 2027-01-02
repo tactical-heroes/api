@@ -31,6 +31,6 @@ internal sealed class GetFilesEndpoint : IEndpoint<FilesEndpoints>
                 sortingParameters: sortingParameters),
             cancellationToken);
 
-        return result.ToHttpResult(onSuccess: model => TypedResults.Ok(GetFilesMapper.ToResponse(model)));
+        return result.ToHttpResult(onSuccess: page => TypedResults.Ok(GetFilesMapper.ToResponse(page)));
     }
 }

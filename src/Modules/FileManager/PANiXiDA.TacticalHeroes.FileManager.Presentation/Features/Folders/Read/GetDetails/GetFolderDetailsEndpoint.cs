@@ -27,6 +27,6 @@ internal sealed class GetFolderDetailsEndpoint : IEndpoint<FoldersEndpoints>
             cancellationToken);
 
         return result.ToHttpResult(onSuccess: readModel =>
-            TypedResults.Ok(value: GetFolderDetailsMapper.ToResponse(readModel)));
+            TypedResults.Ok(value: GetFolderDetailsMapper.ToResponse(readModel: readModel)));
     }
 }
