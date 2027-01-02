@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.OAuth.Read.ExchangeToken;
 
-public sealed record ExchangeTokenRequest(
+internal sealed record ExchangeTokenRequest(
     [property: JsonPropertyName("grant_type")] string GrantType,
     [property: JsonPropertyName("client_id")] string ClientId,
     [property: JsonPropertyName("client_secret")] string? ClientSecret,

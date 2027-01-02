@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Update;
 
-public sealed record UpdateFolderRequest(
+internal sealed record UpdateFolderRequest(
     string Name,
     FileType AllowedFileType,
     Guid? UserId = null,

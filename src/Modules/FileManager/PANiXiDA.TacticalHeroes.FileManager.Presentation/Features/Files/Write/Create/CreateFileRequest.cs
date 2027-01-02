@@ -5,7 +5,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.Create;
 
-public sealed record CreateFileRequest(
+internal sealed record CreateFileRequest(
     [FromForm] IFormFile File,
     [FromForm] FileType Type,
     [FromForm] Guid? UserId = null,

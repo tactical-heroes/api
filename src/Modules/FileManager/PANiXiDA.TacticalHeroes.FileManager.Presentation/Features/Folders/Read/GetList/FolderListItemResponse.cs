@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetList;
 
-public sealed record FolderListItemResponse(
+internal sealed record FolderListItemResponse(
     Guid Id,
     string Name,
     FileType AllowedFileType,

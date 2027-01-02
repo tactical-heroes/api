@@ -1,6 +1,6 @@
 namespace PANiXiDA.TacticalHeroes.Compendium.Presentation.Features.Units.Write.Create;
 
-public sealed record CreateUnitRequest(
+internal sealed record CreateUnitRequest(
     string Name,
     string Description,
     int Attack,

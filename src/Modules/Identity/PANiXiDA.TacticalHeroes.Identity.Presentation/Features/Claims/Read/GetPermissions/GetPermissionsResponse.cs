@@ -1,8 +1,8 @@
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Claims.Read.GetPermissions;
 
-public sealed record GetPermissionsResponse(string Type, IReadOnlyCollection<PermissionResponse> Items);
+internal sealed record GetPermissionsResponse(string Type, IReadOnlyCollection<PermissionResponse> Items);
 
-public sealed record PermissionResponse(
+internal sealed record PermissionResponse(
     string Code,
     string DisplayName,
     string ModuleCode,

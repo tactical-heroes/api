@@ -1,6 +1,6 @@
 namespace PANiXiDA.TacticalHeroes.Compendium.Presentation.Features.Units.Write.Update;
 
-public sealed record UpdateUnitRequest(
+internal sealed record UpdateUnitRequest(
     string Name,
     string Description,
     int Attack,

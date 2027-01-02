@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Write.Create;
 
-public sealed record CreateFolderRequest(
+internal sealed record CreateFolderRequest(
     string Name,
     FileType AllowedFileType,
     Guid? UserId = null,
