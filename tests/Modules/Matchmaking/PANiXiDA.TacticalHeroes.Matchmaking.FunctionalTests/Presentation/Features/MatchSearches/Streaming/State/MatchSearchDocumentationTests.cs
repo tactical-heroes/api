@@ -2,7 +2,6 @@ using System.Text.Json;
 
 using Microsoft.Extensions.Configuration;
 
-using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Enumerations;
 using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State;
 using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State.Notifications
     .StateChanged;
@@ -34,11 +33,9 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
         var document = asyncApi.RootElement;
         var httpSchemas = openApiDocument.GetProperty("components").GetProperty("schemas");
         var mode = httpSchemas.GetProperty("StartMatchSearchRequest").GetProperty("properties").GetProperty("mode");
-        mode.GetProperty("$ref").GetString().ShouldBe("#/components/schemas/MatchmakingMode");
-        httpSchemas.GetProperty(nameof(MatchmakingMode)).GetProperty("enum").EnumerateArray()
-            .Select(item => item.GetString())
-            .ShouldBe(MatchmakingMode.GetAll().Select(mode => mode.Name), ignoreOrder: true);
-        httpSchemas.TryGetProperty(nameof(MatchSearchStatus), out _).ShouldBeFalse();
+        mode.GetProperty("type").GetString().ShouldBe("string");
+        httpSchemas.TryGetProperty("MatchmakingMode", out _).ShouldBeFalse();
+        httpSchemas.TryGetProperty("MatchSearchStatus", out _).ShouldBeFalse();
 
         var channel = document.GetProperty("channels").EnumerateObject().ShouldHaveSingleItem().Value;
         channel.GetProperty("address").GetString().ShouldBe(MatchSearchHub.Route);
@@ -62,8 +59,10 @@ public sealed class MatchSearchDocumentationTests(FunctionalTestFixture fixture)
         properties.EnumerateObject()
             .Select(property => property.Name)
             .ShouldBe(["id", "status", "gameId", "queuedAt", "expiresAt"], ignoreOrder: true);
-        properties.GetProperty("status").GetProperty("enum").EnumerateArray()
+        var status = properties.GetProperty("status");
+        status.GetProperty("type").EnumerateArray()
             .Select(item => item.GetString())
-            .ShouldBe(MatchSearchStatus.GetAll().Select(status => status.Name).Append(null), ignoreOrder: true);
+            .ShouldBe(["string", "null"], ignoreOrder: true);
+        status.TryGetProperty("enum", out _).ShouldBeFalse();
     }
 }

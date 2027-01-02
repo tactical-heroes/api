@@ -7,6 +7,7 @@ namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Upd
 
 [Mapper]
 [UseStaticMapper(typeof(Claim))]
+[UseStaticMapper(typeof(UserStatusCodeMapper))]
 internal static partial class UpdateUserMapper
 {
     internal static partial UpdateUserCommand ToCommand(

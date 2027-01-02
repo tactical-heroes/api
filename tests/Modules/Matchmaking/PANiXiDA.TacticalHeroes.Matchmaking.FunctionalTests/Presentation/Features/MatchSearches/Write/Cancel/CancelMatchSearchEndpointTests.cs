@@ -174,7 +174,7 @@ public sealed class CancelMatchSearchEndpointTests(FunctionalTestFixture fixture
         using var request = new HttpRequestMessage(HttpMethod.Post, Path);
         request.Headers.Add("X-Test-UserId", player.UserId.Value.ToString());
         request.Content = JsonContent.Create(
-            new StartMatchSearchRequest(buildId, AppMatchmakingMode.CasualDuel),
+            new StartMatchSearchRequest(buildId, nameof(AppMatchmakingMode.CasualDuel)),
             options: TestJsonSerializerOptions.Web);
         using var restarted = await fixture.Client.SendAsync(request, ct);
         using var repeated = await CancelAsync(player.UserId.Value, previous.Id.Value, ct);

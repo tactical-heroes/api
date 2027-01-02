@@ -23,7 +23,7 @@ internal sealed class UserApiTestClient(FunctionalTestFixture fixture)
             "StrongPassword1!",
             isConfirmed,
             [],
-            UserStatus.Active,
+            nameof(UserStatus.Active),
             RoleIds: []);
     }
 

@@ -23,7 +23,7 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
             "StrongPassword1!",
             true,
             [new Claim("permission", "compendium.heroes.read")],
-            UserStatus.Active,
+            nameof(UserStatus.Active),
             RoleIds: []);
 
         var response = await client.CreateAsync(request, cancellationToken);

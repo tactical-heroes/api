@@ -94,7 +94,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         var state = await ReadAsync(socket);
 
         state.Id.ShouldNotBeNull();
-        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
+        state.Status.ShouldBe(nameof(AppMatchSearchStatus.Searching));
     }
 
     [Fact(DisplayName = "Endpoint should stream and recover state when search changes")]
@@ -107,13 +107,13 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await using var second = await ConnectAsync(player.UserId.Value, messagePack: true);
         var searching = await ReadAsync(first);
         (await ReadAsync(second)).ShouldBe(searching);
-        searching.Status.ShouldBe(AppMatchSearchStatus.Searching);
+        searching.Status.ShouldBe(nameof(AppMatchSearchStatus.Searching));
         searching.ExpiresAt.ShouldBe(searching.QueuedAt!.Value.AddMinutes(5));
 
         await CancelAsync(player, searching.Id!.Value);
         var cancelled = await ReadAsync(first, searching);
         (await ReadAsync(second, searching)).ShouldBe(cancelled);
-        cancelled.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+        cancelled.Status.ShouldBe(nameof(AppMatchSearchStatus.Cancelled));
 
         await using var reconnected = await ConnectAsync(player.UserId.Value);
         (await ReadAsync(reconnected)).ShouldBe(cancelled);
@@ -126,7 +126,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await CancelAsync(player, newer.Id!.Value);
         var next = await ReadAsync(first, newer);
         next.Id.ShouldBe(newer.Id);
-        next.Status.ShouldBe(AppMatchSearchStatus.Cancelled);
+        next.Status.ShouldBe(nameof(AppMatchSearchStatus.Cancelled));
     }
 
     [Fact(DisplayName = "Endpoint should read only own state when another player has an active search")]
@@ -140,7 +140,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         var state = await ReadAsync(socket);
 
-        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
+        state.Status.ShouldBe(nameof(AppMatchSearchStatus.Searching));
         state.Id.ShouldBe(search.Id.Value);
         await using var scope = fixture.Services.CreateAsyncScope();
         var own = await scope.ServiceProvider.GetRequiredService<IMatchSearchesReadRepository>()
@@ -170,7 +170,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         await using var socket = await connecting;
         var state = await ReadAsync(socket);
-        state.Status.ShouldBe(AppMatchSearchStatus.Searching);
+        state.Status.ShouldBe(nameof(AppMatchSearchStatus.Searching));
     }
 
     [Fact(DisplayName = "Endpoint should stream domain transitions when match and game state change")]
@@ -194,7 +194,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
             previous = state;
         }
 
-        previous.Status.ShouldBe(AppMatchSearchStatus.Closed);
+        previous.Status.ShouldBe(nameof(AppMatchSearchStatus.Closed));
         previous.GameId.ShouldBe(gameId.Value);
     }
 
@@ -210,7 +210,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await TransitionAsync(search.Id, aggregate => aggregate.Expire(now));
 
         var state = await ReadAsync(socket);
-        state.Status.ShouldBe(AppMatchSearchStatus.Expired);
+        state.Status.ShouldBe(nameof(AppMatchSearchStatus.Expired));
         await using var reconnected = await ConnectAsync(player.UserId.Value);
         (await ReadAsync(reconnected)).ShouldBe(state);
     }
@@ -237,7 +237,7 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         var received = await ReadAsync(socket);
         received.ShouldBe(new MatchSearchStateMessage(
-            expected.Id, expected.Status, expected.GameId, expected.QueuedAt, expected.ExpiresAt));
+            expected.Id, expected.Status?.ToString(), expected.GameId, expected.QueuedAt, expected.ExpiresAt));
         received.QueuedAt!.Value.Offset.ShouldBe(queuedAt.Offset);
         received.ExpiresAt!.Value.Offset.ShouldBe(queuedAt.Offset);
     }

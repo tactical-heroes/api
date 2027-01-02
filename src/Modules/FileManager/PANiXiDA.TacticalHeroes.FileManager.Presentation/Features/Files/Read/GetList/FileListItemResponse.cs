@@ -6,6 +6,6 @@ internal sealed record FileListItemResponse(
     Guid Id,
     string Name,
     FileType Type,
-    FileStatus Status,
+    string Status,
     string? ContentType,
     long? Size);

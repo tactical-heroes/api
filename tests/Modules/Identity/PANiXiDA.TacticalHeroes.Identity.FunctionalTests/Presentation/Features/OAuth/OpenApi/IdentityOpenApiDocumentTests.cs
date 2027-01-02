@@ -4,8 +4,6 @@ using Microsoft.Extensions.Hosting;
 
 using OpenIddict.Abstractions;
 
-using PANiXiDA.TacticalHeroes.Identity.Domain.Users.Enumerations;
-
 namespace PANiXiDA.TacticalHeroes.Identity.FunctionalTests.Presentation.Features.OAuth.OpenApi;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
@@ -158,10 +156,8 @@ public sealed class IdentityOpenApiDocumentTests(FunctionalTestFixture fixture)
             : ["email", "userName", "isConfirmed", "claims", "status", "roleIds"];
         requiredProperties.ShouldBe(expectedProperties, ignoreOrder: true);
         var status = schema.GetProperty("properties").GetProperty("status");
-        status.GetProperty("$ref").GetString().ShouldBe("#/components/schemas/UserStatus");
-        schemas.GetProperty(nameof(UserStatus)).GetProperty("enum").EnumerateArray()
-            .Select(item => item.GetString())
-            .ShouldBe(UserStatus.GetAll().Select(value => value.Name), ignoreOrder: true);
+        status.GetProperty("type").GetString().ShouldBe("string");
+        schemas.TryGetProperty("UserStatus", out _).ShouldBeFalse();
     }
 
     [Fact(DisplayName = "GET Identity OpenAPI document should declare registration not found when requested")]

@@ -38,7 +38,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         details.Name.ShouldBe(file.Name.Value);
         details.Type.ToString().ShouldBe(type);
         details.FolderId.ShouldBeNull();
-        details.Status.ShouldBe(AppFileStatus.PendingUpload);
+        details.Status.ShouldBe(nameof(AppFileStatus.PendingUpload));
         details.ContentType.ShouldBeNull();
         details.Size.ShouldBeNull();
         using var json = JsonDocument.Parse(
@@ -61,7 +61,7 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         var details = await response.Content
             .ReadFromJsonAsync<GetFileDetailsResponse>(TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
-        details.Status.ShouldBe(AppFileStatus.Ready);
+        details.Status.ShouldBe(nameof(AppFileStatus.Ready));
         details.ContentType.ShouldBe("text/plain");
         details.Size.ShouldBe(4);
     }

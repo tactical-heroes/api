@@ -1,4 +1,3 @@
-using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Create;
@@ -9,5 +8,5 @@ internal sealed record CreateUserRequest(
     string Password,
     bool IsConfirmed,
     IReadOnlyCollection<Claim> Claims,
-    UserStatus Status,
+    string Status,
     IReadOnlyCollection<Guid> RoleIds);

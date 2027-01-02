@@ -7,6 +7,7 @@ namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Cre
 
 [Mapper]
 [UseStaticMapper(typeof(Claim))]
+[UseStaticMapper(typeof(UserStatusCodeMapper))]
 internal static partial class CreateUserMapper
 {
     internal static partial CreateUserCommand ToCommand(CreateUserRequest request);

@@ -7,6 +7,6 @@ internal sealed record GetFileDetailsResponse(
     string Name,
     FileType Type,
     Guid? FolderId,
-    FileStatus Status,
+    string Status,
     string? ContentType,
     long? Size);

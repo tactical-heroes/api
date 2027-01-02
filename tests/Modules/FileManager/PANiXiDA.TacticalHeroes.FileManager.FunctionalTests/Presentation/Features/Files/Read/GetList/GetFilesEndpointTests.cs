@@ -55,7 +55,7 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
         item.Type.ShouldBe(AppFileType.Personal);
-        item.Status.ShouldBe(AppFileStatus.Ready);
+        item.Status.ShouldBe(nameof(AppFileStatus.Ready));
         item.ContentType.ShouldBe("text/plain");
         item.Size.ShouldBe(4);
         using var json = JsonDocument.Parse(

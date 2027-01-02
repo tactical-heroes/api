@@ -47,7 +47,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
             UserName: "confirmed-hero",
             IsConfirmed: true,
             Claims: [],
-            Status: UserStatus.Active,
+            Status: nameof(UserStatus.Active),
             RoleIds: []);
 
         await client.UpdateAsync(created.Id, request, ct);
@@ -128,7 +128,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 "updated-hero",
                 false,
                 [new Claim("permission", "compendium.heroes.update")],
-                UserStatus.Blocked,
+                nameof(UserStatus.Blocked),
                 RoleIds: []),
             cancellationToken);
         var user = await UserDatabaseTestHelper.FindAsync(
@@ -164,7 +164,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 UserName: "edited",
                 IsConfirmed: true,
                 Claims: [],
-                Status: UserStatus.Active,
+                Status: nameof(UserStatus.Active),
                 RoleIds: selected),
             JsonOptions)!
             .AsObject();
@@ -208,7 +208,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 UserName: "hero",
                 IsConfirmed: true,
                 Claims: [],
-                Status: UserStatus.Active,
+                Status: nameof(UserStatus.Active),
                 RoleIds: roleIds),
             JsonOptions)!
             .AsObject();
@@ -251,7 +251,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                     UserName: "hero",
                     IsConfirmed: true,
                     Claims: [new Claim(type, "unknown")],
-                    Status: UserStatus.Active,
+                    Status: nameof(UserStatus.Active),
                     RoleIds: []),
                 options: JsonOptions)
         };
@@ -596,7 +596,12 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{user.Id}")
         {
             Content = JsonContent.Create(new UpdateUserRequest(
-                Email, "renamed-session", true, [new("permission", "identity.users.update")], UserStatus.Active, []))
+                Email,
+                "renamed-session",
+                true,
+                [new("permission", "identity.users.update")],
+                nameof(UserStatus.Active),
+                []))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", self ? tokens.AccessToken : null);
 
@@ -657,7 +662,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                     new("permission", "identity.roles.read"),
                     new("permission", "identity.users.update")
                 ],
-                Status: UserStatus.Active,
+                Status: nameof(UserStatus.Active),
                 RoleIds: invalid ? [Guid.CreateVersion7()] : [roleId]))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", tokens.AccessToken);
@@ -1004,7 +1009,12 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         using var request = new HttpRequestMessage(HttpMethod.Put, $"/api/v1/users/{userId}")
         {
             Content = JsonContent.Create(new UpdateUserRequest(
-                email, "role-session", true, [new("permission", "identity.users.update")], UserStatus.Active, []))
+                email,
+                "role-session",
+                true,
+                [new("permission", "identity.users.update")],
+                nameof(UserStatus.Active),
+                []))
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
 
@@ -1046,7 +1056,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
                 "role-session",
                 isConfirmed,
                 claims ?? [new("permission", "identity.users.update")],
-                status,
+                status.ToString(),
                 roles))
         };
         if (accessToken is null)

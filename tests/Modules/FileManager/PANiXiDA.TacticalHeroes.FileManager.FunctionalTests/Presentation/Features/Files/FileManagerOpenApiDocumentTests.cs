@@ -3,15 +3,14 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files;
 
 [Collection(FunctionalTestCollectionDefinition.Name)]
 public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixture)
 {
-    [Fact(DisplayName = "FileManager OpenAPI should reference file enums in requests and responses when enabled")]
-    public async Task Get_Should_ReferenceFileEnumsInRequestsAndResponses_When_Enabled()
+    [Fact(DisplayName = "FileManager OpenAPI should expose string status and typed file types when enabled")]
+    public async Task Get_Should_ExposeFileStatusCodes_When_Enabled()
     {
         const string TypeReference = "#/components/schemas/FileType";
         await using var factory = fixture.Factory.WithWebHostBuilder(builder =>
@@ -26,9 +25,7 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         schemas.GetProperty(nameof(FileType)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(FileType.GetAll().Select(type => type.Name), ignoreOrder: true);
-        schemas.GetProperty(nameof(FileStatus)).GetProperty("enum").EnumerateArray()
-            .Select(value => value.GetString())
-            .ShouldBe(FileStatus.GetAll().Select(status => status.Name), ignoreOrder: true);
+        schemas.TryGetProperty("FileStatus", out _).ShouldBeFalse();
 
         var files = document.RootElement.GetProperty("paths").GetProperty("/api/v1/files");
         var filter = files.GetProperty("get").GetProperty("parameters").EnumerateArray()
@@ -45,6 +42,6 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         folder.GetProperty("allowedFileType").GetProperty("$ref").GetString().ShouldBe(TypeReference);
         var details = schemas.GetProperty("GetFileDetailsResponse").GetProperty("properties");
         details.GetProperty("type").GetProperty("$ref").GetString().ShouldBe(TypeReference);
-        details.GetProperty("status").GetProperty("$ref").GetString().ShouldBe("#/components/schemas/FileStatus");
+        details.GetProperty("status").GetProperty("type").GetString().ShouldBe("string");
     }
 }
