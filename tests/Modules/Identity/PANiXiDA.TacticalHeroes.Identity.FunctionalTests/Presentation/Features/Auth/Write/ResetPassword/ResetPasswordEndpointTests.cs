@@ -152,7 +152,9 @@ public sealed class ResetPasswordEndpointTests(FunctionalTestFixture fixture)
             oldToken = await manager.GeneratePasswordResetTokenAsync(user);
         }
         await api.UpdateAsync(
-            created.Id, new UpdateUserRequest("changed@example.test", "hero", true, [], UserStatus.Active, []), ct);
+            created.Id,
+            new UpdateUserRequest("changed@example.test", "hero", true, [], nameof(UserStatus.Active), []),
+            ct);
 
         using var response = await Client.PostAsJsonAsync(
             "/api/v1/auth/reset-password",

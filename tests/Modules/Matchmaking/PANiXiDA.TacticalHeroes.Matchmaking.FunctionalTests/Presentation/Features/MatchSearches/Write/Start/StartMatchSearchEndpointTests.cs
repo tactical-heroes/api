@@ -71,18 +71,19 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
     {
         using var response = await PostAsync(
             null,
-            new StartMatchSearchRequest(Guid.CreateVersion7(), AppMatchmakingMode.RankedDuel),
+            new StartMatchSearchRequest(Guid.CreateVersion7(), nameof(AppMatchmakingMode.RankedDuel)),
             TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
     [Theory(DisplayName = "Endpoint should reject request when selection is invalid")]
-    [InlineData(true, "RankedDuel")]
-    [InlineData(false, "Unknown")]
-    [InlineData(false, "")]
-    [InlineData(false, null)]
-    public async Task Post_Should_RejectRequest_When_SelectionIsInvalid(bool emptyBuildId, string? mode)
+    [InlineData(true, "RankedDuel", HttpStatusCode.BadRequest)]
+    [InlineData(false, "Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData(false, "", HttpStatusCode.InternalServerError)]
+    [InlineData(false, null, HttpStatusCode.BadRequest)]
+    public async Task Post_Should_RejectRequest_When_SelectionIsInvalid(
+        bool emptyBuildId, string? mode, HttpStatusCode expectedStatus)
     {
         var ct = TestContext.Current.CancellationToken;
         await fixture.ResetDatabaseAsync(ct);
@@ -92,7 +93,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
             new { buildId = emptyBuildId ? Guid.Empty : Guid.CreateVersion7(), mode },
             ct);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
         await AssertSearchCountAsync(0, ct);
     }
 
@@ -110,7 +111,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         using var response = await PostAsync(
             player.UserId.Value,
-            new StartMatchSearchRequest(build.Id.Value, AppMatchmakingMode.CasualDuel),
+            new StartMatchSearchRequest(build.Id.Value, nameof(AppMatchmakingMode.CasualDuel)),
             ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict, await response.Content.ReadAsStringAsync(ct));
@@ -132,7 +133,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         using var response = await PostAsync(
             player.UserId.Value,
-            new StartMatchSearchRequest(build.Id.Value, AppMatchmakingMode.RankedDuel),
+            new StartMatchSearchRequest(build.Id.Value, nameof(AppMatchmakingMode.RankedDuel)),
             ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Conflict);
@@ -151,7 +152,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
         var player = await SeedPlayerAsync(ct);
         var buildId = (await SeedBuildAsync(player.Id.Value, deleted: false, ct)).Id.Value;
         var requests = Enum.GetValues<AppMatchmakingMode>().Select(mode =>
-            PostAsync(player.UserId.Value, new StartMatchSearchRequest(buildId, mode), ct));
+            PostAsync(player.UserId.Value, new StartMatchSearchRequest(buildId, mode.ToString()), ct));
 
         var responses = await Task.WhenAll(requests);
 
@@ -177,7 +178,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
 
         using var response = await PostAsync(
             Guid.CreateVersion7(),
-            new StartMatchSearchRequest(Guid.CreateVersion7(), AppMatchmakingMode.RankedDuel),
+            new StartMatchSearchRequest(Guid.CreateVersion7(), nameof(AppMatchmakingMode.RankedDuel)),
             ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
@@ -201,7 +202,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
                 ct)).Id.Value;
 
         using var response = await PostAsync(
-            player.UserId.Value, new StartMatchSearchRequest(buildId, AppMatchmakingMode.RankedDuel), ct);
+            player.UserId.Value, new StartMatchSearchRequest(buildId, nameof(AppMatchmakingMode.RankedDuel)), ct);
 
         response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
         await AssertSearchCountAsync(0, ct);

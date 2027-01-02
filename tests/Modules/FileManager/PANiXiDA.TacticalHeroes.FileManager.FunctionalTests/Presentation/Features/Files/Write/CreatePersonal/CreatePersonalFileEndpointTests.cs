@@ -67,7 +67,7 @@ public sealed class CreatePersonalFileEndpointTests(FunctionalTestFixture fixtur
         details.Id.ShouldBe(body.Id);
         details.Name.ShouldBe("file.bin");
         details.FolderId.ShouldBe(folderId);
-        details.Status.ShouldBe(AppFileStatus.Ready);
+        details.Status.ShouldBe(nameof(AppFileStatus.Ready));
         details.ContentType.ShouldBe("application/octet-stream");
         details.Size.ShouldBe(size);
 

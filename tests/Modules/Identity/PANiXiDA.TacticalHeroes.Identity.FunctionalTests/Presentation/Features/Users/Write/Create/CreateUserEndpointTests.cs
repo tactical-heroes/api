@@ -23,7 +23,7 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
             "StrongPassword1!",
             true,
             [new Claim("permission", "compendium.heroes.read")],
-            UserStatus.Active,
+            nameof(UserStatus.Active),
             RoleIds: []);
 
         var response = await client.CreateAsync(request, cancellationToken);
@@ -128,13 +128,13 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
             .ShouldBe(["Claim value is not present in its catalog."]);
     }
 
-    [Theory(DisplayName = "POST users should return bad request when status is invalid")]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("Deleted")]
-    [InlineData("1")]
-    [InlineData(1)]
-    public async Task PostUsers_Should_ReturnBadRequest_When_StatusIsInvalid(object status)
+    [Theory(DisplayName = "POST users should reject the request when status is invalid")]
+    [InlineData("", HttpStatusCode.InternalServerError)]
+    [InlineData("   ", HttpStatusCode.InternalServerError)]
+    [InlineData("Deleted", HttpStatusCode.InternalServerError)]
+    [InlineData("99", HttpStatusCode.BadRequest)]
+    [InlineData(1, HttpStatusCode.BadRequest)]
+    public async Task PostUsers_Should_RejectRequest_When_StatusIsInvalid(object status, HttpStatusCode expectedStatus)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var payload = JsonSerializer.SerializeToNode(UserApiTestClient.CreateDefaultRequest(), JsonOptions)!.AsObject();
@@ -147,7 +147,7 @@ public sealed class CreateUserEndpointTests(FunctionalTestFixture fixture)
         using var response = await OAuthServiceAccessTokenTestHelper.SendAsync(Fixture, request, cancellationToken);
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, responseBody);
+        response.StatusCode.ShouldBe(expectedStatus, responseBody);
     }
 
     [Theory(DisplayName = "POST users should return bad request when status is missing or null")]

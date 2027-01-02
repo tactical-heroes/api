@@ -19,6 +19,6 @@ public sealed class GetUserDetailsEndpointTests(FunctionalTestFixture fixture)
         response.Email.ShouldBe("hero@example.com");
         response.UserName.ShouldBe("hero");
         response.IsConfirmed.ShouldBeTrue();
-        response.Status.ShouldBe(UserStatus.Active);
+        response.Status.ShouldBe(nameof(UserStatus.Active));
     }
 }

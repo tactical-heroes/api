@@ -63,7 +63,9 @@ public sealed class ConfirmEmailEndpointTests(FunctionalTestFixture fixture)
             oldToken = await manager.GenerateEmailConfirmationTokenAsync(user);
         }
         await api.UpdateAsync(
-            created.Id, new UpdateUserRequest("changed@example.test", "hero", false, [], UserStatus.Active, []), ct);
+            created.Id,
+            new UpdateUserRequest("changed@example.test", "hero", false, [], nameof(UserStatus.Active), []),
+            ct);
 
         using var response = await Client.PostAsJsonAsync(
             "/api/v1/auth/confirm-email", new ConfirmEmailRequest(created.Id, oldToken), JsonOptions, ct);

@@ -3,7 +3,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Configuration;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
-using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Features.Files;
 
@@ -26,9 +25,7 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         schemas.GetProperty(nameof(FileManagerAction)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(Enum.GetNames<FileManagerAction>(), ignoreOrder: true);
-        schemas.GetProperty(nameof(FileStatus)).GetProperty("enum").EnumerateArray()
-            .Select(value => value.GetString())
-            .ShouldBe(FileStatus.GetAll().Select(status => status.Name), ignoreOrder: true);
+        schemas.TryGetProperty("FileStatus", out _).ShouldBeFalse();
 
         var paths = document.RootElement.GetProperty("paths");
         var files = paths.GetProperty("/api/v1/files");
@@ -53,6 +50,6 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         details.GetProperty("type").GetProperty("type").GetString().ShouldBe("string");
         details.GetProperty("actions").GetProperty("items").GetProperty("$ref").GetString()
             .ShouldBe("#/components/schemas/FileManagerAction");
-        details.GetProperty("status").GetProperty("$ref").GetString().ShouldBe("#/components/schemas/FileStatus");
+        details.GetProperty("status").GetProperty("type").GetString().ShouldBe("string");
     }
 }
