@@ -18,12 +18,12 @@ internal static partial class GetFileDetailsMapper
             status: model.Status,
             contentType: model.ContentType,
             size: model.Size,
-            hasActiveVersion: model.HasActiveVersion);
+            versionId: model.VersionId);
         return ToResponse(model, available);
     }
 
     [MapperIgnoreSource(nameof(FileDetailsReadModel.UserId))]
-    [MapperIgnoreSource(nameof(FileDetailsReadModel.HasActiveVersion))]
+    [MapperIgnoreSource(nameof(FileDetailsReadModel.VersionId))]
     private static partial GetFileDetailsResponse ToResponse(
         FileDetailsReadModel model,
         IReadOnlyList<FileManagerAction> actions);

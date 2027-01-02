@@ -20,6 +20,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Featu
 public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
 {
     private const string Route = "/api/v1/files";
+    private const string UpdateOwn = "file-manager.personal-files.update.own";
+    private const string UpdateAll = "file-manager.personal-files.update.all";
+    private const string UpdateAvatars = "file-manager.avatars.update";
 
     [Theory(DisplayName = "GET file should return pending metadata when reading is permitted")]
     [InlineData("Personal", "file-manager.personal-files.read.own")]
@@ -70,6 +73,35 @@ public sealed class GetFileDetailsEndpointTests(FunctionalTestFixture fixture) :
         details.ContentType.ShouldBe("text/plain");
         details.Size.ShouldBe(4);
         details.Actions.ShouldBe([FileManagerAction.Download]);
+    }
+
+    [Theory(DisplayName = "GET file should report scope actions when file state or permissions vary")]
+    [InlineData("Personal", true, UpdateOwn + "," + UpdateAvatars, true, false)]
+    [InlineData("Personal", true, UpdateAll, false, true)]
+    [InlineData("Personal", true, UpdateAll + "," + UpdateAvatars, true, true)]
+    [InlineData("Personal", false, UpdateAll + "," + UpdateAvatars, false, false)]
+    [InlineData("Avatar", true, UpdateAvatars + "," + UpdateOwn, true, false)]
+    public async Task HandleAsync_Should_ReportScopeActions_When_FileStateOrPermissionsVary(
+        string type,
+        bool completed,
+        string updatePermissions,
+        bool canChangeType,
+        bool canChangeOwner)
+    {
+        var userId = Guid.NewGuid();
+        var personal = type == "Personal";
+        var readPermission = personal ? "file-manager.personal-files.read.own" : "file-manager.avatars.read";
+        var file = await AddFileAsync(type: type, userId: personal ? userId : null, completed: completed);
+
+        using var response = await SendAsync(file.Id.Value, userId.ToString(), $"{readPermission},{updatePermissions}");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var details = await response.Content.ReadFromJsonAsync<GetFileDetailsResponse>(
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
+        details.ShouldNotBeNull();
+        details.Actions.Contains(FileManagerAction.ChangeType).ShouldBe(canChangeType);
+        details.Actions.Contains(FileManagerAction.ChangeOwner).ShouldBe(canChangeOwner);
+        details.Actions.Contains(FileManagerAction.Download).ShouldBe(completed);
     }
 
     [Theory(DisplayName = "GET file should conceal metadata when file is missing deleted or forbidden")]

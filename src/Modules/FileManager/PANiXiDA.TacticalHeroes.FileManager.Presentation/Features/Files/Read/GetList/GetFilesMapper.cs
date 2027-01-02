@@ -37,12 +37,12 @@ internal static partial class GetFilesMapper
             status: item.Status,
             contentType: item.ContentType,
             size: item.Size,
-            hasActiveVersion: item.HasActiveVersion);
+            versionId: item.VersionId);
         return ToResponse(item, available);
     }
 
     [MapperIgnoreSource(nameof(FileListItemReadModel.UserId))]
-    [MapperIgnoreSource(nameof(FileListItemReadModel.HasActiveVersion))]
+    [MapperIgnoreSource(nameof(FileListItemReadModel.VersionId))]
     private static partial FileListItemResponse ToResponse(
         FileListItemReadModel item, IReadOnlyList<FileManagerAction> actions);
 }

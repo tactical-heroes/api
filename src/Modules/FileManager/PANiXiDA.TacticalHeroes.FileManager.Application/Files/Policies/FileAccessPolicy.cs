@@ -88,16 +88,18 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
             avatar: Permissions.FileManager.Avatars.Update.Code);
     }
 
-    internal bool HasAlternativeScope(FileType type)
+    internal bool CanUpdateAnotherType(FileType type)
     {
-        if (type == FileType.Personal)
-        {
-            return CanUpdateScope(FileType.Avatar, userId: null)
-                || (currentUser.IsAuthenticated
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateAll.Code));
-        }
+        return type == FileType.Personal
+            ? CanUpdateScope(FileType.Avatar, userId: null)
+            : CanUpdateScope(FileType.Personal, currentUser.UserId);
+    }
 
-        return CanUpdateScope(FileType.Personal, currentUser.UserId);
+    internal bool CanUpdateAnotherOwner(FileType type)
+    {
+        return type == FileType.Personal
+            && currentUser.IsAuthenticated
+            && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateAll.Code);
     }
 
     internal bool CanDelete(FileType type, Guid? userId)

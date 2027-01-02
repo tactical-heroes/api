@@ -137,6 +137,7 @@ public sealed class GetFilesEndpointTests(FunctionalTestFixture fixture) : Funct
     [InlineData("?type=Personal&pageNumber=0")]
     [InlineData("?type=Personal&pageSize=201")]
     [InlineData("?type=Personal&fields=CreatedAt:asc")]
+    [InlineData("?type=Personal&fields=VersionId:asc")]
     public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");

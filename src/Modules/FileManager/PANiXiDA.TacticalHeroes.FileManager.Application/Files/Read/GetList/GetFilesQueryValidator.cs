@@ -7,7 +7,7 @@ public sealed class GetFilesQueryValidator : AbstractValidator<GetFilesQuery>
     private static readonly HashSet<string> s_internalFields = new(StringComparer.OrdinalIgnoreCase)
     {
         nameof(FileListItemReadModel.UserId),
-        nameof(FileListItemReadModel.HasActiveVersion)
+        nameof(FileListItemReadModel.VersionId)
     };
 
     public GetFilesQueryValidator()

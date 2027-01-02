@@ -41,12 +41,12 @@ internal static partial class GetFolderContentsMapper
                 status: status,
                 contentType: item.ContentType,
                 size: item.Size,
-                hasActiveVersion: item.HasActiveVersion)
+                versionId: item.VersionId)
             : actions.ForFolder(type: item.Type, userId: item.UserId, hasContents: item.HasContents);
     }
 
     [MapperIgnoreSource(nameof(FolderContentItemReadModel.Status))]
-    [MapperIgnoreSource(nameof(FolderContentItemReadModel.HasActiveVersion))]
+    [MapperIgnoreSource(nameof(FolderContentItemReadModel.VersionId))]
     [MapperIgnoreSource(nameof(FolderContentItemReadModel.HasContents))]
     private static partial FolderContentItemResponse ToResponse(
         FolderContentItemReadModel item, IReadOnlyList<FileManagerAction> actions);

@@ -4,6 +4,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 
+using DomainFileType = PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations.FileType;
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
@@ -27,9 +28,9 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
             actions.Add(FileManagerAction.Rename);
             actions.Add(FileManagerAction.Move);
 
-            if (!hasContents && accessPolicy.HasAlternativeScope(domainType))
+            if (!hasContents)
             {
-                actions.Add(FileManagerAction.ChangeTypeOrOwner);
+                AddScopeChangeActions(actions, domainType);
             }
         }
 
@@ -47,7 +48,7 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
         FileStatus status,
         string? contentType,
         long? size,
-        bool hasActiveVersion)
+        string? versionId)
     {
         var actions = new List<FileManagerAction>();
         var domainType = type.ToDomain();
@@ -61,18 +62,16 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
                 actions.Add(FileManagerAction.Move);
             }
 
-            if (File.CanReplaceContent(domainStatus)
-                && hasActiveVersion
-                && contentType is not null
-                && size is { } contentSize
-                && FileRelocationPolicy.CanCopy(contentSize)
-                && accessPolicy.HasAlternativeScope(domainType))
-            {
-                actions.Add(FileManagerAction.ChangeTypeOrOwner);
-            }
-
             if (File.CanReplaceContent(domainStatus))
             {
+                if (versionId is not null
+                    && contentType is not null
+                    && size is { } contentSize
+                    && FileRelocationPolicy.CanCopy(contentSize))
+                {
+                    AddScopeChangeActions(actions, domainType);
+                }
+
                 actions.Add(FileManagerAction.ReplaceContent);
             }
         }
@@ -84,7 +83,7 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
 
         if (currentUser.UserId is not null
             && File.HasDownloadableStatus(domainStatus)
-            && hasActiveVersion
+            && versionId is not null
             && contentType is not null
             && accessPolicy.CanRead(new FilesFilter(Type: type, UserId: userId)))
         {
@@ -92,5 +91,18 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
         }
 
         return actions;
+    }
+
+    private void AddScopeChangeActions(List<FileManagerAction> actions, DomainFileType type)
+    {
+        if (accessPolicy.CanUpdateAnotherType(type))
+        {
+            actions.Add(FileManagerAction.ChangeType);
+        }
+
+        if (accessPolicy.CanUpdateAnotherOwner(type))
+        {
+            actions.Add(FileManagerAction.ChangeOwner);
+        }
     }
 }

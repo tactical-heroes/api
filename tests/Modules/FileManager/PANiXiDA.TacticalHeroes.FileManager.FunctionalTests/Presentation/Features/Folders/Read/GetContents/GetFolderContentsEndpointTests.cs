@@ -263,6 +263,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
     [InlineData(true, "", "", HttpStatusCode.Forbidden)]
     [InlineData(true, ReadOwn, "?folderId=invalid", HttpStatusCode.BadRequest)]
     [InlineData(true, ReadOwn, "?fields=TypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    [InlineData(true, ReadOwn, "?fields=VersionId:asc", HttpStatusCode.BadRequest)]
     public async Task HandleAsync_Should_RejectRequests_When_AccessOrQueryIsInvalid(
         bool authenticated,
         string permissions,

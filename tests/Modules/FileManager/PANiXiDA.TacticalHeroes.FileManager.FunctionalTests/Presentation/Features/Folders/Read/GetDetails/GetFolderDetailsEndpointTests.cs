@@ -19,6 +19,9 @@ namespace PANiXiDA.TacticalHeroes.FileManager.FunctionalTests.Presentation.Featu
 public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture) : FunctionalTestBase(fixture)
 {
     private const string Route = "/api/v1/folders";
+    private const string UpdateOwn = "file-manager.personal-files.update.own";
+    private const string UpdateAll = "file-manager.personal-files.update.all";
+    private const string UpdateAvatars = "file-manager.avatars.update";
 
     [Theory(DisplayName = "GET folder should return metadata when reading is permitted")]
     [InlineData("Personal", "file-manager.personal-files.read.own")]
@@ -74,9 +77,14 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
     }
 
     [Theory(DisplayName = "GET folder should respect contents when offering scope changes")]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task HandleAsync_Should_RespectContents_When_OfferingScopeChanges(bool hasContents)
+    [InlineData(false, UpdateAll, false, true)]
+    [InlineData(false, UpdateOwn + "," + UpdateAvatars, true, false)]
+    [InlineData(true, UpdateAll + "," + UpdateAvatars, false, false)]
+    public async Task HandleAsync_Should_RespectContents_When_OfferingScopeChanges(
+        bool hasContents,
+        string updatePermissions,
+        bool canChangeType,
+        bool canChangeOwner)
     {
         var userId = Guid.NewGuid();
         var folder = await AddFolderAsync("Personal", userId);
@@ -88,9 +96,9 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
             await scope.ServiceProvider.GetRequiredKeyedService<IUnitOfWork>(typeof(FileManagerWriteDbContext))
                 .SaveChangesAsync(TestContext.Current.CancellationToken);
         }
-        const string Permissions = "file-manager.personal-files.read.own,file-manager.personal-files.update.all";
+        var permissions = $"file-manager.personal-files.read.own,{updatePermissions}";
 
-        using var response = await SendAsync(folder.Id.Value, userId.ToString(), Permissions);
+        using var response = await SendAsync(folder.Id.Value, userId.ToString(), permissions);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await response.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
@@ -98,7 +106,8 @@ public sealed class GetFolderDetailsEndpointTests(FunctionalTestFixture fixture)
         details.ShouldNotBeNull();
         details.Actions.ShouldContain(FileManagerAction.Rename);
         details.Actions.ShouldContain(FileManagerAction.Move);
-        details.Actions.Contains(FileManagerAction.ChangeTypeOrOwner).ShouldBe(!hasContents);
+        details.Actions.Contains(FileManagerAction.ChangeType).ShouldBe(canChangeType);
+        details.Actions.Contains(FileManagerAction.ChangeOwner).ShouldBe(canChangeOwner);
     }
 
     [Theory(DisplayName = "GET folder should conceal metadata when folder is missing deleted or forbidden")]

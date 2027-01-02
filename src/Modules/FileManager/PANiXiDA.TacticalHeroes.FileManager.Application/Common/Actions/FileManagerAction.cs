@@ -6,7 +6,8 @@ public enum FileManagerAction
     UploadFile,
     Rename,
     Move,
-    ChangeTypeOrOwner,
+    ChangeType,
+    ChangeOwner,
     Delete,
     Download,
     ReplaceContent

@@ -10,4 +10,4 @@ public sealed record FileListItemReadModel(
     string? ContentType,
     long? Size,
     Guid? UserId = null,
-    bool HasActiveVersion = false) : IReadModel;
+    string? VersionId = null) : IReadModel;

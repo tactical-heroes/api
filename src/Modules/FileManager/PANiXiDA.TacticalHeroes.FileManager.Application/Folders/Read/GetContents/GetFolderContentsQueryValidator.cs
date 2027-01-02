@@ -7,7 +7,7 @@ public sealed class GetFolderContentsQueryValidator : AbstractValidator<GetFolde
     private static readonly HashSet<string> s_internalFields = new(StringComparer.OrdinalIgnoreCase)
     {
         nameof(FolderContentItemReadModel.Status),
-        nameof(FolderContentItemReadModel.HasActiveVersion),
+        nameof(FolderContentItemReadModel.VersionId),
         nameof(FolderContentItemReadModel.HasContents)
     };
 
