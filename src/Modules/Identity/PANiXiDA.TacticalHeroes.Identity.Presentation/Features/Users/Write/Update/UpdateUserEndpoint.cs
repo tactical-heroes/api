@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 
-using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Auth.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Update;
@@ -30,14 +29,6 @@ internal sealed class UpdateUserEndpoint : IEndpoint<UsersEndpoints>
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        if (!Enum.GetNames<UserStatus>().Contains(request.Status?.Trim(), StringComparer.OrdinalIgnoreCase))
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                [nameof(request.Status)] = ["Unknown user status."]
-            });
-        }
-
         var session = await cookieSession.CaptureAsync(httpContext, targetUserId: id);
         var result = await mediator.SendAsync(
             UpdateUserMapper.ToCommand(request: request, id: id),

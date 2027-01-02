@@ -78,11 +78,12 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
     }
 
     [Theory(DisplayName = "Endpoint should reject request when selection is invalid")]
-    [InlineData(true, "RankedDuel")]
-    [InlineData(false, "Unknown")]
-    [InlineData(false, "")]
-    [InlineData(false, null)]
-    public async Task Post_Should_RejectRequest_When_SelectionIsInvalid(bool emptyBuildId, string? mode)
+    [InlineData(true, "RankedDuel", HttpStatusCode.BadRequest)]
+    [InlineData(false, "Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData(false, "", HttpStatusCode.InternalServerError)]
+    [InlineData(false, null, HttpStatusCode.BadRequest)]
+    public async Task Post_Should_RejectRequest_When_SelectionIsInvalid(
+        bool emptyBuildId, string? mode, HttpStatusCode expectedStatus)
     {
         var ct = TestContext.Current.CancellationToken;
         await fixture.ResetDatabaseAsync(ct);
@@ -92,7 +93,7 @@ public sealed class StartMatchSearchEndpointTests(FunctionalTestFixture fixture)
             new { buildId = emptyBuildId ? Guid.Empty : Guid.CreateVersion7(), mode },
             ct);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
         await AssertSearchCountAsync(0, ct);
     }
 

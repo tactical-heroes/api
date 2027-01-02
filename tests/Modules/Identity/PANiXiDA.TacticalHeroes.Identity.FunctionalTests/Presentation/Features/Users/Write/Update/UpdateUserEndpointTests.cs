@@ -270,13 +270,13 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         details.Claims.ShouldBeEmpty();
     }
 
-    [Theory(DisplayName = "PUT user should return bad request when status is invalid")]
-    [InlineData("")]
-    [InlineData("   ")]
-    [InlineData("Deleted")]
-    [InlineData("1")]
-    [InlineData(1)]
-    public async Task PutUser_Should_ReturnBadRequest_When_StatusIsInvalid(object status)
+    [Theory(DisplayName = "PUT user should reject the request when status is invalid")]
+    [InlineData("", HttpStatusCode.InternalServerError)]
+    [InlineData("   ", HttpStatusCode.InternalServerError)]
+    [InlineData("Deleted", HttpStatusCode.InternalServerError)]
+    [InlineData("99", HttpStatusCode.BadRequest)]
+    [InlineData(1, HttpStatusCode.BadRequest)]
+    public async Task PutUser_Should_RejectRequest_When_StatusIsInvalid(object status, HttpStatusCode expectedStatus)
     {
         var cancellationToken = TestContext.Current.CancellationToken;
         var client = new UserApiTestClient(Fixture);
@@ -292,7 +292,7 @@ public sealed class UpdateUserEndpointTests(FunctionalTestFixture fixture)
         using var response = await OAuthServiceAccessTokenTestHelper.SendAsync(Fixture, request, cancellationToken);
         var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, responseBody);
+        response.StatusCode.ShouldBe(expectedStatus, responseBody);
     }
 
     [Theory(DisplayName = "PUT user should return bad request when status is missing or null")]

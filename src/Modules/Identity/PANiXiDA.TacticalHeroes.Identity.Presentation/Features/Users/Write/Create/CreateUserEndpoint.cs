@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 
-using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Read.GetDetails;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Write.Create;
@@ -26,14 +25,6 @@ internal sealed class CreateUserEndpoint : IEndpoint<UsersEndpoints>
         IMediator mediator,
         CancellationToken cancellationToken)
     {
-        if (!Enum.GetNames<UserStatus>().Contains(request.Status?.Trim(), StringComparer.OrdinalIgnoreCase))
-        {
-            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-            {
-                [nameof(request.Status)] = ["Unknown user status."]
-            });
-        }
-
         var result = await mediator.SendAsync(
             CreateUserMapper.ToCommand(request: request),
             cancellationToken);
