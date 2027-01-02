@@ -18,8 +18,6 @@ using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.Events;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.MatchSearches.ValueObjects;
 using PANiXiDA.TacticalHeroes.Matchmaking.Domain.Players;
 using PANiXiDA.TacticalHeroes.Matchmaking.Infrastructure.Persistence.Core;
-using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State.Notifications
-    .StateChanged;
 using PANiXiDA.TacticalHeroes.Players.Domain.Players.Abstractions;
 using PANiXiDA.TacticalHeroes.Players.Domain.Users;
 using PANiXiDA.TacticalHeroes.Players.Infrastructure.Persistence.Core;
@@ -238,18 +236,18 @@ public sealed class WatchMatchSearchEndpointTests(FunctionalTestFixture fixture)
         await notifier.PublishAsync(player.Id.Value, expected, TestContext.Current.CancellationToken);
 
         var received = await ReadAsync(socket);
-        received.ShouldBe(new MatchSearchStateResponse(
+        received.ShouldBe(new MatchSearchStateMessage(
             expected.Id, expected.Status, expected.GameId, expected.QueuedAt, expected.ExpiresAt));
         received.QueuedAt!.Value.Offset.ShouldBe(queuedAt.Offset);
         received.ExpiresAt!.Value.Offset.ShouldBe(queuedAt.Offset);
     }
 
-    private static async Task<MatchSearchStateResponse> ReadAsync(
-        MatchSearchHubClient socket, MatchSearchStateResponse? previous = null)
+    private static async Task<MatchSearchStateMessage> ReadAsync(
+        MatchSearchHubClient socket, MatchSearchStateMessage? previous = null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         timeout.CancelAfter(s_timeout);
-        MatchSearchStateResponse state;
+        MatchSearchStateMessage state;
         do
         {
             state = await socket.ReadAsync(timeout.Token);
