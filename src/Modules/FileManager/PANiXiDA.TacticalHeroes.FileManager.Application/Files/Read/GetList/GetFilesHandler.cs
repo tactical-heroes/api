@@ -37,6 +37,7 @@ public sealed class GetFilesHandler(
                 contentType: file.ContentType,
                 size: file.Size,
                 versionId: file.VersionId));
+
         return Result.Success(new GetFilesReadModel(page));
     }
 }

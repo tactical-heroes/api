@@ -31,6 +31,7 @@ public sealed class GetFolderDetailsHandler(
             type: folder.AllowedFileType,
             userId: folder.UserId,
             hasContents: folder.HasContents);
+
         return Result.Success(new GetFolderDetailsReadModel(folder, actions));
     }
 }

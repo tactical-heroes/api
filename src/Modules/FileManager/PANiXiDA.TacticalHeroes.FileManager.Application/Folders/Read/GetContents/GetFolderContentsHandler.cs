@@ -51,6 +51,7 @@ public sealed class GetFolderContentsHandler(
             cancellationToken: cancellationToken);
 
         var parent = breadcrumbs.LastOrDefault();
+
         return Result.Success(new GetFolderContentsReadModel(
             Breadcrumbs: breadcrumbs,
             Contents: WithActions<FolderContentItemReadModel>.FromPage(page, GetItemActions),

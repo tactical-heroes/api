@@ -34,6 +34,7 @@ public sealed class GetFoldersHandler(
                 type: folder.AllowedFileType,
                 userId: folder.UserId,
                 hasContents: folder.HasContents));
+
         return Result.Success(new GetFoldersReadModel(Page: page, Actions: fileManagerActions.ForFolderList()));
     }
 }
