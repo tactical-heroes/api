@@ -4,7 +4,7 @@ using Riok.Mapperly.Abstractions;
 
 namespace PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Write.Start;
 
-[Mapper(EnumMappingIgnoreCase = true)]
+[Mapper]
 internal static partial class StartMatchSearchMapper
 {
     internal static partial StartMatchSearchCommand ToCommand(StartMatchSearchRequest request);
