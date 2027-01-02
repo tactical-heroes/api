@@ -26,24 +26,11 @@ public sealed class FileManagerOpenApiDocumentTests(FunctionalTestFixture fixtur
         schemas.GetProperty(nameof(FileManagerAction)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(Enum.GetNames<FileManagerAction>(), ignoreOrder: true);
-        schemas.GetProperty("FileTypeResponse").GetProperty("properties").EnumerateObject()
-            .Select(property => property.Name)
-            .ShouldBe(["code", "displayName", "ownerRequired", "fixedOwnerId"], ignoreOrder: true);
-        string[] actionResponses =
-            ["GetFoldersResponse", "GetFolderContentsResponse", "GetFolderDetailsResponse", "GetFileDetailsResponse"];
-        foreach (var response in actionResponses)
-        {
-            var properties = schemas.GetProperty(response).GetProperty("properties");
-            properties.TryGetProperty("typeOptions", out _).ShouldBeFalse();
-        }
         schemas.GetProperty(nameof(FileStatus)).GetProperty("enum").EnumerateArray()
             .Select(value => value.GetString())
             .ShouldBe(FileStatus.GetAll().Select(status => status.Name), ignoreOrder: true);
 
         var paths = document.RootElement.GetProperty("paths");
-        paths.GetProperty("/api/v1/files/types").GetProperty("get").GetProperty("parameters").EnumerateArray()
-            .Select(parameter => parameter.GetProperty("name").GetString())
-            .ShouldBe(["Operation", "FolderId"], ignoreOrder: true);
         var files = paths.GetProperty("/api/v1/files");
         var filter = files.GetProperty("get").GetProperty("parameters").EnumerateArray()
             .Single(parameter => parameter.GetProperty("name").GetString() == "Type");

@@ -267,14 +267,14 @@ public sealed class File : AggregateRoot<FileId>
 
     private static Result ValidateOwnership(FileType type, UserId? userId)
     {
-        if (type.RequiresOwner && userId is null)
+        if (type == FileType.Personal && userId is null)
         {
             return Result.Failure(
                 Error.Validation("Personal files require a user id.")
                     .WithField(nameof(UserId)));
         }
 
-        if (!type.RequiresOwner && userId is not null)
+        if (type != FileType.Personal && userId is not null)
         {
             return Result.Failure(
                 Error.Validation("Only personal files can have a user id.")

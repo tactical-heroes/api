@@ -2,7 +2,6 @@ using PANiXiDA.Core.Application.Authentication.Abstractions;
 
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
-using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.ReadModels;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 
 using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
@@ -11,32 +10,11 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
 public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolicy accessPolicy)
 {
-    private static readonly FileType[] s_types = Enum.GetValues<FileType>();
-
-    private IReadOnlyList<FileTypeReadModel>? _updateOptions;
-
     public bool CanCreateAt(FileType? parentType = null, Guid? parentOwnerId = null)
     {
         return parentType is { } type
             ? accessPolicy.CanCreate(type.ToDomain(), parentOwnerId)
-            : s_types.Any(value => accessPolicy.GetCreateOwnerAccess(value.ToDomain()) is not null);
-    }
-
-    public IReadOnlyList<FileTypeReadModel> GetCreateOptions(FileType? parentType = null, Guid? parentOwnerId = null)
-    {
-        if (parentType is not { } type)
-        {
-            return GetOptions(accessPolicy.GetCreateOwnerAccess);
-        }
-
-        return CanCreateAt(type, parentOwnerId)
-            ? [FileTypeReadModel.ForType(type, parentOwnerId)]
-            : [];
-    }
-
-    public IReadOnlyList<FileTypeReadModel> GetUpdateOptions()
-    {
-        return _updateOptions ??= GetOptions(accessPolicy.GetUpdateOwnerAccess);
+            : accessPolicy.CanCreateAtRoot();
     }
 
     public IReadOnlyList<FileManagerAction> ForFolder(FileType type, Guid? userId, bool hasContents)
@@ -49,7 +27,7 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
             actions.Add(FileManagerAction.Rename);
             actions.Add(FileManagerAction.Move);
 
-            if (!hasContents && HasAlternativeScope(type))
+            if (!hasContents && accessPolicy.HasAlternativeScope(domainType))
             {
                 actions.Add(FileManagerAction.ChangeTypeOrOwner);
             }
@@ -88,7 +66,7 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
                 && contentType is not null
                 && size is { } contentSize
                 && FileRelocationPolicy.CanCopy(contentSize)
-                && HasAlternativeScope(type))
+                && accessPolicy.HasAlternativeScope(domainType))
             {
                 actions.Add(FileManagerAction.ChangeTypeOrOwner);
             }
@@ -114,26 +92,5 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
         }
 
         return actions;
-    }
-
-    private bool HasAlternativeScope(FileType type)
-    {
-        return GetUpdateOptions().Any(option =>
-            option.Type != type || (option.OwnerRequired && option.FixedOwnerId is null));
-    }
-
-    private IReadOnlyList<FileTypeReadModel> GetOptions(
-        Func<Domain.Common.Enumerations.FileType, FileOwnerAccess?> getOwnerAccess)
-    {
-        var options = new List<FileTypeReadModel>();
-        foreach (var type in s_types)
-        {
-            if (getOwnerAccess(type.ToDomain()) is { } access)
-            {
-                options.Add(FileTypeReadModel.ForType(type, access.FixedOwnerId));
-            }
-        }
-
-        return options;
     }
 }
