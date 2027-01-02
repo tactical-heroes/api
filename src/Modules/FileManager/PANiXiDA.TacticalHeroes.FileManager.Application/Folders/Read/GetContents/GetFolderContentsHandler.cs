@@ -17,7 +17,7 @@ public sealed class GetFolderContentsHandler(
         GetFolderContentsQuery query,
         CancellationToken cancellationToken)
     {
-        IReadOnlyList<FolderBreadcrumbReadModel> breadcrumbs = [];
+        List<FolderBreadcrumbReadModel>? breadcrumbs = null;
         FolderContentsFilter filter;
         if (query.Filter.FolderId is { } folderId)
         {
@@ -50,10 +50,10 @@ public sealed class GetFolderContentsHandler(
             sortingParameters: query.SortingParameters,
             cancellationToken: cancellationToken);
 
-        var parent = breadcrumbs.Count > 0 ? breadcrumbs[^1] : null;
+        var parent = breadcrumbs?[^1];
 
         return Result.Success(new GetFolderContentsReadModel(
-            Breadcrumbs: breadcrumbs,
+            Breadcrumbs: breadcrumbs is null ? [] : breadcrumbs,
             Contents: WithActions<FolderContentItemReadModel>.FromPage(page, GetItemActions),
             Actions: fileManagerActions.ForFolderContents(parent?.AllowedFileType, parent?.UserId)));
     }
