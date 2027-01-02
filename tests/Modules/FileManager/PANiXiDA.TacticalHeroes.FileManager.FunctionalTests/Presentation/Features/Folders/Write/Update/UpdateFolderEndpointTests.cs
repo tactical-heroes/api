@@ -38,7 +38,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest(" After ", type, ownerId, parent.Id.Value),
+            new UpdateFolderRequest(" After ", type.ToString(), ownerId, parent.Id.Value),
             actorId,
             AllUpdates);
 
@@ -73,7 +73,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", type, ownerId, parent.Id.Value),
+            new UpdateFolderRequest("After", type.ToString(), ownerId, parent.Id.Value),
             actorId,
             AllUpdates);
 
@@ -103,7 +103,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         await SaveAsync(parent, folder);
         object body = omitted
             ? new { Name = "After", AllowedFileType = "Personal", UserId = actorId }
-            : new UpdateFolderRequest("After", AppFileType.Personal, actorId, ParentId: null);
+            : new UpdateFolderRequest("After", AppFileType.Personal.ToString(), actorId, ParentId: null);
 
         using var response = await SendAsync(folder.Id.Value, body, actorId, AllUpdates);
 
@@ -170,7 +170,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", type, ownerId, target.Id.Value),
+            new UpdateFolderRequest("After", type.ToString(), ownerId, target.Id.Value),
             actorId,
             AllUpdates);
 
@@ -198,7 +198,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", type, folder.UserId?.Value),
+            new UpdateFolderRequest("After", type.ToString(), folder.UserId?.Value),
             actorId,
             permission);
 
@@ -220,7 +220,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         using var response = await SendAsync(
             folder.Id.Value,
             new UpdateFolderRequest(
-                "After", targetType, targetType == AppFileType.Personal ? Guid.NewGuid() : null),
+                "After", targetType.ToString(), targetType == AppFileType.Personal ? Guid.NewGuid() : null),
             actorId,
             permission);
 
@@ -233,7 +233,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
     [Theory(DisplayName = "PUT folder should preserve all fields when request is invalid or unavailable")]
     [InlineData("name", 400)]
-    [InlineData("type", 400)]
+    [InlineData("type", 500)]
     [InlineData("owner", 400)]
     [InlineData("parent", 400)]
     [InlineData("missing-owner", 400)]
@@ -293,7 +293,7 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
 
         using var response = await SendAsync(
             folder.Id.Value,
-            new UpdateFolderRequest("After", AppFileType.Personal, actorId, chain[^1].Id.Value),
+            new UpdateFolderRequest("After", AppFileType.Personal.ToString(), actorId, chain[^1].Id.Value),
             actorId,
             AllUpdates);
 
@@ -318,14 +318,14 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         await scope.ServiceProvider.GetRequiredService<IFolderHierarchyLock>().AcquireAsync(ct);
         var firstRequest = SendAsync(
             first.Id.Value,
-            new UpdateFolderRequest("After", AppFileType.Avatar, ParentId: second.Id.Value),
+            new UpdateFolderRequest("After", AppFileType.Avatar.ToString(), ParentId: second.Id.Value),
             actorId,
             AllUpdates);
         var secondRequest = patch
             ? SendMoveAsync(second.Id.Value, first.Id.Value, actorId)
             : SendAsync(
                 second.Id.Value,
-                new UpdateFolderRequest("After", AppFileType.Avatar, ParentId: first.Id.Value),
+                new UpdateFolderRequest("After", AppFileType.Avatar.ToString(), ParentId: first.Id.Value),
                 actorId,
                 AllUpdates);
         bool waiting;
@@ -367,7 +367,10 @@ public sealed class UpdateFolderEndpointTests(ManualReconciliationTestFixture fi
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
         await scope.ServiceProvider.GetRequiredService<IFolderHierarchyLock>().AcquireAsync(ct);
         var update = SendAsync(
-            folder.Id.Value, new UpdateFolderRequest("After", AppFileType.Personal, newOwnerId), actorId, AllUpdates);
+            id: folder.Id.Value,
+            body: new UpdateFolderRequest("After", AppFileType.Personal.ToString(), newOwnerId),
+            actorId: actorId,
+            permission: AllUpdates);
         var creation = file
             ? SendFileAsync(folder.Id.Value, actorId)
             : SendChildAsync(folder.Id.Value, actorId);

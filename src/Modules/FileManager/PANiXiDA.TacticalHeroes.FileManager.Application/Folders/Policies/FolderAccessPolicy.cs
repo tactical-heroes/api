@@ -1,6 +1,5 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
-using PANiXiDA.TacticalHeroes.Common.Authentication.Permissions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Common.Filters;
@@ -15,20 +14,7 @@ public sealed class FolderAccessPolicy(ICurrentUser currentUser, FileAccessPolic
 {
     public bool CanCreate(Folder folder)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (folder.AllowedFileType == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.CreateAll.Code)
-                || (folder.UserId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.CreateOwn.Code));
-        }
-
-        return folder.AllowedFileType == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Create.Code);
+        return fileAccessPolicy.CanCreate(folder.AllowedFileType, folder.UserId?.Value);
     }
 
     public bool CanUpdate(Folder folder)
@@ -38,38 +24,12 @@ public sealed class FolderAccessPolicy(ICurrentUser currentUser, FileAccessPolic
 
     public bool CanUpdate(FileType allowedFileType, UserId? userId)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (allowedFileType == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateAll.Code)
-                || (userId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateOwn.Code));
-        }
-
-        return allowedFileType == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Update.Code);
+        return fileAccessPolicy.CanUpdate(allowedFileType, userId);
     }
 
     public bool CanDelete(Folder folder)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (folder.AllowedFileType == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.DeleteAll.Code)
-                || (folder.UserId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.DeleteOwn.Code));
-        }
-
-        return folder.AllowedFileType == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Delete.Code);
+        return fileAccessPolicy.CanDelete(folder.AllowedFileType, folder.UserId?.Value);
     }
 
     public bool CanRead(FoldersFilter filter)

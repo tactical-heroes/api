@@ -8,4 +8,6 @@ public sealed record FileListItemReadModel(
     FileType Type,
     FileStatus Status,
     string? ContentType,
-    long? Size) : IReadModel;
+    long? Size,
+    Guid? UserId,
+    string? VersionId) : IReadModel;

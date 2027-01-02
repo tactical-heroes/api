@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Read.GetList;
 
 using Riok.Mapperly.Abstractions;
@@ -13,6 +14,9 @@ internal static partial class GetFilesMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static partial PaginationResult<FileListItemResponse> ToResponse(
-        PaginationResult<FileListItemReadModel> page);
+    [MapNestedProperties(nameof(GetFilesReadModel.Page))]
+    internal static partial PaginationResult<FileListItemResponse> ToResponse(GetFilesReadModel page);
+
+    [MapNestedProperties(nameof(WithActions<FileListItemReadModel>.Data))]
+    private static partial FileListItemResponse ToItemResponse(WithActions<FileListItemReadModel> item);
 }

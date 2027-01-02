@@ -4,6 +4,12 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 
 public sealed class GetFoldersQueryValidator : AbstractValidator<GetFoldersQuery>
 {
+    private static readonly HashSet<string> s_internalFields = new(StringComparer.OrdinalIgnoreCase)
+    {
+        nameof(FolderListItemReadModel.UserId),
+        nameof(FolderListItemReadModel.HasContents)
+    };
+
     public GetFoldersQueryValidator()
     {
         RuleFor(query => query.Filter)
@@ -27,6 +33,15 @@ public sealed class GetFoldersQueryValidator : AbstractValidator<GetFoldersQuery
                         nameof(FolderListItemReadModel.AllowedFileTypeDisplayName),
                         StringComparison.OrdinalIgnoreCase))
                     .WithMessage("Use 'allowedFileType' to sort folders by file type.");
+            })
+            .When(query => query.SortingParameters?.Fields is not null);
+
+        RuleForEach(query => query.SortingParameters.Fields)
+            .ChildRules(field =>
+            {
+                field.RuleFor(criterion => criterion.Field)
+                    .Must(name => !s_internalFields.Contains(name))
+                    .WithMessage("The selected field cannot be used for sorting.");
             })
             .When(query => query.SortingParameters?.Fields is not null);
     }

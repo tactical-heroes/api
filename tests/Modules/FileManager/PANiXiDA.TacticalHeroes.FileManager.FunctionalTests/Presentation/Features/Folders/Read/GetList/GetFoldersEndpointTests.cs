@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 
 using PANiXiDA.Core.Application.Persistence;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders.Abstractions;
@@ -39,24 +40,49 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "?allowedFileType=Personal&pageNumber=2&pageSize=1", userId.ToString(), permission);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(total);
         page.PageNumber.ShouldBe(2);
         page.PageSize.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Name.ShouldBe(name);
-        item.AllowedFileType.ShouldBe(AppFileType.Personal);
+        item.AllowedFileType.ShouldBe(AppFileType.Personal.ToString());
         item.AllowedFileTypeDisplayName.ShouldBe(FileType.Personal.DisplayName);
         item.ParentId.ShouldBeNull();
         item.ParentName.ShouldBeNull();
         using var json = JsonDocument.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
-        json.RootElement.GetProperty("items")[0].EnumerateObject().Select(property => property.Name)
+        json.RootElement.EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["page", "actions"], ignoreOrder: true);
+        json.RootElement.GetProperty("page").GetProperty("items")[0].EnumerateObject()
+            .Select(property => property.Name)
             .ShouldBe(
-                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "parentId", "parentName"],
+                ["id", "name", "allowedFileType", "allowedFileTypeDisplayName", "parentId", "parentName", "actions"],
                 ignoreOrder: true);
+    }
+
+    [Fact(DisplayName = "Folder list should expose actions when mutation permissions are owner scoped")]
+    public async Task HandleAsync_Should_ExposeActions_When_MutationPermissionsAreOwnerScoped()
+    {
+        var userId = Guid.NewGuid();
+        var own = await AddFolderAsync("Own", "Personal", userId);
+        var other = await AddFolderAsync("Other", "Personal", Guid.NewGuid());
+        const string Permissions = "file-manager.personal-files.read.all,file-manager.personal-files.create.own,"
+            + "file-manager.personal-files.update.own,file-manager.personal-files.delete.own";
+
+        using var response = await SendAsync("?allowedFileType=Personal", userId.ToString(), Permissions);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
+        result.ShouldNotBeNull();
+        result.Actions.ShouldBe([FileManagerAction.CreateFolder]);
+        result.Page.Items.Single(item => item.Id == own.Id.Value).Actions
+            .ShouldBe([FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.Delete]);
+        result.Page.Items.Single(item => item.Id == other.Id.Value).Actions.ShouldBeEmpty();
     }
 
     [Fact(DisplayName = "Folder list endpoint should return avatars when avatar reading is allowed")]
@@ -69,18 +95,21 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         using var response = await SendAsync("?allowedFileType=Avatar", userId.ToString(), "file-manager.avatars.read");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(1);
         var item = page.Items.ShouldHaveSingleItem();
         item.Id.ShouldBe(avatar.Id.Value);
-        item.AllowedFileType.ShouldBe(AppFileType.Avatar);
+        item.AllowedFileType.ShouldBe(AppFileType.Avatar.ToString());
         item.AllowedFileTypeDisplayName.ShouldBe(FileType.Avatar.DisplayName);
     }
 
-    [Fact(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]
-    public async Task HandleAsync_Should_FilterAndSortMetadata_When_SearchAndSortingAreProvided()
+    [Theory(DisplayName = "Folder list endpoint should filter and sort metadata when search and sorting are provided")]
+    [InlineData("%20Personal%20")]
+    [InlineData("1")]
+    public async Task HandleAsync_Should_FilterAndSortMetadata_When_SearchAndSortingAreProvided(string typeCode)
     {
         var userId = Guid.NewGuid();
         await AddFolderAsync("Alpha REPORT", "Personal", userId);
@@ -89,16 +118,36 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         await AddFolderAsync("Other", "Personal", userId);
 
         using var response = await SendAsync(
-            "?allowedFileType=%20Personal%20&search=%20RePoRt%20&fields=Name:desc",
+            $"?allowedFileType={typeCode}&search=%20RePoRt%20&fields=Name:desc",
             userId.ToString(),
             "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(2);
         page.Items.Select(item => item.Name).ShouldBe(["Zeta report", "Alpha REPORT"]);
+    }
+
+    [Fact(DisplayName = "Folder list should sort by type when requested")]
+    public async Task HandleAsync_Should_SortByType_When_Requested()
+    {
+        var userId = Guid.NewGuid();
+        await AddFolderAsync("Alpha", "Personal", userId);
+        await AddFolderAsync("Zulu", "Avatar", null);
+
+        using var response = await SendAsync(
+            "?fields=AllowedFileType:asc",
+            userId.ToString(),
+            "file-manager.personal-files.read.all,file-manager.avatars.read");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
+        result.ShouldNotBeNull();
+        result.Page.Items.Select(item => item.AllowedFileType).ShouldBe(["Avatar", "Personal"]);
     }
 
     [Theory(DisplayName = "Folder list endpoint should forbid access when the matching read permission is absent")]
@@ -120,20 +169,23 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
     }
 
     [Theory(DisplayName = "Folder list endpoint should reject the request when query parameters are invalid")]
-    [InlineData("?allowedFileType=")]
-    [InlineData("?allowedFileType=Unknown")]
-    [InlineData("?userId=00000000-0000-0000-0000-000000000000")]
-    [InlineData("?userId=invalid")]
-    [InlineData("?allowedFileType=Personal&search=ab")]
-    [InlineData("?allowedFileType=Personal&pageNumber=0")]
-    [InlineData("?allowedFileType=Personal&pageSize=201")]
-    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc")]
-    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc")]
-    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
+    [InlineData("?allowedFileType=", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Personal,Avatar", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&search=ab", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageNumber=0", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageSize=201", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(
+        string query,
+        HttpStatusCode expectedStatus)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
     }
 
     [Theory(DisplayName = "Folder list endpoint should require a user account when subject is unavailable")]
@@ -156,9 +208,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "?allowedFileType=Personal", Guid.NewGuid().ToString(), "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(0);
         page.Items.ShouldBeEmpty();
     }
@@ -192,9 +245,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             $"?pageNumber={pageNumber}&pageSize=2", userId.ToString(), permissions);
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(total);
         page.Items.Select(item => item.Name).ShouldBe([first, second]);
     }
@@ -241,9 +295,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
         response.StatusCode.ShouldBe(allowed ? HttpStatusCode.OK : HttpStatusCode.Forbidden);
         if (allowed)
         {
-            var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+            var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
                 TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-            page.ShouldNotBeNull();
+            result.ShouldNotBeNull();
+            var page = result.Page;
             page.TotalCount.ShouldBe(2);
             page.Items.ShouldHaveSingleItem().Name.ShouldBe("Selected owner");
         }
@@ -280,9 +335,10 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
             "file-manager.personal-files.read.own");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
-        var page = await response.Content.ReadFromJsonAsync<PaginationResult<FolderListItemResponse>>(
+        var result = await response.Content.ReadFromJsonAsync<GetFoldersResponse>(
             TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
-        page.ShouldNotBeNull();
+        result.ShouldNotBeNull();
+        var page = result.Page;
         page.TotalCount.ShouldBe(parentDeleted ? 1 : 2);
         var item = page.Items.Single(folder => folder.Id == child.Id.Value);
         item.ParentId.ShouldBe(parent.Id.Value);

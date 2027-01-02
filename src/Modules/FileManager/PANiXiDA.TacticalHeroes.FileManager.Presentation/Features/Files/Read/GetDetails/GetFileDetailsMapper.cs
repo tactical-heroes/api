@@ -9,6 +9,6 @@ internal static partial class GetFileDetailsMapper
 {
     internal static partial GetFileDetailsQuery ToQuery(Guid id);
 
-    [MapperIgnoreSource(nameof(FileDetailsReadModel.UserId))]
-    internal static partial GetFileDetailsResponse ToResponse(FileDetailsReadModel readModel);
+    [MapNestedProperties(nameof(GetFileDetailsReadModel.File))]
+    internal static partial GetFileDetailsResponse ToResponse(GetFileDetailsReadModel readModel);
 }

@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
 
 using Riok.Mapperly.Abstractions;
@@ -13,6 +14,8 @@ internal static partial class GetFoldersMapper
         PaginationParameters paginationParameters,
         SortingParameters sortingParameters);
 
-    internal static partial PaginationResult<FolderListItemResponse> ToResponse(
-        PaginationResult<FolderListItemReadModel> page);
+    internal static partial GetFoldersResponse ToResponse(GetFoldersReadModel readModel);
+
+    [MapNestedProperties(nameof(WithActions<FolderListItemReadModel>.Data))]
+    private static partial FolderListItemResponse ToItemResponse(WithActions<FolderListItemReadModel> item);
 }

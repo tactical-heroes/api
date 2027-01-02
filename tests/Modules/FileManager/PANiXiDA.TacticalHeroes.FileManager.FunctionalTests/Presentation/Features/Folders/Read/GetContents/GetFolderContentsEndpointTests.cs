@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.ValueObjects;
 using PANiXiDA.TacticalHeroes.FileManager.Domain.Folders;
@@ -24,6 +25,10 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
     public async Task HandleAsync_Should_SortFoldersFirst_When_BothFoldersAndFilesArePresent()
     {
         var ct = TestContext.Current.CancellationToken;
+        const string ManageOwn = ReadOwn
+            + ",file-manager.personal-files.create.own"
+            + ",file-manager.personal-files.update.own"
+            + ",file-manager.personal-files.delete.own";
         var ownerId = Guid.NewGuid();
         var root = CreateFolder(FileType.Personal, ownerId);
         var parent = root.CreateChild(FolderName.Create("Work").Value);
@@ -53,12 +58,12 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         using var response = await SendAsync(
             id: folder.Id.Value,
             userId: ownerId,
-            permission: ReadOwn,
+            permission: ManageOwn,
             query: "?pageSize=3&fields=Type:asc&fields=Name:desc");
         using var nextResponse = await SendAsync(
             id: folder.Id.Value,
             userId: ownerId,
-            permission: ReadOwn,
+            permission: ManageOwn,
             query: "?pageNumber=2&pageSize=3&fields=Type:asc&fields=Name:desc");
         using var legacyRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/v1/folders/{folder.Id.Value}/contents");
         legacyRequest.Headers.Add(TestAuthenticationHandler.UserIdHeader, ownerId.ToString());
@@ -75,6 +80,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
             new(folder.Id.Value, "Project")
         ];
         contents.Breadcrumbs.ShouldBe(expectedPath);
+        contents.Actions.ShouldBe([FileManagerAction.CreateFolder, FileManagerAction.UploadFile]);
         var page = contents.Contents;
         page.TotalCount.ShouldBe(4);
         page.TotalPages.ShouldBe(2);
@@ -85,9 +91,13 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         page.Items.Select(item => item.IsFolder).ShouldBe([true, true, false]);
         page.Items.Select(item => item.TypeDisplayName).ShouldBe(["Личный", "Личный", "Личный"]);
         var fileEntry = page.Items[2];
-        fileEntry.Type.ShouldBe(AppFileType.Personal);
+        fileEntry.Type.ShouldBe(AppFileType.Personal.ToString());
         fileEntry.ContentType.ShouldBe("text/plain");
         fileEntry.Size.ShouldBe(3);
+        fileEntry.Actions.ShouldBe(
+            [FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.ReplaceContent,
+                FileManagerAction.Delete, FileManagerAction.Download]);
+        page.Items[0].Actions.ShouldBe([FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.Delete]);
         nextResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var nextContents = await ReadContentsAsync(nextResponse, ct);
         nextContents.Breadcrumbs.ShouldBe(expectedPath);
@@ -97,6 +107,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
         var nextFileEntry = nextPage.Items.ShouldHaveSingleItem();
         nextFileEntry.Id.ShouldBe(otherFile.Id.Value);
         nextFileEntry.IsFolder.ShouldBeFalse();
+        nextFileEntry.Actions.ShouldBe([FileManagerAction.Rename, FileManagerAction.Move, FileManagerAction.Delete]);
     }
 
     [Theory(DisplayName = "Folder contents should apply the read policy when type or ownership varies")]
@@ -252,6 +263,7 @@ public sealed class GetFolderContentsEndpointTests(FunctionalTestFixture fixture
     [InlineData(true, "", "", HttpStatusCode.Forbidden)]
     [InlineData(true, ReadOwn, "?folderId=invalid", HttpStatusCode.BadRequest)]
     [InlineData(true, ReadOwn, "?fields=TypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    [InlineData(true, ReadOwn, "?fields=VersionId:asc", HttpStatusCode.BadRequest)]
     public async Task HandleAsync_Should_RejectRequests_When_AccessOrQueryIsInvalid(
         bool authenticated,
         string permissions,

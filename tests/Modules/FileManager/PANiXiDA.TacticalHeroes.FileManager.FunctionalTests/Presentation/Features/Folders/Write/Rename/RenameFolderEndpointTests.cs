@@ -87,7 +87,7 @@ public sealed class RenameFolderEndpointTests(ManualReconciliationTestFixture fi
         using var detailsResponse = await Fixture.Client.SendAsync(request, TestContext.Current.CancellationToken);
         detailsResponse.StatusCode.ShouldBe(HttpStatusCode.OK);
         var details = await detailsResponse.Content.ReadFromJsonAsync<GetFolderDetailsResponse>(
-            TestContext.Current.CancellationToken);
+            TestJsonSerializerOptions.Web, TestContext.Current.CancellationToken);
         details.ShouldNotBeNull();
         details.ParentId.ShouldBe(folder.Id.Value);
         details.ParentName.ShouldBe("Heroes");

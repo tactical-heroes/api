@@ -13,20 +13,7 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 {
     public bool CanCreate(File file)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (file.Type == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.CreateAll.Code)
-                || (file.UserId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.CreateOwn.Code));
-        }
-
-        return file.Type == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Create.Code);
+        return CanCreate(file.Type, file.UserId?.Value);
     }
 
     public bool CanRead(File file)
@@ -51,38 +38,12 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
 
     public bool CanUpdate(FileType type, UserId? userId)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (type == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateAll.Code)
-                || (userId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateOwn.Code));
-        }
-
-        return type == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Update.Code);
+        return CanUpdateScope(type, userId?.Value);
     }
 
     public bool CanDelete(File file)
     {
-        if (!currentUser.IsAuthenticated)
-        {
-            return false;
-        }
-
-        if (file.Type == FileType.Personal)
-        {
-            return currentUser.HasPermission(Permissions.FileManager.PersonalFiles.DeleteAll.Code)
-                || (file.UserId?.Value == currentUser.UserId
-                    && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.DeleteOwn.Code));
-        }
-
-        return file.Type == FileType.Avatar
-            && currentUser.HasPermission(Permissions.FileManager.Avatars.Delete.Code);
+        return CanDelete(file.Type, file.UserId?.Value);
     }
 
     public Result<FilesFilter> ApplyReadRestrictions(FilesFilter filter)
@@ -100,6 +61,71 @@ public sealed class FileAccessPolicy(ICurrentUser currentUser)
         return CanRead(filter)
             ? Result.Success(filter)
             : Result.Failure<FilesFilter>(Error.Forbidden("Access to files is denied."));
+    }
+
+    internal bool CanCreate(FileType type, Guid? userId)
+    {
+        return CanAccess(
+            type: type,
+            userId: userId,
+            allPersonal: Permissions.FileManager.PersonalFiles.CreateAll.Code,
+            ownPersonal: Permissions.FileManager.PersonalFiles.CreateOwn.Code,
+            avatar: Permissions.FileManager.Avatars.Create.Code);
+    }
+
+    internal bool CanCreateAtRoot()
+    {
+        return CanCreate(FileType.Personal, currentUser.UserId) || CanCreate(FileType.Avatar, userId: null);
+    }
+
+    internal bool CanUpdateScope(FileType type, Guid? userId)
+    {
+        return CanAccess(
+            type: type,
+            userId: userId,
+            allPersonal: Permissions.FileManager.PersonalFiles.UpdateAll.Code,
+            ownPersonal: Permissions.FileManager.PersonalFiles.UpdateOwn.Code,
+            avatar: Permissions.FileManager.Avatars.Update.Code);
+    }
+
+    internal bool CanUpdateAnotherType(FileType type)
+    {
+        return type == FileType.Personal
+            ? CanUpdateScope(FileType.Avatar, userId: null)
+            : CanUpdateScope(FileType.Personal, currentUser.UserId);
+    }
+
+    internal bool CanUpdateAnotherOwner(FileType type)
+    {
+        return type == FileType.Personal
+            && currentUser.IsAuthenticated
+            && currentUser.HasPermission(Permissions.FileManager.PersonalFiles.UpdateAll.Code);
+    }
+
+    internal bool CanDelete(FileType type, Guid? userId)
+    {
+        return CanAccess(
+            type: type,
+            userId: userId,
+            allPersonal: Permissions.FileManager.PersonalFiles.DeleteAll.Code,
+            ownPersonal: Permissions.FileManager.PersonalFiles.DeleteOwn.Code,
+            avatar: Permissions.FileManager.Avatars.Delete.Code);
+    }
+
+    private bool CanAccess(FileType type, Guid? userId, string allPersonal, string ownPersonal, string avatar)
+    {
+        if (!currentUser.IsAuthenticated)
+        {
+            return false;
+        }
+
+        if (type == FileType.Personal)
+        {
+            return currentUser.HasPermission(allPersonal)
+                || (userId is not null && userId == currentUser.UserId && currentUser.HasPermission(ownPersonal));
+        }
+
+        return type == FileType.Avatar && currentUser.HasPermission(avatar);
     }
 
     private bool CanRead(Enumerations.FileType? type, Guid? userId)

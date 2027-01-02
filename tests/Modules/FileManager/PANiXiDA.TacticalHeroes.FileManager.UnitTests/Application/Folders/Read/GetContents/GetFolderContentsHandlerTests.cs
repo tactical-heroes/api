@@ -1,5 +1,6 @@
 using PANiXiDA.Core.Application.Authentication.Abstractions;
 
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Abstractions;
@@ -46,7 +47,10 @@ public sealed class GetFolderContentsHandlerTests
 
         result.IsSuccess.ShouldBeTrue();
         result.Value.Breadcrumbs.ShouldBe(breadcrumbs);
-        result.Value.Contents.ShouldBeSameAs(expected);
+        result.Value.Contents.Items.ShouldBeEmpty();
+        result.Value.Contents.PageNumber.ShouldBe(expected.PageNumber);
+        result.Value.Contents.PageSize.ShouldBe(expected.PageSize);
+        result.Value.Actions.ShouldBeEmpty();
     }
 
     [Theory(DisplayName = "Folder contents should hide the folder when the folder is unavailable")]
@@ -127,6 +131,7 @@ public sealed class GetFolderContentsHandlerTests
         user.IsAuthenticated.Returns(true);
         user.UserId.Returns(userId);
         user.HasPermission(permission).Returns(true);
+        user.HasPermission("file-manager.personal-files.create.own").Returns(true);
         if (includeAvatars)
         {
             user.HasPermission("file-manager.avatars.read").Returns(true);
@@ -149,9 +154,7 @@ public sealed class GetFolderContentsHandlerTests
             sorting,
             ct)
             .Returns(expected);
-        var handler = new GetFolderContentsHandler(
-            foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+        var handler = CreateHandler(repository, user);
         var query = new GetFolderContentsQuery(new FolderContentsFilter(), pagination, sorting);
 
         var result = await handler.HandleAsync(query, ct);
@@ -159,7 +162,9 @@ public sealed class GetFolderContentsHandlerTests
         result.IsSuccess.ShouldBeTrue();
         result.Value.Breadcrumbs.ShouldBeEmpty();
         await repository.DidNotReceiveWithAnyArgs().GetBreadcrumbsAsync(default, ct);
-        result.Value.Contents.ShouldBeSameAs(expected);
+        result.Value.Contents.Items.ShouldBeEmpty();
+        result.Value.Contents.TotalCount.ShouldBe(0);
+        result.Value.Actions.ShouldBe([FileManagerAction.CreateFolder, FileManagerAction.UploadFile]);
     }
 
     [Theory(DisplayName = "Root contents should reject access when the caller lacks identity or permission")]
@@ -176,9 +181,7 @@ public sealed class GetFolderContentsHandlerTests
         user.IsAuthenticated.Returns(authenticated);
         user.UserId.Returns(hasUserId ? Guid.NewGuid() : (Guid?)null);
         var repository = Substitute.For<IFoldersReadRepository>();
-        var handler = new GetFolderContentsHandler(
-            foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+        var handler = CreateHandler(repository, user);
         var query = new GetFolderContentsQuery(
             new FolderContentsFilter(),
             new PaginationParameters(),
@@ -210,8 +213,15 @@ public sealed class GetFolderContentsHandlerTests
         user.UserId.Returns(userId);
         user.HasPermission(permission).Returns(true);
 
+        return CreateHandler(repository, user);
+    }
+
+    private static GetFolderContentsHandler CreateHandler(IFoldersReadRepository repository, ICurrentUser user)
+    {
+        var filePolicy = new FileAccessPolicy(user);
         return new GetFolderContentsHandler(
             foldersReadRepository: repository,
-            folderAccessPolicy: new FolderAccessPolicy(user, new FileAccessPolicy(user)));
+            folderAccessPolicy: new FolderAccessPolicy(user, filePolicy),
+            fileManagerActions: new FileManagerActions(user, filePolicy));
     }
 }

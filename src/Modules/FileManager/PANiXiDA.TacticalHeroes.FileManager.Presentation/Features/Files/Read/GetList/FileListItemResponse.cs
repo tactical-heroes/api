@@ -1,3 +1,4 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.GetList;
@@ -5,7 +6,8 @@ namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Read.G
 internal sealed record FileListItemResponse(
     Guid Id,
     string Name,
-    FileType Type,
+    string Type,
     FileStatus Status,
     string? ContentType,
-    long? Size);
+    long? Size,
+    IReadOnlyList<FileManagerAction> Actions);
