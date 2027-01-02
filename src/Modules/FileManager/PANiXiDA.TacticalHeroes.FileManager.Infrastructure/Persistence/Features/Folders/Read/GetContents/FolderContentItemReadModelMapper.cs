@@ -53,7 +53,6 @@ internal sealed class FolderContentItemReadModelMapper
                     HasContents = false
                 });
 
-        // Keep files first so EF Core uses the status column's value converter for the union.
         return fileItems.Concat(folderItems)
             .Select(item => new FolderContentItemReadModel(
                 Id: item.Id,
