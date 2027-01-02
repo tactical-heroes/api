@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.OAuth.Write.Logout;
 
-public sealed record LogoutRequest(
+internal sealed record LogoutRequest(
     [property: FromQuery(Name = "id_token_hint")]
     [property: JsonPropertyName("id_token_hint")]
     string IdTokenHint,

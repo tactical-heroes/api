@@ -1,6 +1,6 @@
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreateContentUploadUrl;
 
-public sealed record CreateFileContentUploadUrlResponse(
+internal sealed record CreateFileContentUploadUrlResponse(
     Guid Id,
     string Url,
     DateTimeOffset ExpiresAt,

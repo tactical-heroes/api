@@ -1,6 +1,6 @@
 namespace PANiXiDA.TacticalHeroes.Compendium.Presentation.Features.Heroes.Read.GetDetails;
 
-public sealed record GetHeroDetailsResponse(
+internal sealed record GetHeroDetailsResponse(
     Guid Id,
     string Name,
     string Description,

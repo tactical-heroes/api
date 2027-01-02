@@ -3,7 +3,7 @@ using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Users.Read.GetDetails;
 
-public sealed record GetUserDetailsResponse(
+internal sealed record GetUserDetailsResponse(
     Guid Id,
     string Email,
     string UserName,

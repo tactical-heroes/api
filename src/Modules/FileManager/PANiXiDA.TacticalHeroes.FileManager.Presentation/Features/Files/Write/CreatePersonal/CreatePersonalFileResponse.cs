@@ -1,3 +1,3 @@
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreatePersonal;
 
-public sealed record CreatePersonalFileResponse(Guid Id);
+internal sealed record CreatePersonalFileResponse(Guid Id);

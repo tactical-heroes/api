@@ -1,15 +1,10 @@
 using PANiXiDA.Core.Presentation.SignalR.DependencyInjection;
 
-using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State.Notifications
-    .StateChanged;
-
-using PolyType;
-
-using MatchmakingPresentationAssembly = PANiXiDA.TacticalHeroes.Matchmaking.Presentation.PresentationAssembly;
+using PANiXiDA.TacticalHeroes.Matchmaking.Presentation;
 
 namespace PANiXiDA.TacticalHeroes.Host.Configurations;
 
-internal static partial class SignalRConfiguration
+internal static class SignalRConfiguration
 {
     internal static WebApplicationBuilder AddSignalR(this WebApplicationBuilder builder)
     {
@@ -20,9 +15,6 @@ internal static partial class SignalRConfiguration
 
     internal static WebApplication UseSignalR(this WebApplication app)
     {
-        return app.UseSignalR(MatchmakingPresentationAssembly.Instance);
+        return app.UseSignalR(PresentationAssembly.Instance);
     }
-
-    [GenerateShapeFor<MatchSearchStateResponse>]
-    private sealed partial class SignalRMessagePackTypes;
 }

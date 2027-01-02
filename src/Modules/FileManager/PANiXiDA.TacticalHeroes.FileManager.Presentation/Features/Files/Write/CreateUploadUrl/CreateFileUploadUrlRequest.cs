@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Enumerations;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Files.Write.CreateUploadUrl;
 
-public sealed record CreateFileUploadUrlRequest(
+internal sealed record CreateFileUploadUrlRequest(
     string Name,
     FileType Type,
     string ContentType,

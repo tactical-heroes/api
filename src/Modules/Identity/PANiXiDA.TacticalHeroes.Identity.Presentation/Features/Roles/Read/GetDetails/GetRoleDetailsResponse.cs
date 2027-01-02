@@ -2,7 +2,7 @@ using PANiXiDA.TacticalHeroes.Identity.Presentation.Common;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.Roles.Read.GetDetails;
 
-public sealed record GetRoleDetailsResponse(
+internal sealed record GetRoleDetailsResponse(
     Guid Id,
     string Name,
     bool IsDefault,

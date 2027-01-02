@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace PANiXiDA.TacticalHeroes.Identity.Presentation.Features.OAuth.Write.Par;
 
-public sealed record ParRequest(
+internal sealed record ParRequest(
     [property: JsonPropertyName("response_type")] string ResponseType,
     [property: JsonPropertyName("client_id")] string ClientId,
     [property: JsonPropertyName("redirect_uri")] string RedirectUri,

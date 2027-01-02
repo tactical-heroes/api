@@ -15,6 +15,7 @@
     </ItemGroup>
 
     <ItemGroup>
+        <InternalsVisibleTo Include="Microsoft.AspNetCore.SignalR.TypedClientBuilder" />
         <InternalsVisibleTo Include="PANiXiDA.TacticalHeroes.Matchmaking.FunctionalTests" />
     </ItemGroup>
 

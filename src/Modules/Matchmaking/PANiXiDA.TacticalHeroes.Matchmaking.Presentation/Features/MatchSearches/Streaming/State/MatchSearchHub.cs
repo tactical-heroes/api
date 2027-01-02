@@ -9,7 +9,7 @@ using PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.St
 
 namespace PANiXiDA.TacticalHeroes.Matchmaking.Presentation.Features.MatchSearches.Streaming.State;
 
-public sealed class MatchSearchHub(IMediator mediator) : Hub<IMatchSearchClient>, IDocumentedHubEndpoint
+internal sealed class MatchSearchHub(IMediator mediator) : Hub<IMatchSearchClient>, IDocumentedHubEndpoint
 {
     public const string Route = "/api/v1/match-searches/state";
 
