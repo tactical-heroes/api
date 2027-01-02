@@ -1,0 +1,29 @@
+using System.Security.Claims;
+
+using PANiXiDA.TacticalHeroes.Identity.Application.Enumerations;
+using PANiXiDA.TacticalHeroes.Identity.Application.Users.Read.GetDetails;
+using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.DbModels;
+
+namespace PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Features.Users.Read.GetDetails;
+
+internal sealed class UserDetailsReadModelMapper
+    : IReadModelMapper<Guid, UserReadDbModel, UserDetailsReadModel>
+{
+    public static IQueryable<UserDetailsReadModel> ProjectTo(
+        IQueryable<UserReadDbModel> query)
+    {
+        return query.Select(user => new UserDetailsReadModel(
+            Id: user.Id,
+            Email: user.Email,
+            UserName: user.UserName!,
+            IsConfirmed: user.EmailConfirmed,
+            Status: user.Status,
+            StatusDisplayName: user.Status.ToDomain().DisplayName,
+            Claims: user.Claims
+                .Select(claim => new Claim(
+                    type: claim.ClaimType!,
+                    value: claim.ClaimValue!))
+                .ToArray(),
+            RoleIds: user.Roles.Select(role => role.RoleId).ToArray()));
+    }
+}
