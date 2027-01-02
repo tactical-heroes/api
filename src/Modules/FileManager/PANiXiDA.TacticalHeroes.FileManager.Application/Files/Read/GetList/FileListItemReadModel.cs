@@ -9,5 +9,5 @@ public sealed record FileListItemReadModel(
     FileStatus Status,
     string? ContentType,
     long? Size,
-    Guid? UserId = null,
-    string? VersionId = null) : IReadModel;
+    Guid? UserId,
+    string? VersionId) : IReadModel;

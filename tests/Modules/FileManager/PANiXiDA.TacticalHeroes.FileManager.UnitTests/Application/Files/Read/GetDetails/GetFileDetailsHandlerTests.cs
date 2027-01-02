@@ -31,7 +31,8 @@ public sealed class GetFileDetailsHandlerTests
             null,
             FileStatus.Ready,
             "text/plain",
-            1024);
+            1024,
+            VersionId: "initial");
         var repository = Substitute.For<IFilesReadRepository>();
         var cancellationToken = TestContext.Current.CancellationToken;
         repository.GetDetailsByIdAsync(file.Id, cancellationToken).Returns(file);

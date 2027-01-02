@@ -11,6 +11,6 @@ public sealed record FolderContentItemReadModel(
     Guid? UserId,
     string? ContentType,
     long? Size,
-    FileStatus? Status = null,
-    string? VersionId = null,
+    FileStatus? Status,
+    string? VersionId,
     bool HasContents = false) : IReadModel;

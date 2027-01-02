@@ -11,4 +11,4 @@ public sealed record FileDetailsReadModel(
     FileStatus Status,
     string? ContentType,
     long? Size,
-    string? VersionId = null) : IReadModel;
+    string? VersionId) : IReadModel;
