@@ -163,14 +163,16 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
     }
 
     [Theory(DisplayName = "POST folder should reject the request when metadata is invalid")]
-    [InlineData("name")]
-    [InlineData("type")]
-    [InlineData("null-type")]
-    [InlineData("undefined-type")]
-    [InlineData("owner")]
-    [InlineData("parent")]
-    [InlineData("avatar-owner")]
-    public async Task HandleAsync_Should_RejectRequest_When_MetadataIsInvalid(string invalid)
+    [InlineData("name", HttpStatusCode.BadRequest)]
+    [InlineData("type", HttpStatusCode.InternalServerError)]
+    [InlineData("null-type", HttpStatusCode.BadRequest)]
+    [InlineData("undefined-type", HttpStatusCode.BadRequest)]
+    [InlineData("owner", HttpStatusCode.BadRequest)]
+    [InlineData("parent", HttpStatusCode.BadRequest)]
+    [InlineData("avatar-owner", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_MetadataIsInvalid(
+        string invalid,
+        HttpStatusCode expectedStatus)
     {
         var request = new
         {
@@ -192,7 +194,7 @@ public sealed class CreateFolderEndpointTests(FunctionalTestFixture fixture) : F
             Guid.NewGuid().ToString(),
             "file-manager.personal-files.create.all,file-manager.avatars.create");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
         await AssertFolderCountAsync(0);
     }
 

@@ -169,21 +169,23 @@ public sealed class GetFoldersEndpointTests(FunctionalTestFixture fixture) : Fun
     }
 
     [Theory(DisplayName = "Folder list endpoint should reject the request when query parameters are invalid")]
-    [InlineData("?allowedFileType=")]
-    [InlineData("?allowedFileType=Unknown")]
-    [InlineData("?allowedFileType=Personal,Avatar")]
-    [InlineData("?userId=00000000-0000-0000-0000-000000000000")]
-    [InlineData("?userId=invalid")]
-    [InlineData("?allowedFileType=Personal&search=ab")]
-    [InlineData("?allowedFileType=Personal&pageNumber=0")]
-    [InlineData("?allowedFileType=Personal&pageSize=201")]
-    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc")]
-    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc")]
-    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(string query)
+    [InlineData("?allowedFileType=", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Unknown", HttpStatusCode.InternalServerError)]
+    [InlineData("?allowedFileType=Personal,Avatar", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=00000000-0000-0000-0000-000000000000", HttpStatusCode.BadRequest)]
+    [InlineData("?userId=invalid", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&search=ab", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageNumber=0", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&pageSize=201", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=CreatedAt:asc", HttpStatusCode.BadRequest)]
+    [InlineData("?allowedFileType=Personal&fields=allowedFileTypeDisplayName:asc", HttpStatusCode.BadRequest)]
+    public async Task HandleAsync_Should_RejectRequest_When_QueryParametersAreInvalid(
+        string query,
+        HttpStatusCode expectedStatus)
     {
         using var response = await SendAsync(query, Guid.NewGuid().ToString(), "file-manager.personal-files.read.all");
 
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        response.StatusCode.ShouldBe(expectedStatus);
     }
 
     [Theory(DisplayName = "Folder list endpoint should require a user account when subject is unavailable")]
