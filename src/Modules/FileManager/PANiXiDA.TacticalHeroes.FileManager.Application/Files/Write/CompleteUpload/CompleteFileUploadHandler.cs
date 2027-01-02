@@ -1,0 +1,47 @@
+using PANiXiDA.Core.Application.Authentication.Abstractions;
+
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Services;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Abstractions;
+using PANiXiDA.TacticalHeroes.FileManager.Domain.Files.Enumerations;
+
+namespace PANiXiDA.TacticalHeroes.FileManager.Application.Files.Write.CompleteUpload;
+
+public sealed class CompleteFileUploadHandler(
+    IFilesRepository filesRepository,
+    FileAccessPolicy fileAccessPolicy,
+    FileUploadCompletionService fileUploadCompletionService)
+    : ICommandHandler<CompleteFileUploadCommand, Result>, IRequireAuthorization
+{
+    public async Task<Result> HandleAsync(CompleteFileUploadCommand command, CancellationToken cancellationToken)
+    {
+        var id = FileId.Create(command.Id);
+        if (id.IsFailure)
+        {
+            return Result.Failure(id.Errors);
+        }
+
+        var file = await filesRepository.GetByIdAsync(id.Value, cancellationToken);
+        if (file is null)
+        {
+            return Result.Failure(Error.NotFound("File was not found."));
+        }
+
+        var canComplete = file.Status == FileStatus.Updating
+            ? fileAccessPolicy.CanUpdate(file)
+            : fileAccessPolicy.CanCreate(file)
+                || (file.Status == FileStatus.Ready && fileAccessPolicy.CanUpdate(file));
+        if (!canComplete)
+        {
+            return Result.Failure(Error.NotFound("File was not found."));
+        }
+
+        if (file.Status == FileStatus.Updating)
+        {
+            return await fileUploadCompletionService.CompleteContentUpdateAsync(file, cancellationToken);
+        }
+
+        return await fileUploadCompletionService.CompleteUploadAsync(file, cancellationToken);
+    }
+}

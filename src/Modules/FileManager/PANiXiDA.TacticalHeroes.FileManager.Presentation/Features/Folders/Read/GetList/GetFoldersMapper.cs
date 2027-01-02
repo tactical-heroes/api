@@ -1,0 +1,21 @@
+using PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
+using PANiXiDA.TacticalHeroes.FileManager.Application.Folders.Read.GetList;
+
+using Riok.Mapperly.Abstractions;
+
+namespace PANiXiDA.TacticalHeroes.FileManager.Presentation.Features.Folders.Read.GetList;
+
+[Mapper(IncludedConstructors = MemberVisibility.All)]
+internal static partial class GetFoldersMapper
+{
+    [MapPropertyFromSource(nameof(GetFoldersQuery.Filter))]
+    internal static partial GetFoldersQuery ToQuery(
+        GetFoldersRequest request,
+        PaginationParameters paginationParameters,
+        SortingParameters sortingParameters);
+
+    internal static partial GetFoldersResponse ToResponse(GetFoldersReadModel readModel);
+
+    [MapNestedProperties(nameof(WithActions<FolderListItemReadModel>.Data))]
+    private static partial FolderListItemResponse ToItemResponse(WithActions<FolderListItemReadModel> item);
+}

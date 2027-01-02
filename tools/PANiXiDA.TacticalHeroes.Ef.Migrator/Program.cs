@@ -4,10 +4,17 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 using PANiXiDA.Core.Infrastructure.Persistence.Ef.Constants;
+using PANiXiDA.TacticalHeroes.Battle.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Builds.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Compendium.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.FileManager.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Games.Infrastructure.Persistence.Core;
 using PANiXiDA.TacticalHeroes.Identity.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Matchmaking.Infrastructure.Persistence.Core;
+using PANiXiDA.TacticalHeroes.Players.Infrastructure.Persistence.Core;
 
 using var host = Host.CreateDefaultBuilder(args)
+    .UseContentRoot(AppContext.BaseDirectory)
     .ConfigureAppConfiguration((_, configuration) =>
     {
         configuration
@@ -24,16 +31,36 @@ using var host = Host.CreateDefaultBuilder(args)
         services.AddDbContext<IdentityWriteDbContext>(options =>
         {
             options
-                .UseNpgsql(connectionString, npgsqlOptions =>
-                    npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "identity"))
+                .UseNpgsql(
+                    connectionString,
+                    npgsqlOptions =>
+                        npgsqlOptions.MigrationsHistoryTable("__ef_migrations_history", "identity"))
                 .UseSnakeCaseNamingConvention()
                 .UseOpenIddict<Guid>();
         });
 
         services.AddPostgreSqlWriteEfRepository<CompendiumWriteDbContext>(
             context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<FileManagerWriteDbContext>(
+            context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<BattleWriteDbContext>(
+            context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<MatchmakingWriteDbContext>(
+            context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<GamesWriteDbContext>(
+            context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<BuildsWriteDbContext>(
+            context.Configuration);
+        services.AddPostgreSqlWriteEfRepository<PlayersWriteDbContext>(
+            context.Configuration);
     })
     .Build();
 
 await host.RunMigrationsAsync<IdentityWriteDbContext>();
 await host.RunMigrationsAsync<CompendiumWriteDbContext>();
+await host.RunMigrationsAsync<FileManagerWriteDbContext>();
+await host.RunMigrationsAsync<BattleWriteDbContext>();
+await host.RunMigrationsAsync<MatchmakingWriteDbContext>();
+await host.RunMigrationsAsync<GamesWriteDbContext>();
+await host.RunMigrationsAsync<BuildsWriteDbContext>();
+await host.RunMigrationsAsync<PlayersWriteDbContext>();
