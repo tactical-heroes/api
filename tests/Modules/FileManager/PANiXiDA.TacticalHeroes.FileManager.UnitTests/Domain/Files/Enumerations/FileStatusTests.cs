@@ -4,6 +4,66 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Domain.Files.Enumeration
 
 public sealed class FileStatusTests
 {
+    [Theory(DisplayName = "File status should allow metadata changes when status permits it")]
+    [InlineData(nameof(FileStatus.PendingUpload), true)]
+    [InlineData(nameof(FileStatus.Ready), true)]
+    [InlineData(nameof(FileStatus.Deleting), false)]
+    [InlineData(nameof(FileStatus.Updating), false)]
+    [InlineData(nameof(FileStatus.Relocating), false)]
+    public void CanEditMetadata_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
+    {
+        var status = FileStatus.FromName(name);
+
+        var allowed = status.CanEditMetadata;
+
+        allowed.ShouldBe(expected);
+    }
+
+    [Theory(DisplayName = "File status should allow deletion when status permits it")]
+    [InlineData(nameof(FileStatus.PendingUpload), true)]
+    [InlineData(nameof(FileStatus.Ready), true)]
+    [InlineData(nameof(FileStatus.Deleting), true)]
+    [InlineData(nameof(FileStatus.Updating), false)]
+    [InlineData(nameof(FileStatus.Relocating), false)]
+    public void CanBeginDeletion_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
+    {
+        var status = FileStatus.FromName(name);
+
+        var allowed = status.CanBeginDeletion;
+
+        allowed.ShouldBe(expected);
+    }
+
+    [Theory(DisplayName = "File status should allow content replacement when status permits it")]
+    [InlineData(nameof(FileStatus.PendingUpload), false)]
+    [InlineData(nameof(FileStatus.Ready), true)]
+    [InlineData(nameof(FileStatus.Deleting), false)]
+    [InlineData(nameof(FileStatus.Updating), false)]
+    [InlineData(nameof(FileStatus.Relocating), false)]
+    public void CanReplaceContent_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
+    {
+        var status = FileStatus.FromName(name);
+
+        var allowed = status.CanReplaceContent;
+
+        allowed.ShouldBe(expected);
+    }
+
+    [Theory(DisplayName = "File status should allow download when status permits it")]
+    [InlineData(nameof(FileStatus.PendingUpload), false)]
+    [InlineData(nameof(FileStatus.Ready), true)]
+    [InlineData(nameof(FileStatus.Deleting), false)]
+    [InlineData(nameof(FileStatus.Updating), true)]
+    [InlineData(nameof(FileStatus.Relocating), true)]
+    public void CanDownload_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
+    {
+        var status = FileStatus.FromName(name);
+
+        var allowed = status.CanDownload;
+
+        allowed.ShouldBe(expected);
+    }
+
     [Fact(DisplayName = "File status should preserve identifier order when called")]
     public void GetAll_Should_ReturnValuesInIdOrder_When_Called()
     {

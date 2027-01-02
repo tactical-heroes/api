@@ -11,66 +11,6 @@ namespace PANiXiDA.TacticalHeroes.FileManager.UnitTests.Domain.Files;
 
 public sealed class FileTests
 {
-    [Theory(DisplayName = "File should allow metadata changes when status permits it")]
-    [InlineData(nameof(FileStatus.PendingUpload), true)]
-    [InlineData(nameof(FileStatus.Ready), true)]
-    [InlineData(nameof(FileStatus.Deleting), false)]
-    [InlineData(nameof(FileStatus.Updating), false)]
-    [InlineData(nameof(FileStatus.Relocating), false)]
-    public void CanEditMetadata_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
-    {
-        var status = FileStatus.FromName(name);
-
-        var allowed = File.CanEditMetadata(status);
-
-        allowed.ShouldBe(expected);
-    }
-
-    [Theory(DisplayName = "File should allow deletion when status permits it")]
-    [InlineData(nameof(FileStatus.PendingUpload), true)]
-    [InlineData(nameof(FileStatus.Ready), true)]
-    [InlineData(nameof(FileStatus.Deleting), true)]
-    [InlineData(nameof(FileStatus.Updating), false)]
-    [InlineData(nameof(FileStatus.Relocating), false)]
-    public void CanBeginDeletion_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
-    {
-        var status = FileStatus.FromName(name);
-
-        var allowed = File.CanBeginDeletion(status);
-
-        allowed.ShouldBe(expected);
-    }
-
-    [Theory(DisplayName = "File should allow content replacement when status permits it")]
-    [InlineData(nameof(FileStatus.PendingUpload), false)]
-    [InlineData(nameof(FileStatus.Ready), true)]
-    [InlineData(nameof(FileStatus.Deleting), false)]
-    [InlineData(nameof(FileStatus.Updating), false)]
-    [InlineData(nameof(FileStatus.Relocating), false)]
-    public void CanReplaceContent_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
-    {
-        var status = FileStatus.FromName(name);
-
-        var allowed = File.CanReplaceContent(status);
-
-        allowed.ShouldBe(expected);
-    }
-
-    [Theory(DisplayName = "File should allow download when status permits it")]
-    [InlineData(nameof(FileStatus.PendingUpload), false)]
-    [InlineData(nameof(FileStatus.Ready), true)]
-    [InlineData(nameof(FileStatus.Deleting), false)]
-    [InlineData(nameof(FileStatus.Updating), true)]
-    [InlineData(nameof(FileStatus.Relocating), true)]
-    public void HasDownloadableStatus_Should_AllowOperation_When_StatusPermitsIt(string name, bool expected)
-    {
-        var status = FileStatus.FromName(name);
-
-        var allowed = File.HasDownloadableStatus(status);
-
-        allowed.ShouldBe(expected);
-    }
-
     [Theory(DisplayName = "File should generate a unique storage key when type and owner are provided")]
     [InlineData("Avatar")]
     [InlineData("Personal")]

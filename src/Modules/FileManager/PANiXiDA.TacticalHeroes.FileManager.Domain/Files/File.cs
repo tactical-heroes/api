@@ -56,29 +56,9 @@ public sealed class File : AggregateRoot<FileId>
             storageKey: storageKey));
     }
 
-    public static bool CanEditMetadata(FileStatus status)
-    {
-        return CanBeginDeletion(status) && status != FileStatus.Deleting;
-    }
-
-    public static bool CanBeginDeletion(FileStatus status)
-    {
-        return status != FileStatus.Relocating && status != FileStatus.Updating;
-    }
-
-    public static bool CanReplaceContent(FileStatus status)
-    {
-        return status == FileStatus.Ready;
-    }
-
-    public static bool HasDownloadableStatus(FileStatus status)
-    {
-        return status == FileStatus.Ready || status == FileStatus.Updating || status == FileStatus.Relocating;
-    }
-
     public Result Update(FileName name, FileType type, UserId? userId, Folder? folder)
     {
-        if (!CanEditMetadata(Status))
+        if (!Status.CanEditMetadata)
         {
             var message = Status switch
             {
@@ -100,7 +80,7 @@ public sealed class File : AggregateRoot<FileId>
 
         if (Type != type || UserId != userId)
         {
-            if (!CanReplaceContent(Status) || VersionId is null || ContentType is null || Size is null)
+            if (!Status.CanReplaceContent || VersionId is null || ContentType is null || Size is null)
             {
                 return Result.Failure(Error.Conflict("Only ready files can change type or owner."));
             }
@@ -134,7 +114,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result<FileContentType> GetDownloadContentType()
     {
-        if (!HasDownloadableStatus(Status)
+        if (!Status.CanDownload
             || ContentType is not { } contentType)
         {
             return Result.Failure<FileContentType>(Error.Conflict("File is not ready for download."));
@@ -145,7 +125,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result Rename(FileName name)
     {
-        if (!CanEditMetadata(Status))
+        if (!Status.CanEditMetadata)
         {
             var message = Status switch
             {
@@ -163,7 +143,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result MoveTo(Folder? folder)
     {
-        if (!CanEditMetadata(Status))
+        if (!Status.CanEditMetadata)
         {
             var message = Status switch
             {
@@ -218,7 +198,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result<FileOperationAttemptId> BeginContentUpdate()
     {
-        if (!CanReplaceContent(Status))
+        if (!Status.CanReplaceContent)
         {
             return Result.Failure<FileOperationAttemptId>(
                 Error.Conflict("Only ready file content can be replaced."));
@@ -265,7 +245,7 @@ public sealed class File : AggregateRoot<FileId>
 
     public Result BeginDeletion()
     {
-        if (!CanBeginDeletion(Status))
+        if (!Status.CanBeginDeletion)
         {
             var message = Status == FileStatus.Relocating
                 ? "A file being relocated cannot be deleted."

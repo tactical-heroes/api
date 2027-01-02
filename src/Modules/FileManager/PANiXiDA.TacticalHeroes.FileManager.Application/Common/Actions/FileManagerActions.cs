@@ -5,7 +5,6 @@ using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Common.Filters;
 using PANiXiDA.TacticalHeroes.FileManager.Application.Files.Policies;
 
 using DomainFileType = PANiXiDA.TacticalHeroes.FileManager.Domain.Common.Enumerations.FileType;
-using File = PANiXiDA.TacticalHeroes.FileManager.Domain.Files.File;
 
 namespace PANiXiDA.TacticalHeroes.FileManager.Application.Common.Actions;
 
@@ -63,13 +62,13 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
 
         if (accessPolicy.CanUpdateScope(domainType, userId))
         {
-            if (File.CanEditMetadata(domainStatus))
+            if (domainStatus.CanEditMetadata)
             {
                 actions.Add(FileManagerAction.Rename);
                 actions.Add(FileManagerAction.Move);
             }
 
-            if (File.CanReplaceContent(domainStatus))
+            if (domainStatus.CanReplaceContent)
             {
                 if (versionId is not null
                     && contentType is not null
@@ -83,13 +82,13 @@ public sealed class FileManagerActions(ICurrentUser currentUser, FileAccessPolic
             }
         }
 
-        if (accessPolicy.CanDelete(domainType, userId) && File.CanBeginDeletion(domainStatus))
+        if (accessPolicy.CanDelete(domainType, userId) && domainStatus.CanBeginDeletion)
         {
             actions.Add(FileManagerAction.Delete);
         }
 
         if (currentUser.UserId is not null
-            && File.HasDownloadableStatus(domainStatus)
+            && domainStatus.CanDownload
             && versionId is not null
             && contentType is not null
             && accessPolicy.CanRead(new FilesFilter(Type: type, UserId: userId)))

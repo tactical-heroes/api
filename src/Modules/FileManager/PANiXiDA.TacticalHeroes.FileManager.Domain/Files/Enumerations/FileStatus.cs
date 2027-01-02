@@ -17,6 +17,14 @@ public sealed partial class FileStatus : Enumeration<FileStatus>
     {
     }
 
+    public bool CanEditMetadata => CanBeginDeletion && this != Deleting;
+
+    public bool CanBeginDeletion => this != Relocating && this != Updating;
+
+    public bool CanReplaceContent => this == Ready;
+
+    public bool CanDownload => this == Ready || this == Updating || this == Relocating;
+
     public static Result<FileStatus> Create(string value)
     {
         if (string.IsNullOrWhiteSpace(value))
